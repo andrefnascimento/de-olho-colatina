@@ -21,7 +21,7 @@
 <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css">
 <link rel="stylesheet" href="https://unpkg.com/leaflet.markercluster@1.5.3/dist/MarkerCluster.css">
 <link rel="stylesheet" href="https://unpkg.com/leaflet.markercluster@1.5.3/dist/MarkerCluster.Default.css">
-<link rel="stylesheet" href="assets/style.css?v=20261214-numeros-clicaveis">
+<link rel="stylesheet" href="assets/style.css?v=20261214-tres-fotos">
 </head>
 <body>
 <div class="tricolor" aria-hidden="true"><span></span><span></span><span></span></div>
@@ -123,17 +123,17 @@
       <p id="form-error" class="form-error" role="alert" hidden></p>
 
       <fieldset class="form-step" data-step="1">
-        <legend>📸 Foto do problema <span class="optional">(opcional, mas dá peso)</span></legend>
-        <div class="photo-actions">
+        <legend>📸 Fotos do problema <span class="optional">(opcional, mas dá peso — até 3)</span></legend>
+        <div class="photo-actions" id="photo-actions">
           <button type="button" id="photo-camera" class="primary big photo-btn">📸 Tirar foto do problema</button>
           <button type="button" id="photo-gallery" class="photo-btn">🖼️ Escolher da galeria</button>
         </div>
         <input type="file" id="photo-input-camera" accept="image/*" capture="environment" hidden>
         <input type="file" id="photo-input-gallery" accept="image/*" hidden>
         <div id="photo-preview" class="photo-preview" hidden>
-          <img id="photo-preview-img" alt="Prévia da foto do problema">
-          <p id="photo-info" class="hint"></p>
-          <button type="button" id="photo-remove">Remover foto</button>
+          <div id="photo-thumbs" class="photo-thumbs"></div>
+          <p id="photo-info" class="hint" role="status"></p>
+          <button type="button" id="photo-add" class="photo-add" hidden>+ adicionar outra foto</button>
         </div>
         <p class="step-label" id="category-label">O que é? Toque em um:</p>
         <div class="category-grid" id="category-grid" role="group" aria-labelledby="category-label"></div>
@@ -376,7 +376,7 @@
 <script src="https://unpkg.com/leaflet.markercluster@1.5.3/dist/leaflet.markercluster.js"></script>
 <script src="https://unpkg.com/leaflet.heat@0.2.0/dist/leaflet-heat.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
-<script src="assets/config.js?v=20261214-numeros-clicaveis"></script>
-<script src="assets/app.js?v=20261214-numeros-clicaveis"></script>
+<script src="assets/config.js?v=20261214-tres-fotos"></script>
+<script src="assets/app.js?v=20261214-tres-fotos"></script>
 </body>
 </html>

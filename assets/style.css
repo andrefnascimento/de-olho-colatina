@@ -631,3 +631,35 @@ body.map-expanded-lock{overflow:hidden}
 .active-filter button{border:none;background:var(--rosa);color:#fff;border-radius:999px;padding:.35rem .8rem;font:inherit;font-size:.82rem;font-weight:800;cursor:pointer;white-space:nowrap}
 @media(prefers-color-scheme:dark){.active-filter{background:#14304a}}
 @media(prefers-reduced-motion:reduce){.city-stats button.stat{transition:none}.city-stats button.stat:active{transform:none}}
+
+/* Até 3 fotos por demanda (Andre 14/12/2026): miniaturas com remover,
+   "+ adicionar outra foto" discreto, capa com selo de contagem e
+   galeria deslizável nos detalhes. Fluxo rápido intacto. */
+.photo-thumbs{display:grid;grid-template-columns:repeat(3,1fr);gap:.55rem}
+.photo-thumb{position:relative;margin:0}
+.photo-thumb img{width:100%;height:104px;object-fit:cover;border-radius:14px;display:block;background:#e8f3fb}
+.photo-cover-badge{position:absolute;left:.4rem;bottom:.4rem;background:rgba(20,40,60,.72);color:#fff;
+  font-size:.72rem;font-weight:800;padding:.12rem .5rem;border-radius:999px}
+.photo-thumb-remove{position:absolute;top:.35rem;right:.35rem;width:32px;height:32px;border:none;
+  border-radius:50%;background:rgba(20,40,60,.72);color:#fff;font-size:.95rem;font-weight:800;
+  cursor:pointer;display:flex;align-items:center;justify-content:center;padding:0}
+.photo-thumb-remove:active{transform:scale(.94)}
+.photo-add{justify-self:start;border:2px dashed #f2b8cc;background:none;color:var(--rosa);
+  border-radius:999px;padding:.55rem 1rem;font:inherit;font-weight:800;cursor:pointer;min-height:44px}
+.photo-add:active{transform:scale(.98)}
+.card-media{position:relative}
+.card-photo-count{position:absolute;right:.55rem;bottom:.55rem;background:rgba(20,40,60,.72);color:#fff;
+  font-size:.8rem;font-weight:800;padding:.18rem .6rem;border-radius:999px}
+.photo-gallery{position:relative;margin:.4rem 0 .6rem}
+.photo-gallery-track{display:flex;overflow-x:auto;scroll-snap-type:x mandatory;border-radius:14px;
+  scrollbar-width:none;-webkit-overflow-scrolling:touch}
+.photo-gallery-track::-webkit-scrollbar{display:none}
+.card .photo-gallery-track img{flex:0 0 100%;width:100%;height:230px;object-fit:cover;
+  scroll-snap-align:start;border-radius:0;background:#e8f3fb}
+.gallery-btn{position:absolute;top:50%;transform:translateY(-50%);width:38px;height:38px;border:none;
+  border-radius:50%;background:rgba(20,40,60,.62);color:#fff;font-size:1.35rem;line-height:1;
+  cursor:pointer;display:flex;align-items:center;justify-content:center;padding:0}
+.gallery-prev{left:.45rem}.gallery-next{right:.45rem}
+.gallery-counter{position:absolute;right:.55rem;bottom:.55rem;background:rgba(20,40,60,.72);color:#fff;
+  font-size:.78rem;font-weight:800;padding:.15rem .55rem;border-radius:999px}
+@media(prefers-reduced-motion:reduce){.photo-thumb-remove:active,.photo-add:active{transform:none}}

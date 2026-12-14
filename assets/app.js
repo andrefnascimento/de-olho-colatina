@@ -95,7 +95,8 @@ async function fetchRemote(){
   const [occ, sup, photos, id, votes] = await Promise.all([
     sb.from("occurrences").select("*, profiles!occurrences_author_id_fkey(display_name)").order("created_at",{ascending:false}),
     sb.from("supports").select("occurrence_id,user_id,still_there"),
-    sb.from("occurrence_photos").select("occurrence_id,storage_path,is_after_photo"),
+    sb.from("occurrence_photos").select("occurrence_id,storage_path,is_after_photo,created_at")
+      .order("created_at",{ascending:true}),
     sb.from("ideas").select("*, profiles!ideas_author_id_fkey(display_name)").order("created_at",{ascending:false}),
     sb.from("idea_votes").select("idea_id,user_id")
   ]);
@@ -104,11 +105,17 @@ async function fetchRemote(){
     alert("Não consegui carregar os dados do banco agora ("+err.message+"). Tente recarregar a página."); return; }
   occurrences = occ.data.map(o=>{
     const mySup = sup.data.filter(x=>x.occurrence_id===o.id);
-    const ph = photos.data.find(x=>x.occurrence_id===o.id && !x.is_after_photo);
-    const photoPaths = photos.data.filter(x=>x.occurrence_id===o.id).map(x=>x.storage_path);
+    // Até 3 fotos (14/12/2026): ordem de envio = ordem da galeria;
+    // a primeira é a capa do card e do balão do mapa.
+    const mine = photos.data.filter(x=>x.occurrence_id===o.id)
+      .sort((a,b)=>String(a.created_at).localeCompare(String(b.created_at))
+        || a.storage_path.localeCompare(b.storage_path));
+    const gallery = mine.filter(x=>!x.is_after_photo).map(x=>photoUrl(x.storage_path));
+    const ph = gallery[0]||null;
+    const photoPaths = mine.map(x=>x.storage_path);
     return { id:o.id, example:false, category:o.category, title:o.title,
       description:o.description||"", neighborhood:o.neighborhood, address:o.address||"",
-      photo:ph?photoUrl(ph.storage_path):null, createdAt:Date.parse(o.created_at),
+      photo:ph, photos:gallery, createdAt:Date.parse(o.created_at),
       supports:mySup.length, supportedBy:mySup.map(x=>x.user_id),
       cityStatus:o.city_status||"deolho", protocol:o.protocol||"",
       forwardedAt:o.forwarded_at?Date.parse(o.forwarded_at):null,
@@ -179,12 +186,13 @@ async function setRemoteUser(session, name){
   if(isModerator()) fetchModerationData();
   restoreAfterLogin();
 }
-async function uploadPhoto(file, folder){
+async function uploadPhoto(file, folder, quiet){
   if(!file || !file.size) return null;
   const ext = ((file.name||"foto.jpg").split(".").pop()||"jpg").toLowerCase();
-  const path = `${folder}/${user.id}/${Date.now()}.${ext}`;
+  // Sufixo aleatório: até 3 fotos no mesmo milissegundo não colidem.
+  const path = `${folder}/${user.id}/${Date.now()}-${Math.random().toString(36).slice(2,8)}.${ext}`;
   const {error} = await sb.storage.from("occurrence-photos").upload(path, file);
-  if(error){ alert("A foto não subiu ("+error.message+"), mas o registro continua sem foto."); return null; }
+  if(error){ if(!quiet) alert("A foto não subiu ("+error.message+"), mas o registro continua sem foto."); return null; }
   return path;
 }
 function remoteError(error, what){
@@ -193,6 +201,7 @@ function remoteError(error, what){
 let duplicateAcknowledged = false;
 
 function migrateOccurrence(o){
+  if (!Array.isArray(o.photos)) o.photos = o.photo ? [o.photo] : [];
   if (!o.cityStatus) o.cityStatus = o.reported ? "protocolada" : "deolho";
   if (o.forwardedAt === undefined) o.forwardedAt = null;
   if (o.respondedAt === undefined) o.respondedAt = null;
@@ -673,7 +682,12 @@ $("#clear-location").onclick=clearPickedLocation;
 // automático: só categoria e local são obrigatórios. Rascunho salvo no
 // aparelho a cada toque; login só na hora de publicar, sem perder nada.
 const LS_DRAFT="deolho.draft.v1";
-let currentStep=1, photoBlob=null, photoDataUrl=null, titleEdited=false, draftRestored=false;
+let currentStep=1, titleEdited=false, draftRestored=false;
+// Até 3 fotos (14/12/2026): a 1ª é a capa; foto segue opcional e o
+// fluxo rápido não muda — "+ adicionar outra foto" é discreto.
+const MAX_PHOTOS=3;
+let regPhotos=[]; // [{blob,dataUrl}] na ordem escolhida
+let photoActionsOpen=true;
 function showFormError(msg,kind){
   const el=$("#form-error"); if(!el) return;
   el.textContent=msg||""; el.hidden=!msg;
@@ -706,7 +720,7 @@ function refreshReview(){
     || (pickedLocation?"local marcado no mapa":"");
   sum.innerHTML=`${categoryIcon(f.get("category"))} <strong>${esc(f.get("category")||"")}</strong>`
     +(where?` · 📍 ${esc(where)}`:"")
-    +(photoDataUrl?` · 📸 foto pronta`:` · sem foto (tudo bem)`);
+    +(regPhotos.length?` · 📸 ${regPhotos.length} foto(s) pronta(s)`:` · sem foto (tudo bem)`);
 }
 function validateStep(n){
   const form=$("#occurrence-form"); const f=new FormData(form);
@@ -732,14 +746,14 @@ function saveDraft(){
     address:f.get("address")||"",reported:f.get("reported")==="on",
     protocol:f.get("protocol")||"",step:currentStep,
     lat:pickedLocation?pickedLocation.lat:null,lng:pickedLocation?pickedLocation.lng:null,
-    photoDataUrl:photoDataUrl||null,ts:Date.now()};
-  const hasContent=draft.category||draft.title||draft.neighborhood||draft.address||draft.photoDataUrl||draft.lat!=null;
-  try{
-    if(hasContent) localStorage.setItem(LS_DRAFT,JSON.stringify(draft));
-    else localStorage.removeItem(LS_DRAFT);
-  }catch(e){
-    // Sem espaço (foto grande): salva o rascunho sem a foto, nunca perde o resto.
-    try{ draft.photoDataUrl=null; localStorage.setItem(LS_DRAFT,JSON.stringify(draft)); }catch(e2){}
+    photoDataUrls:regPhotos.map(p=>p.dataUrl),ts:Date.now()};
+  const hasContent=draft.category||draft.title||draft.neighborhood||draft.address||draft.photoDataUrls.length||draft.lat!=null;
+  if(!hasContent){ try{ localStorage.removeItem(LS_DRAFT); }catch(e){} return; }
+  // Sem espaço: solta as fotos extras primeiro, depois a capa —
+  // o resto do rascunho nunca se perde.
+  for(let keep=draft.photoDataUrls.length; keep>=0; keep--){
+    try{ draft.photoDataUrls=draft.photoDataUrls.slice(0,keep);
+      localStorage.setItem(LS_DRAFT,JSON.stringify(draft)); return; }catch(e){}
   }
 }
 function clearDraft(){
@@ -755,13 +769,31 @@ function setCategory(cat){
   $("#category-grid").classList.remove("needs-attention");
   duplicateAcknowledged=false; checkDuplicates(); saveDraft();
 }
-function setPhotoPreview(dataUrl,info){
-  photoDataUrl=dataUrl;
-  const box=$("#photo-preview");
-  box.hidden=!dataUrl&&!info;
-  $("#photo-preview-img").hidden=!dataUrl;
-  if(dataUrl) $("#photo-preview-img").src=dataUrl;
-  if(info) $("#photo-info").textContent=info;
+function renderPhotoPreview(info){
+  const box=$("#photo-preview"); if(!box) return;
+  const n=regPhotos.length;
+  box.hidden=n===0&&!info;
+  $("#photo-thumbs").innerHTML=regPhotos.map((p,i)=>`
+    <figure class="photo-thumb">
+      <img src="${p.dataUrl}" alt="Foto ${i+1} do problema">
+      ${i===0?`<span class="photo-cover-badge">capa</span>`:""}
+      <button type="button" class="photo-thumb-remove" data-remove-photo="${i}"
+        aria-label="Remover foto ${i+1}">✕</button>
+    </figure>`).join("");
+  box.querySelectorAll("[data-remove-photo]").forEach(b=>b.onclick=()=>{
+    regPhotos.splice(Number(b.dataset.removePhoto),1);
+    if(regPhotos.length===0) photoActionsOpen=true;
+    renderPhotoPreview(); saveDraft();
+  });
+  const totalKb=regPhotos.reduce((s,p)=>s+(p.blob?p.blob.size:0),0);
+  $("#photo-info").textContent=info||(n
+    ?`${n} de ${MAX_PHOTOS} foto(s) pronta(s) ✓${totalKb?` (${Math.max(1,Math.round(totalKb/1024))} KB no total, leve para enviar)`:""}${n>=MAX_PHOTOS?" — limite atingido":""}`
+    :"");
+  // Fluxo rápido: sem foto, botões grandes; com foto, só o
+  // "+ adicionar outra foto" discreto (some no limite de 3).
+  $("#photo-actions").hidden=!(photoActionsOpen&&n<MAX_PHOTOS);
+  $("#photo-add").hidden=!(n>0&&n<MAX_PHOTOS&&!photoActionsOpen);
+  $("#photo-camera").textContent=n?"📸 Tirar outra foto":"📸 Tirar foto do problema";
 }
 async function compressPhoto(file){
   // Comprime no aparelho: máx. ~1600px, JPEG mirando ~300KB — menos dados
@@ -789,25 +821,25 @@ async function compressPhoto(file){
   return {blob,dataUrl};
 }
 async function handlePhotoFile(file){
-  if(!file||!file.size) return;
-  setPhotoPreview(photoDataUrl,"Preparando a foto…");
+  if(!file||!file.size||regPhotos.length>=MAX_PHOTOS) return;
+  renderPhotoPreview("Preparando a foto…");
   try{
     const {blob,dataUrl}=await compressPhoto(file);
-    photoBlob=blob;
-    setPhotoPreview(dataUrl,`Foto pronta ✓ (${Math.max(1,Math.round(blob.size/1024))} KB, leve para enviar)`);
+    regPhotos.push({blob,dataUrl});
   }catch(e){
-    photoBlob=file;
-    const r=new FileReader();
-    r.onload=()=>{ setPhotoPreview(r.result,"Foto pronta ✓"); saveDraft(); };
-    r.readAsDataURL(file);
-    return;
+    const dataUrl=await new Promise(r=>{ const fr=new FileReader();
+      fr.onload=()=>r(fr.result); fr.onerror=()=>r(null);
+      fr.readAsDataURL(file); });
+    if(dataUrl) regPhotos.push({blob:file,dataUrl});
   }
-  saveDraft();
+  photoActionsOpen=false;
+  renderPhotoPreview(); saveDraft();
 }
 function resetRegisterForm(){
   const form=$("#occurrence-form"); form.reset();
-  photoBlob=null; titleEdited=false; duplicateAcknowledged=false;
-  setPhotoPreview(null); setCategory("");
+  regPhotos=[]; photoActionsOpen=true;
+  titleEdited=false; duplicateAcknowledged=false;
+  renderPhotoPreview(); setCategory("");
   $("#duplicate-warning").hidden=true;
   clearPickedLocation(); clearDraft();
   $("#register-success").hidden=true; form.hidden=false;
@@ -827,7 +859,7 @@ function showRegisterSuccess(o){
   box.innerHTML=`
     <p class="success-emoji" aria-hidden="true">🎉</p>
     <h3>Pronto! Sua demanda está no mapa</h3>
-    ${photoDataUrl?`<img class="success-photo" src="${photoDataUrl}" alt="Foto da sua demanda">`:""}
+    ${regPhotos[0]?`<img class="success-photo" src="${regPhotos[0].dataUrl}" alt="Foto da sua demanda">`:""}
     <p><strong>${esc(o.title)}</strong><br>📍 ${esc(o.neighborhood)}${o.address?" — "+esc(o.address):""}</p>
     <p class="hint">O contador de dias começou hoje (dia 0). Postar aqui não é protocolar na prefeitura — sua demanda entra no resumo semanal da comunidade.</p>
     <div id="success-map" aria-label="Sua demanda no mapa"></div>
@@ -867,9 +899,14 @@ function restoreDraft(silent){
     form.elements.address.value=draft.address||"";
     form.elements.reported.checked=!!draft.reported;
     form.elements.protocol.value=draft.protocol||"";
-    if(draft.photoDataUrl){
-      setPhotoPreview(draft.photoDataUrl,"Foto do rascunho ✓");
-      fetch(draft.photoDataUrl).then(r=>r.blob()).then(b=>{ photoBlob=b; }).catch(()=>{});
+    const savedPhotos=(Array.isArray(draft.photoDataUrls)?draft.photoDataUrls
+      :(draft.photoDataUrl?[draft.photoDataUrl]:[])).slice(0,MAX_PHOTOS);
+    if(savedPhotos.length){
+      regPhotos=savedPhotos.map(dataUrl=>({blob:null,dataUrl}));
+      photoActionsOpen=false;
+      renderPhotoPreview("Foto(s) do rascunho ✓");
+      regPhotos.forEach(p=>fetch(p.dataUrl).then(r=>r.blob())
+        .then(b=>{ p.blob=b; }).catch(()=>{}));
     }
     if(draft.lat!=null&&draft.lng!=null)
       setPickedLocation(draft.lat,draft.lng,"mapa",null,false);
@@ -900,7 +937,8 @@ function restoreDraft(silent){
       handlePhotoFile(ev.target.files&&ev.target.files[0]); ev.target.value="";
     });
   });
-  $("#photo-remove").onclick=()=>{ photoBlob=null; setPhotoPreview(null); saveDraft(); };
+  $("#photo-add").onclick=()=>{ photoActionsOpen=true; renderPhotoPreview(); };
+  renderPhotoPreview();
   document.querySelectorAll("[data-next-step]").forEach(b=>b.onclick=()=>{
     const target=Number(b.dataset.nextStep);
     if(validateStep(target-1)) goToStep(target);
@@ -960,10 +998,16 @@ $("#occurrence-form").addEventListener("submit",(ev)=>{
       if(error){ done();
         showFormError("Não consegui registrar agora ("+error.message+"). Seu rascunho continua salvo — tente de novo.");
         saveDraft(); return; }
-      if(photoBlob){
-        const path=await uploadPhoto(photoBlob,"occurrences");
-        if(path) await sb.from("occurrence_photos").insert({occurrence_id:data.id,storage_path:path});
+      let photosFailed=0;
+      for(const p of regPhotos){
+        if(!p.blob){ photosFailed++; continue; }
+        const path=await uploadPhoto(p.blob,"occurrences",true);
+        if(!path){ photosFailed++; continue; }
+        const {error:phErr}=await sb.from("occurrence_photos")
+          .insert({occurrence_id:data.id,storage_path:path});
+        if(phErr) photosFailed++;
       }
+      if(photosFailed) alert(photosFailed+" foto(s) não subiram, mas a demanda foi registrada. Dá para excluir e registrar de novo se a foto for essencial.");
       clearDraft(); duplicateAcknowledged=false;
       await fetchRemote(); done();
       showRegisterSuccess(base);
@@ -972,7 +1016,9 @@ $("#occurrence-form").addEventListener("submit",(ev)=>{
   }
   occurrences.unshift({id:"o"+Date.now(),example:false,category:base.category,title:base.title,
     description:base.description,neighborhood:base.neighborhood,address:base.address,
-    photo:photoDataUrl,createdAt:Date.now(),supports:0,supportedBy:[],
+    photo:regPhotos[0]?regPhotos[0].dataUrl:null,
+    photos:regPhotos.map(p=>p.dataUrl),
+    createdAt:Date.now(),supports:0,supportedBy:[],
     cityStatus:reported?"protocolada":"deolho",protocol:base.protocol,
     forwardedAt:null,respondedAt:null,status:"open",resolvedAt:null,
     author:user.name,authorEmail:user.email,
@@ -1051,7 +1097,7 @@ async function advanceCityStatus(id){
 async function deleteOwnOccurrence(id){
   if(!requireLogin()) return;
   const o=occurrences.find(x=>x.id===id); if(!o||!isOwnOccurrence(o)) return;
-  if(!confirm(`Excluir a sua demanda "${o.title}"?\n\nEla sai do mapa e da lista, junto com os apoios e a foto. Não tem desfazer — mas você pode registrar de novo.`)) return;
+  if(!confirm(`Excluir a sua demanda "${o.title}"?\n\nEla sai do mapa e da lista, junto com os apoios e as fotos. Não tem desfazer — mas você pode registrar de novo.`)) return;
   if(REMOTE){
     if(o.photoPaths&&o.photoPaths.length){
       const {error:photoErr}=await sb.storage.from("occurrence-photos").remove(o.photoPaths);
@@ -1567,7 +1613,7 @@ function renderAll(){
   const prio=priorityIds();
   $("#occurrences").innerHTML=list.length?list.map(o=>`
     <article class="card" data-occurrence-card="${esc(o.id)}" tabindex="-1">
-      ${o.photo?`<img src="${esc(o.photo)}" alt="Foto da demanda">`:`<div class="card-art" aria-hidden="true">${categoryIcon(o.category)}</div>`}
+      ${o.photo?`<div class="card-media"><img src="${esc(o.photo)}" alt="Foto da demanda">${(o.photos||[]).length>1?`<span class="card-photo-count">📸 ${o.photos.length}</span>`:""}</div>`:`<div class="card-art" aria-hidden="true">${categoryIcon(o.category)}</div>`}
       <p><span class="badge">${esc(o.category)}</span>
       ${o.example?`<span class="badge example">EXEMPLO</span>`:""}
       ${o.status==="open"&&prio.has(o.id)?`<span class="badge priority">⭐ Prioritária p/ lote</span>`:""}
@@ -1580,6 +1626,12 @@ function renderAll(){
         :`<button class="support-btn" data-support="${o.id}">${user&&(o.supportedBy.includes(user.id)||o.supportedBy.includes(user.email))?"✓ Você apoiou":"👀 Eu também vi"} · ${o.supports} morador(es) apoiaram</button>
       <p class="hint support-hint">Viu o mesmo problema? Toque para apoiar: dá peso à demanda e evita registro duplicado.</p>`}
       <details><summary>Ver detalhes</summary>
+      ${(o.photos||[]).length>1?`<div class="photo-gallery" data-gallery>
+        <div class="photo-gallery-track">${o.photos.map((src,i)=>`<img src="${esc(src)}" alt="Foto ${i+1} de ${o.photos.length} da demanda" loading="lazy" decoding="async">`).join("")}</div>
+        <button type="button" class="gallery-btn gallery-prev" aria-label="Foto anterior">‹</button>
+        <button type="button" class="gallery-btn gallery-next" aria-label="Próxima foto">›</button>
+        <span class="gallery-counter">1/${o.photos.length}</span>
+      </div>`:""}
       <p>${esc(o.description)}</p>
       <p class="hint">Registrado por ${esc(o.author)} · ${ago(o.createdAt)}</p>
       ${cityStatusHtml(o)}
@@ -1593,6 +1645,18 @@ function renderAll(){
   document.querySelectorAll("[data-resolve]").forEach(b=>b.onclick=()=>resolveOcc(b.dataset.resolve));
   document.querySelectorAll("[data-advance]").forEach(b=>b.onclick=()=>advanceCityStatus(b.dataset.advance));
   document.querySelectorAll("[data-delete-own]").forEach(b=>b.onclick=()=>deleteOwnOccurrence(b.dataset.deleteOwn));
+  document.querySelectorAll("[data-gallery]").forEach(g=>{
+    const track=g.querySelector(".photo-gallery-track");
+    const counter=g.querySelector(".gallery-counter");
+    const total=track.children.length;
+    const go=dir=>track.scrollBy({left:dir*track.clientWidth,behavior:"smooth"});
+    g.querySelector(".gallery-prev").onclick=()=>go(-1);
+    g.querySelector(".gallery-next").onclick=()=>go(1);
+    track.addEventListener("scroll",()=>{
+      const i=Math.min(total-1,Math.max(0,Math.round(track.scrollLeft/Math.max(1,track.clientWidth))));
+      counter.textContent=(i+1)+"/"+total;
+    },{passive:true});
+  });
   renderMap(list);
   renderNeighborhoodChart();
   renderIdeas();
@@ -1667,7 +1731,7 @@ async function toggleHidden(id){
 
 async function removeOccurrence(id){
   const o=occurrences.find(x=>x.id===id); if(!o||!isModerator()) return;
-  const reason=prompt(`REMOVER de vez a demanda "${o.title}"?\n\nIsso apaga o registro e a foto. O histórico de moderação guarda quem removeu e o motivo.\n\nMotivo da remoção:`,"");
+  const reason=prompt(`REMOVER de vez a demanda "${o.title}"?\n\nIsso apaga o registro e as fotos. O histórico de moderação guarda quem removeu e o motivo.\n\nMotivo da remoção:`,"");
   if(reason===null) return;
   if(!reason.trim()){ alert("Informe o motivo da remoção — é o que garante a transparência."); return; }
   if(!confirm("Tem certeza? A remoção não tem desfazer. Para só tirar do público, use Ocultar.")) return;
