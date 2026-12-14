@@ -533,8 +533,24 @@ body.map-expanded-lock{overflow:hidden}
 .category-btn .category-icon{font-size:1.7rem;line-height:1}
 .category-btn.selected{border-color:#e75480;background:#fdf0f5;box-shadow:0 2px 10px rgba(231,84,128,.25)}
 .category-grid.needs-attention{outline:3px solid #e75480;outline-offset:4px;border-radius:16px}
-.step-nav{display:flex;gap:.6rem;align-items:center;margin-top:.4rem}
-.step-nav .primary{flex:1}
+/* Rodapé dos passos (print do Andre 14/12/2026): Voltar e
+   Continuar/Registrar lado a lado, mesma altura, texto em uma linha
+   com a seta ao lado; Cancelar discreto embaixo, fora da fileira,
+   sem competir. Em 360px nada corta nem estoura a largura. */
+.step-nav{display:grid;grid-template-columns:1fr 1.35fr;gap:.55rem;
+  align-items:stretch;margin-top:.4rem}
+.step-nav .step-main{grid-column:2}
+.step-nav:not(:has(.step-back)) .step-main{grid-column:1/-1}
+.step-nav .step-back,.step-nav .step-main{
+  min-height:54px;margin:0;padding:.7rem .8rem;border-radius:999px;
+  display:flex;align-items:center;justify-content:center;gap:.4rem;
+  white-space:nowrap;line-height:1.15;font-weight:800}
+.step-nav .step-back{font-size:1rem}
+.step-nav .step-main{font-size:1.02rem}
+.step-nav .cancel-btn{grid-column:1/-1;justify-self:center;margin:.1rem 0 0;
+  padding:.45rem .8rem;border:none;background:none;box-shadow:none;
+  color:var(--muted);font-size:.9rem;font-weight:600;
+  text-decoration:underline;text-underline-offset:3px;cursor:pointer}
 .form-error{background:#fdecec;border:1px solid #f3b3b3;color:#8c1d1d;border-radius:12px;
   padding:.7rem .9rem;font-weight:600}
 .form-error.is-ok{background:#e6f7ec;border-color:#a9dfb8;color:#14532d}
