@@ -58,33 +58,47 @@ alter table public.occurrences enable row level security;
 alter table public.occurrence_photos enable row level security;
 alter table public.supports enable row level security;
 
+drop policy if exists "perfis visiveis" on public.profiles;
 create policy "perfis visiveis" on public.profiles for select using (true);
+drop policy if exists "cria o proprio perfil" on public.profiles;
 create policy "cria o proprio perfil" on public.profiles for insert
   with check (auth.uid() = id);
+drop policy if exists "edita o proprio perfil" on public.profiles;
 create policy "edita o proprio perfil" on public.profiles for update
   using (auth.uid() = id);
 
+drop policy if exists "ocorrencias publicas" on public.occurrences;
 create policy "ocorrencias publicas" on public.occurrences for select using (true);
+drop policy if exists "logado registra" on public.occurrences;
 create policy "logado registra" on public.occurrences for insert
   with check (auth.uid() = author_id);
+drop policy if exists "autor edita a sua" on public.occurrences;
 create policy "autor edita a sua" on public.occurrences for update
   using (auth.uid() = author_id);
+drop policy if exists "autor apaga a sua" on public.occurrences;
 create policy "autor apaga a sua" on public.occurrences for delete
   using (auth.uid() = author_id);
 
+drop policy if exists "fotos publicas" on public.occurrence_photos;
 create policy "fotos publicas" on public.occurrence_photos for select using (true);
+drop policy if exists "autor adiciona foto" on public.occurrence_photos;
 create policy "autor adiciona foto" on public.occurrence_photos for insert
   with check (exists (select 1 from public.occurrences o
                       where o.id = occurrence_id and o.author_id = auth.uid()));
+drop policy if exists "autor apaga foto" on public.occurrence_photos;
 create policy "autor apaga foto" on public.occurrence_photos for delete
   using (exists (select 1 from public.occurrences o
                  where o.id = occurrence_id and o.author_id = auth.uid()));
 
+drop policy if exists "apoios publicos" on public.supports;
 create policy "apoios publicos" on public.supports for select using (true);
+drop policy if exists "logado apoia" on public.supports;
 create policy "logado apoia" on public.supports for insert
   with check (auth.uid() = user_id);
+drop policy if exists "atualiza o proprio apoio" on public.supports;
 create policy "atualiza o proprio apoio" on public.supports for update
   using (auth.uid() = user_id);
+drop policy if exists "remove o proprio apoio" on public.supports;
 create policy "remove o proprio apoio" on public.supports for delete
   using (auth.uid() = user_id);
 
@@ -93,10 +107,13 @@ insert into storage.buckets (id, name, public)
 values ('occurrence-photos','occurrence-photos', true)
 on conflict (id) do nothing;
 
+drop policy if exists "fotos leitura publica" on storage.objects;
 create policy "fotos leitura publica" on storage.objects for select
   using (bucket_id = 'occurrence-photos');
+drop policy if exists "logado envia foto" on storage.objects;
 create policy "logado envia foto" on storage.objects for insert
   with check (bucket_id = 'occurrence-photos' and auth.role() = 'authenticated');
+drop policy if exists "dono apaga foto" on storage.objects;
 create policy "dono apaga foto" on storage.objects for delete
   using (bucket_id = 'occurrence-photos' and owner = auth.uid());
 
@@ -150,18 +167,45 @@ create table if not exists public.idea_votes (
 alter table public.ideas enable row level security;
 alter table public.idea_votes enable row level security;
 
+drop policy if exists "ideias publicas" on public.ideas;
 create policy "ideias publicas" on public.ideas for select using (true);
+drop policy if exists "logado propoe ideia" on public.ideas;
 create policy "logado propoe ideia" on public.ideas for insert
   with check (auth.uid() = author_id);
 -- Autor edita a própria ideia; mudança de status pela curadoria/prefeitura
 -- entra depois, com papel próprio (não liberar update geral).
+drop policy if exists "autor edita a ideia" on public.ideas;
 create policy "autor edita a ideia" on public.ideas for update
   using (auth.uid() = author_id);
+drop policy if exists "autor apaga a ideia" on public.ideas;
 create policy "autor apaga a ideia" on public.ideas for delete
   using (auth.uid() = author_id);
 
+drop policy if exists "votos publicos" on public.idea_votes;
 create policy "votos publicos" on public.idea_votes for select using (true);
+drop policy if exists "logado vota" on public.idea_votes;
 create policy "logado vota" on public.idea_votes for insert
   with check (auth.uid() = user_id);
+drop policy if exists "remove o proprio voto" on public.idea_votes;
 create policy "remove o proprio voto" on public.idea_votes for delete
   using (auth.uid() = user_id);
+
+-- ============================================================
+-- GRANTs (correção de 13/12/2026): RLS/policies sozinhas não
+-- bastam; sem GRANT de tabela o PostgREST responde
+-- "permission denied for table ...". Leitura pública para anon,
+-- escrita para authenticated — quem filtra linha a linha é o RLS.
+-- Se o banco já existe, basta rodar este bloco no SQL Editor.
+-- ============================================================
+grant usage on schema public to anon, authenticated;
+
+grant select on public.profiles, public.occurrences,
+  public.occurrence_photos, public.supports,
+  public.ideas, public.idea_votes
+  to anon, authenticated;
+
+grant insert, update, delete on public.profiles, public.occurrences,
+  public.occurrence_photos, public.supports, public.ideas
+  to authenticated;
+
+grant insert, delete on public.idea_votes to authenticated;

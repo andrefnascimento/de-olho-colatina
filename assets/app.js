@@ -1,6 +1,6 @@
-// De Olho Colatina — modo demonstração local (localStorage).
-// Na versão pública, troque a camada de dados pelo Supabase
-// (ver supabase/schema.sql e o README). Nenhuma chave secreta aqui.
+// De Olho Colatina — dados reais via Supabase quando assets/config.js
+// está preenchido; sem config, modo demonstração local (localStorage).
+// Só a chave publicável/anon vai aqui; nenhuma chave secreta.
 "use strict";
 const $ = (s) => document.querySelector(s);
 const LS_OCC = "deolho.occurrences.v1";
@@ -49,12 +49,81 @@ const IDEA_EXAMPLES = [
   photo:null,votes:e[3],votedBy:[],status:e[4],createdAt:now-e[5]*DAY,
   author:"Equipe De Olho (exemplo)",authorEmail:""}));
 
-let occurrences = load(LS_OCC, null);
-if (!occurrences) { occurrences = EXAMPLES; save(); }
+const CFG = window.DE_OLHO_CONFIG || {};
+const REMOTE = !!(CFG.SUPABASE_URL && CFG.SUPABASE_ANON_KEY &&
+  !CFG.SUPABASE_URL.includes("SEU-PROJETO") && window.supabase);
+const sb = REMOTE ? window.supabase.createClient(CFG.SUPABASE_URL, CFG.SUPABASE_ANON_KEY) : null;
+
+let occurrences = REMOTE ? [] : load(LS_OCC, null);
+if (!REMOTE && !occurrences) { occurrences = EXAMPLES; save(); }
 occurrences.forEach(migrateOccurrence);
-let ideas = load(LS_IDEAS, null);
-if (!ideas) { ideas = IDEA_EXAMPLES; saveIdeas(); }
-let user = load(LS_USER, null);
+let ideas = REMOTE ? [] : load(LS_IDEAS, null);
+if (!REMOTE && !ideas) { ideas = IDEA_EXAMPLES; saveIdeas(); }
+let user = REMOTE ? null : load(LS_USER, null);
+
+// ---------- Supabase (dados reais) ----------
+function photoUrl(path){
+  return path ? sb.storage.from("occurrence-photos").getPublicUrl(path).data.publicUrl : null;
+}
+async function fetchRemote(){
+  const [occ, sup, photos, id, votes] = await Promise.all([
+    sb.from("occurrences").select("*, profiles(display_name)").order("created_at",{ascending:false}),
+    sb.from("supports").select("occurrence_id,user_id,still_there"),
+    sb.from("occurrence_photos").select("occurrence_id,storage_path,is_after_photo"),
+    sb.from("ideas").select("*, profiles(display_name)").order("created_at",{ascending:false}),
+    sb.from("idea_votes").select("idea_id,user_id")
+  ]);
+  const err = occ.error || sup.error || photos.error || id.error || votes.error;
+  if(err){ console.error("Supabase:", err.message);
+    alert("Não consegui carregar os dados do banco agora ("+err.message+"). Tente recarregar a página."); return; }
+  occurrences = occ.data.map(o=>{
+    const mySup = sup.data.filter(x=>x.occurrence_id===o.id);
+    const ph = photos.data.find(x=>x.occurrence_id===o.id && !x.is_after_photo);
+    return { id:o.id, example:false, category:o.category, title:o.title,
+      description:o.description||"", neighborhood:o.neighborhood, address:o.address||"",
+      photo:ph?photoUrl(ph.storage_path):null, createdAt:Date.parse(o.created_at),
+      supports:mySup.length, supportedBy:mySup.map(x=>x.user_id),
+      cityStatus:o.city_status||"deolho", protocol:o.protocol||"",
+      forwardedAt:o.forwarded_at?Date.parse(o.forwarded_at):null,
+      respondedAt:o.responded_at?Date.parse(o.responded_at):null,
+      status:o.status, resolvedAt:o.resolved_at?Date.parse(o.resolved_at):null,
+      author:o.profiles?.display_name||"Morador", authorEmail:"", authorId:o.author_id,
+      lastConfirmedAt:o.last_confirmed_at?Date.parse(o.last_confirmed_at):Date.parse(o.created_at),
+      lat:o.latitude, lng:o.longitude };
+  });
+  ideas = id.data.map(i=>{
+    const myVotes = votes.data.filter(x=>x.idea_id===i.id);
+    return { id:i.id, example:false, title:i.title, description:i.description,
+      neighborhood:i.neighborhood, photo:i.photo_path?photoUrl(i.photo_path):null,
+      votes:myVotes.length, votedBy:myVotes.map(x=>x.user_id), status:i.status,
+      createdAt:Date.parse(i.created_at),
+      author:i.profiles?.display_name||"Morador", authorEmail:"", authorId:i.author_id };
+  });
+  renderAll();
+}
+async function ensureProfile(u, name){
+  const display = name || u.user_metadata?.full_name || u.user_metadata?.name ||
+    (u.email||"Morador").split("@")[0];
+  await sb.from("profiles").upsert({id:u.id, display_name:display});
+  return display;
+}
+async function setRemoteUser(session, name){
+  if(!session?.user){ user=null; renderAll(); return; }
+  const display = await ensureProfile(session.user, name);
+  user = {id:session.user.id, name:display, email:session.user.email||""};
+  renderAll();
+}
+async function uploadPhoto(file, folder){
+  if(!file || !file.size) return null;
+  const ext = (file.name.split(".").pop()||"jpg").toLowerCase();
+  const path = `${folder}/${user.id}/${Date.now()}.${ext}`;
+  const {error} = await sb.storage.from("occurrence-photos").upload(path, file);
+  if(error){ alert("A foto não subiu ("+error.message+"), mas o registro continua sem foto."); return null; }
+  return path;
+}
+function remoteError(error, what){
+  if(error){ alert(what+": "+error.message); return true; } return false;
+}
 let duplicateAcknowledged = false;
 
 function migrateOccurrence(o){
@@ -80,7 +149,8 @@ function priorityIds(){
 function renderAuth(){
   const area=$("#auth-area");
   if(user){ area.innerHTML=`<p>Olá, <strong>${esc(user.name)}</strong>! <button id="logout">Sair</button></p>`;
-    $("#logout").onclick=()=>{user=null;localStorage.removeItem(LS_USER);renderAll();};
+    $("#logout").onclick=async()=>{ if(REMOTE) await sb.auth.signOut();
+      user=null;localStorage.removeItem(LS_USER);renderAll(); };
     $("#register-hint").textContent="Você está logado: pode registrar, apoiar, confirmar demandas e propor ideias.";
   } else {
     area.innerHTML=`<button class="primary" id="open-login">Fazer login</button>`;
@@ -90,12 +160,33 @@ function renderAuth(){
 }
 function requireLogin(){ if(user) return true; $("#login-dialog").showModal(); return false; }
 
-$("#google-login").onclick=()=>{ $("#google-note").hidden=false; };
+$("#google-login").onclick=async()=>{
+  if(!REMOTE){ $("#google-note").hidden=false; return; }
+  const {error}=await sb.auth.signInWithOAuth({provider:"google",
+    options:{redirectTo:location.href.split("#")[0]}});
+  if(error){ $("#google-note").hidden=false;
+    $("#google-note").textContent="Login Google ainda não ativado no Supabase ("+error.message+"). Use e-mail e senha abaixo."; }
+};
 $("#login-cancel").onclick=()=>$("#login-dialog").close();
-$("#login-form").addEventListener("submit",(ev)=>{
+$("#login-form").addEventListener("submit",async(ev)=>{
+  ev.preventDefault();
   const f=new FormData(ev.target);
-  user={name:String(f.get("name")).trim(),email:String(f.get("email")).trim().toLowerCase()};
-  localStorage.setItem(LS_USER,JSON.stringify(user)); renderAll();
+  const name=String(f.get("name")).trim();
+  const email=String(f.get("email")).trim().toLowerCase();
+  const password=String(f.get("password"));
+  if(!REMOTE){
+    user={name,email}; localStorage.setItem(LS_USER,JSON.stringify(user));
+    $("#login-dialog").close(); renderAll(); return;
+  }
+  let {data,error}=await sb.auth.signInWithPassword({email,password});
+  if(error){ // conta nova: cria e entra
+    ({data,error}=await sb.auth.signUp({email,password,
+      options:{data:{full_name:name},emailRedirectTo:location.href.split("#")[0]}}));
+    if(error){ alert("Não consegui entrar/criar a conta: "+error.message); return; }
+    if(!data.session){ alert("Conta criada! Confirme pelo e-mail que enviamos e depois faça login."); return; }
+  }
+  await setRemoteUser(data.session, name);
+  $("#login-dialog").close();
 });
 
 // ---------- Abas ----------
@@ -155,6 +246,26 @@ $("#occurrence-form").addEventListener("submit",(ev)=>{
   }
   const file=f.get("photo");
   const reported=f.get("reported")==="on";
+  if(REMOTE){
+    (async()=>{
+      const {data,error}=await sb.from("occurrences").insert({
+        author_id:user.id, category:f.get("category"), title:f.get("title"),
+        description:f.get("description"), neighborhood:f.get("neighborhood"),
+        address:f.get("address"),
+        city_status:reported?"protocolada":"deolho",
+        reported_to_city_hall:reported, protocol:f.get("protocol")||null,
+        latitude:-19.538+(Math.random()-.5)*.02, longitude:-40.630+(Math.random()-.5)*.02
+      }).select().single();
+      if(remoteError(error,"Não consegui registrar")) return;
+      const path=await uploadPhoto(file,"occurrences");
+      if(path) await sb.from("occurrence_photos").insert({occurrence_id:data.id,storage_path:path});
+      ev.target.reset(); duplicateAcknowledged=false; $("#duplicate-warning").hidden=true;
+      await fetchRemote();
+      alert(reported?"Demanda registrada e marcada como protocolada na prefeitura."
+        :"Demanda registrada no De Olho. Atenção: postar aqui não é protocolar na prefeitura — ela entra no resumo semanal ou você pode comunicar pelo canal oficial.");
+    })();
+    return;
+  }
   const create=(photo)=>{
     occurrences.unshift({id:"o"+Date.now(),example:false,category:f.get("category"),title:f.get("title"),
       description:f.get("description"),neighborhood:f.get("neighborhood"),address:f.get("address"),
@@ -173,9 +284,19 @@ $("#occurrence-form").addEventListener("submit",(ev)=>{
   else create(null);
 });
 
-function support(id){
+async function support(id){
   if(!requireLogin()) return;
   const o=occurrences.find(x=>x.id===id); if(!o) return;
+  if(REMOTE){
+    let still=false;
+    if(o.status==="open"&&daysOpen(o)>=7)
+      still=confirm("Você passou por lá — ainda está assim?\n\nOK = sim, continua igual.\nCancelar = só apoiar, sem confirmar o estado atual.");
+    const {error}=await sb.from("supports").upsert(
+      {occurrence_id:id,user_id:user.id,still_there:still});
+    if(remoteError(error,"Não consegui registrar o apoio")) return;
+    if(still) await sb.from("occurrences").update({last_confirmed_at:new Date().toISOString()}).eq("id",id);
+    await fetchRemote(); return;
+  }
   const already=o.supportedBy.includes(user.email);
   if(o.status==="open"&&daysOpen(o)>=7){
     const still=confirm("Você passou por lá — ainda está assim?\n\nOK = sim, continua igual.\nCancelar = só apoiar, sem confirmar o estado atual.");
@@ -184,13 +305,19 @@ function support(id){
   if(!already){ o.supportedBy.push(user.email); o.supports++; }
   save(); renderAll();
 }
-function resolveOcc(id){
+async function resolveOcc(id){
   if(!requireLogin()) return;
   const o=occurrences.find(x=>x.id===id); if(!o) return;
   if(!confirm("Marcar esta demanda como resolvida?")) return;
+  if(REMOTE){
+    const {error}=await sb.from("occurrences")
+      .update({status:"resolved",resolved_at:new Date().toISOString()}).eq("id",id);
+    if(remoteError(error,"Não consegui marcar resolvida (só o autor pode)")) return;
+    await fetchRemote(); return;
+  }
   o.status="resolved"; o.resolvedAt=Date.now(); save(); renderAll();
 }
-function advanceCityStatus(id){
+async function advanceCityStatus(id){
   if(!requireLogin()) return;
   const o=occurrences.find(x=>x.id===id); if(!o) return;
   const order=["deolho","lote","protocolada","respondida"];
@@ -198,6 +325,15 @@ function advanceCityStatus(id){
   if(!next) return;
   if(next==="protocolada"){
     o.protocol=prompt("Número do protocolo na prefeitura (opcional):",o.protocol||"")||o.protocol;
+  }
+  if(REMOTE){
+    const patch={city_status:next,protocol:o.protocol||null,
+      reported_to_city_hall:next==="protocolada"||next==="respondida"};
+    if(next==="lote") patch.forwarded_at=new Date().toISOString();
+    if(next==="respondida") patch.responded_at=new Date().toISOString();
+    const {error}=await sb.from("occurrences").update(patch).eq("id",id);
+    if(remoteError(error,"Não consegui atualizar a situação (só o autor pode)")) return;
+    await fetchRemote(); return;
   }
   if(next==="lote") o.forwardedAt=Date.now();
   if(next==="respondida") o.respondedAt=Date.now();
@@ -219,6 +355,17 @@ function cityStatusHtml(o){
 $("#idea-form").addEventListener("submit",(ev)=>{
   ev.preventDefault(); if(!requireLogin()) return;
   const f=new FormData(ev.target); const file=f.get("photo");
+  if(REMOTE){
+    (async()=>{
+      const path=await uploadPhoto(file,"ideas");
+      const {error}=await sb.from("ideas").insert({
+        author_id:user.id,title:f.get("title"),description:f.get("description"),
+        neighborhood:f.get("neighborhood"),photo_path:path});
+      if(remoteError(error,"Não consegui propor a ideia")) return;
+      ev.target.reset(); await fetchRemote();
+    })();
+    return;
+  }
   const create=(photo)=>{
     ideas.unshift({id:"idea"+Date.now(),example:false,title:f.get("title"),
       description:f.get("description"),neighborhood:f.get("neighborhood"),photo,
@@ -229,17 +376,32 @@ $("#idea-form").addEventListener("submit",(ev)=>{
   if(file&&file.size){ const r=new FileReader(); r.onload=()=>create(r.result); r.readAsDataURL(file); }
   else create(null);
 });
-function voteIdea(id){
+async function voteIdea(id){
   if(!requireLogin()) return;
   const idea=ideas.find(x=>x.id===id); if(!idea) return;
+  if(REMOTE){
+    const voted=idea.votedBy.includes(user.id);
+    const {error}=voted
+      ? await sb.from("idea_votes").delete().eq("idea_id",id).eq("user_id",user.id)
+      : await sb.from("idea_votes").insert({idea_id:id,user_id:user.id});
+    if(remoteError(error,"Não consegui registrar o voto")) return;
+    await fetchRemote(); return;
+  }
   const i=idea.votedBy.indexOf(user.email);
   if(i>=0){ idea.votedBy.splice(i,1); idea.votes--; }
   else { idea.votedBy.push(user.email); idea.votes++; }
   saveIdeas(); renderAll();
 }
-function setIdeaStatus(id,status){
+async function setIdeaStatus(id,status){
   if(!requireLogin()) return;
   const idea=ideas.find(x=>x.id===id); if(!idea) return;
+  if(REMOTE){
+    const patch={status};
+    if(status==="encaminhada") patch.forwarded_at=new Date().toISOString();
+    const {error}=await sb.from("ideas").update(patch).eq("id",id);
+    if(remoteError(error,"Não consegui mudar o status (só o autor pode)")) return;
+    await fetchRemote(); return;
+  }
   idea.status=status; saveIdeas(); renderAll();
 }
 function renderIdeas(){
@@ -254,7 +416,7 @@ function renderIdeas(){
       <p>${esc(idea.description)}</p>
       <p><strong>${esc(idea.neighborhood)}</strong></p>
       <p class="hint">Proposta por ${esc(idea.author)} · ${ago(idea.createdAt)}</p>
-      <button data-vote="${idea.id}">${user&&idea.votedBy.includes(user.email)?"✓ Você votou":"Votar nesta ideia"} (${idea.votes})</button>
+      <button data-vote="${idea.id}">${user&&(idea.votedBy.includes(user.email)||idea.votedBy.includes(user.id))?"✓ Você votou":"Votar nesta ideia"} (${idea.votes})</button>
       <label class="hint">Status (curadoria)
         <select data-idea-status="${idea.id}">
           ${Object.entries(IDEA_STATUS).map(([v,l])=>`<option value="${v}" ${v===idea.status?"selected":""}>${l}</option>`).join("")}
@@ -304,13 +466,21 @@ $("#copy-summary").onclick=async()=>{
   catch{ $("#weekly-summary").select(); document.execCommand("copy"); alert("Resumo copiado!"); }
 };
 $("#print-summary").onclick=()=>window.print();
-$("#mark-forwarded").onclick=()=>{
+$("#mark-forwarded").onclick=async()=>{
   if(!requireLogin()) return;
   const list=weeklyPriorities().filter(o=>o.cityStatus==="deolho");
   if(!list.length){ alert("Nenhuma demanda nova para marcar: as prioritárias já foram encaminhadas ou protocoladas."); return; }
   if(!confirm(`Marcar ${list.length} demanda(s) como “Encaminhada no lote semanal”?`)) return;
-  list.forEach(o=>{ o.cityStatus="lote"; o.forwardedAt=Date.now(); });
-  save(); renderAll();
+  if(REMOTE){
+    const {error}=await sb.from("occurrences")
+      .update({city_status:"lote",forwarded_at:new Date().toISOString()})
+      .in("id",list.map(o=>o.id));
+    if(remoteError(error,"Não consegui marcar o lote (só o autor de cada demanda pode)")) return;
+    await fetchRemote();
+  } else {
+    list.forEach(o=>{ o.cityStatus="lote"; o.forwardedAt=Date.now(); });
+    save(); renderAll();
+  }
   alert("Pronto: demandas marcadas como encaminhadas no lote semanal.");
 };
 
@@ -334,7 +504,7 @@ function renderAll(){
   let list=occurrences.filter(o=>
     (!$("#filter-status").value||o.status===$("#filter-status").value)&&
     (!sel.value||o.category===sel.value)&&
-    (!$("#filter-mine").checked||(user&&o.authorEmail===user.email)));
+    (!$("#filter-mine").checked||(user&&(o.authorEmail===user.email||o.authorId===user.id))));
   const sort=$("#filter-sort").value;
   list.sort((a,b)=>sort==="supports"?b.supports-a.supports
     :sort==="new"?b.createdAt-a.createdAt
@@ -374,3 +544,8 @@ function renderAll(){
 }
 ["filter-status","filter-category","filter-sort","filter-mine"].forEach(id=>$("#"+id).addEventListener("change",renderAll));
 renderAll();
+if(REMOTE){
+  sb.auth.getSession().then(({data})=>setRemoteUser(data.session));
+  sb.auth.onAuthStateChange((_event,session)=>setRemoteUser(session));
+  fetchRemote();
+}
