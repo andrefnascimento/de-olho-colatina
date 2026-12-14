@@ -784,21 +784,47 @@ if(REMOTE){
   var conn=navigator.connection||{};
   var fraco=conn.saveData||/^(slow-)?2g$/.test(conn.effectiveType||"");
   if(reduzir||fraco) return;
+  var carregado=false;
+  function tocar(v){
+    v.muted=true; v.setAttribute("muted",""); v.setAttribute("playsinline","");
+    v.hidden=false;
+    var p=v.play();
+    if(p&&p.catch) p.catch(function(){
+      /* Se o autoplay for barrado, tenta de novo no primeiro toque na tela. */
+      var retomar=function(){ v.hidden=false; var q=v.play(); if(q&&q.catch) q.catch(function(){}); };
+      document.addEventListener("touchstart",retomar,{once:true,passive:true});
+      document.addEventListener("click",retomar,{once:true});
+    });
+  }
   function carregar(){
+    if(carregado) return; carregado=true;
     var s=document.createElement("script");
-    s.src="assets/mascote-animado.js?v=20261214-selo";
+    s.src="assets/mascote-animado.js?v=20261214-selo2";
     s.onload=function(){
       var v=document.getElementById("mascot-video");
       if(!v||!window.MASCOTE_VIDEO_B64) return;
-      v.src="data:video/mp4;base64,"+window.MASCOTE_VIDEO_B64;
-      v.addEventListener("canplay",function(){
-        v.hidden=false;
-        var p=v.play(); if(p&&p.catch) p.catch(function(){v.hidden=true;});
-      },{once:true});
-      v.addEventListener("error",function(){v.hidden=true;});
+      try{
+        /* Safari/iOS não toca vídeo em data URI grande: converte para Blob URL. */
+        var bin=atob(window.MASCOTE_VIDEO_B64);
+        var bytes=new Uint8Array(bin.length);
+        for(var i=0;i<bin.length;i++) bytes[i]=bin.charCodeAt(i);
+        v.src=URL.createObjectURL(new Blob([bytes],{type:"video/mp4"}));
+      }catch(e){
+        v.src="data:video/mp4;base64,"+window.MASCOTE_VIDEO_B64;
+      }
+      v.addEventListener("canplay",function(){ tocar(v); },{once:true});
+      v.addEventListener("loadeddata",function(){ tocar(v); },{once:true});
+      v.addEventListener("error",function(){ v.hidden=true; });
+      v.load();
+      /* Rede de segurança: se canplay não disparar, tenta tocar mesmo assim. */
+      setTimeout(function(){ if(v.paused) tocar(v); },2500);
     };
+    s.onerror=function(){ carregado=false; };
     document.body.appendChild(s);
   }
-  if("requestIdleCallback" in window) requestIdleCallback(carregar,{timeout:2500});
-  else setTimeout(carregar,1200);
+  /* Carrega logo após a tela abrir, sem depender de requestIdleCallback
+     (que o Safari antigo não tem). */
+  if(document.readyState==="complete") setTimeout(carregar,500);
+  else window.addEventListener("load",function(){ setTimeout(carregar,500); });
+  setTimeout(carregar,3000);
 })();

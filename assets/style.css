@@ -344,3 +344,23 @@ main{padding-top:.4rem}
 #mascot-video{position:absolute;inset:0;width:88px!important;height:176px!important;max-width:88px!important;object-fit:contain;object-position:center;border-radius:18px;background:#fff;display:block}
 @media(min-width:760px){#mascot-video{width:104px!important;height:208px!important;max-width:104px!important}}
 @media(prefers-reduced-motion:reduce){.mascot-bubble{animation:none!important}}
+
+
+/* Correção 14/12/2026 07:38 — Andre: vídeo não carregou e selo invisível no iPhone.
+   Mascote maior no celular (selo legível), vídeo por Blob URL no app.js. */
+.mascot{flex:0 0 118px!important;width:118px!important}
+.mascot img{width:118px!important;height:236px!important;max-width:118px!important}
+#mascot-video{width:118px!important;height:236px!important;max-width:118px!important;z-index:1}
+.mascot-bubble{right:86px;z-index:3}
+@media(min-width:760px){
+  .mascot{flex-basis:132px!important;width:132px!important}
+  .mascot img{width:132px!important;height:264px!important;max-width:132px!important}
+  #mascot-video{width:132px!important;height:264px!important;max-width:132px!important}
+  .mascot-bubble{right:100px}
+}
+@media(max-width:380px){
+  .mascot{flex-basis:104px!important;width:104px!important}
+  .mascot img{width:104px!important;height:208px!important;max-width:104px!important}
+  #mascot-video{width:104px!important;height:208px!important;max-width:104px!important}
+  .mascot-bubble{right:74px}
+}
