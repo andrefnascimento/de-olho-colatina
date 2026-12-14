@@ -78,6 +78,10 @@ if (!REMOTE && !ideas) { ideas = IDEA_EXAMPLES; saveIdeas(); }
 let user = REMOTE ? null : load(LS_USER, null);
 let userRole = null; // "master" | "moderador" | null (morador)
 const isModerator = () => userRole==="master" || userRole==="moderador";
+// Autonomia do autor (14/12/2026): quem registrou não apoia a própria
+// demanda e pode excluir a própria. No modo local, o autor é o e-mail.
+const isOwnOccurrence = o => !!user && !o.example &&
+  (o.authorId===user.id || (!!o.authorEmail && o.authorEmail===user.email));
 // Demanda oculta pela moderação não aparece em lista, mapa, gráfico
 // nem estatística — só no painel de moderação.
 function visibleOccurrences(){ return occurrences.filter(o=>!o.hidden); }
@@ -374,7 +378,8 @@ function checkDuplicates(){
   box.innerHTML=`<strong>Já existe esse registro aqui perto — é o mesmo?</strong>
     ${sim.map(o=>`<p>• <strong>${esc(o.title)}</strong> — ${esc(o.neighborhood)}${o.address?", "+esc(o.address):""}
       · ${daysOpen(o)} dia(s) · ${o.supports} apoio(s)
-      <button type="button" class="support-btn" data-support="${o.id}">👀 Eu também vi</button></p>`).join("")}
+      ${isOwnOccurrence(o)?`<span class="own-demand">📌 Sua demanda</span>`
+        :`<button type="button" class="support-btn" data-support="${o.id}">👀 Eu também vi</button>`}</p>`).join("")}
     <button type="button" id="duplicate-other">É outro problema</button>
     <p class="hint">Apoiar dá peso à demanda que já existe e evita registro duplicado.</p>`;
   box.querySelectorAll("[data-support]").forEach(b=>b.onclick=async()=>{
@@ -782,6 +787,13 @@ function resetRegisterForm(){
   $("#register-success").hidden=true; form.hidden=false;
   goToStep(1);
 }
+// Cancelar o registro (14/12/2026): apaga o rascunho inteiro e volta
+// limpo. Quem só sair da tela mantém o rascunho salvo normalmente.
+function cancelRegister(){
+  if(!confirm("Cancelar este registro?\n\nO rascunho (foto, categoria e local) será apagado.")) return;
+  resetRegisterForm();
+  showFormError("Registro cancelado e rascunho apagado. Quando quiser, é só começar de novo.","ok");
+}
 function showRegisterSuccess(o){
   const form=$("#occurrence-form"); form.hidden=true;
   const box=$("#register-success"); box.hidden=false;
@@ -868,6 +880,7 @@ function restoreDraft(silent){
     if(validateStep(target-1)) goToStep(target);
   });
   document.querySelectorAll("[data-prev-step]").forEach(b=>b.onclick=()=>goToStep(Number(b.dataset.prevStep)));
+  document.querySelectorAll("[data-cancel-register]").forEach(b=>b.onclick=cancelRegister);
   form.elements.title.addEventListener("input",ev=>{
     titleEdited=ev.target.value.trim()!==""&&ev.target.value!==autoTitle();
     saveDraft();
@@ -946,6 +959,8 @@ async function support(id){
   if(!requireLogin()) return;
   const o=occurrences.find(x=>x.id===id); if(!o) return;
   if(o.example){ alert("Este é um exemplo fictício para mostrar como funciona. Registre uma demanda real para participar!"); return; }
+  // Autor não apoia a própria demanda: o peso vem da comunidade.
+  if(isOwnOccurrence(o)){ alert("Esta é a sua demanda — o apoio vem dos outros moradores. Compartilhe para ela ganhar peso!"); return; }
   if(REMOTE){
     let still=false;
     if(o.status==="open"&&daysOpen(o)>=7)
@@ -1001,6 +1016,32 @@ async function advanceCityStatus(id){
   if(next==="lote") o.forwardedAt=Date.now();
   if(next==="respondida") o.respondedAt=Date.now();
   o.cityStatus=next; save(); renderAll();
+}
+// Autor exclui a própria demanda (14/12/2026): cadastrou errado, apaga
+// e cadastra de novo. O RLS já permite ("autor apaga a sua" em
+// occurrences; apoios e fotos caem junto por on delete cascade; o
+// arquivo da foto sai pela policy "dono apaga foto" do Storage).
+// Master/moderador continuam removendo qualquer uma pelo painel.
+async function deleteOwnOccurrence(id){
+  if(!requireLogin()) return;
+  const o=occurrences.find(x=>x.id===id); if(!o||!isOwnOccurrence(o)) return;
+  if(!confirm(`Excluir a sua demanda "${o.title}"?\n\nEla sai do mapa e da lista, junto com os apoios e a foto. Não tem desfazer — mas você pode registrar de novo.`)) return;
+  if(REMOTE){
+    if(o.photoPaths&&o.photoPaths.length){
+      const {error:photoErr}=await sb.storage.from("occurrence-photos").remove(o.photoPaths);
+      if(photoErr) console.error("Foto não removida:",photoErr.message);
+    }
+    const {data,error}=await sb.from("occurrences").delete().eq("id",id).select("id");
+    if(remoteError(error,"Não consegui excluir")) return;
+    if(!data||!data.length){
+      alert("Não consegui excluir: o banco não confirmou a remoção. Recarregue a página e tente de novo.");
+      return;
+    }
+    await fetchRemote(); // lista, mapa e estatísticas atualizam
+    return;
+  }
+  occurrences=occurrences.filter(x=>x.id!==id);
+  save(); renderAll();
 }
 function cityStatusHtml(o){
   if(o.status==="resolved") return `<p class="hint">✅ Resolvida${o.protocol?" · protocolo "+esc(o.protocol):""}</p>`;
@@ -1435,8 +1476,10 @@ function renderAll(){
       <h3>${esc(o.title)}</h3>
       <p><strong>${esc(o.neighborhood)}</strong>${o.address?" — "+esc(o.address):""}</p>
       <p class="days">${o.status==="resolved"?`Resolvida após ${daysOpen(o)} dia(s)`:`${daysOpen(o)} dia(s) em aberto`}</p>
-      <button class="support-btn" data-support="${o.id}">${user&&(o.supportedBy.includes(user.id)||o.supportedBy.includes(user.email))?"✓ Você apoiou":"👀 Eu também vi"} · ${o.supports} morador(es) apoiaram</button>
-      <p class="hint support-hint">Viu o mesmo problema? Toque para apoiar: dá peso à demanda e evita registro duplicado.</p>
+      ${isOwnOccurrence(o)
+        ?`<p class="own-demand">📌 Sua demanda · ${o.supports} morador(es) apoiaram</p>`
+        :`<button class="support-btn" data-support="${o.id}">${user&&(o.supportedBy.includes(user.id)||o.supportedBy.includes(user.email))?"✓ Você apoiou":"👀 Eu também vi"} · ${o.supports} morador(es) apoiaram</button>
+      <p class="hint support-hint">Viu o mesmo problema? Toque para apoiar: dá peso à demanda e evita registro duplicado.</p>`}
       <details><summary>Ver detalhes</summary>
       <p>${esc(o.description)}</p>
       <p class="hint">Registrado por ${esc(o.author)} · ${ago(o.createdAt)}</p>
@@ -1445,10 +1488,12 @@ function renderAll(){
       </details>
       ${(user&&(o.authorId===user.id||o.authorEmail===user.email||isModerator()))&&o.status==="open"?`<button data-resolve="${o.id}">Marcar resolvida</button>`:""}
       ${(user&&(o.authorId===user.id||o.authorEmail===user.email||isModerator()))&&o.status==="open"&&o.cityStatus!=="respondida"?`<button data-advance="${o.id}">Avançar situação na prefeitura</button>`:""}
+      ${isOwnOccurrence(o)?`<button class="danger-btn" data-delete-own="${o.id}">🗑️ Excluir minha demanda</button>`:""}
     </article>`).join(""):`<p class="hint">Nenhuma demanda neste filtro.</p>`;
   document.querySelectorAll("#occurrences [data-support]").forEach(b=>b.onclick=()=>support(b.dataset.support));
   document.querySelectorAll("[data-resolve]").forEach(b=>b.onclick=()=>resolveOcc(b.dataset.resolve));
   document.querySelectorAll("[data-advance]").forEach(b=>b.onclick=()=>advanceCityStatus(b.dataset.advance));
+  document.querySelectorAll("[data-delete-own]").forEach(b=>b.onclick=()=>deleteOwnOccurrence(b.dataset.deleteOwn));
   renderMap(list);
   renderNeighborhoodChart();
   renderIdeas();

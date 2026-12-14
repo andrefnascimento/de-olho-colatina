@@ -21,7 +21,7 @@
 <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css">
 <link rel="stylesheet" href="https://unpkg.com/leaflet.markercluster@1.5.3/dist/MarkerCluster.css">
 <link rel="stylesheet" href="https://unpkg.com/leaflet.markercluster@1.5.3/dist/MarkerCluster.Default.css">
-<link rel="stylesheet" href="assets/style.css?v=20261214-gps-telinha">
+<link rel="stylesheet" href="assets/style.css?v=20261214-autonomia-autor">
 </head>
 <body>
 <div class="tricolor" aria-hidden="true"><span></span><span></span><span></span></div>
@@ -138,6 +138,7 @@
         <div class="category-grid" id="category-grid" role="group" aria-labelledby="category-label"></div>
         <input type="hidden" name="category" value="">
         <div class="step-nav">
+          <button type="button" class="cancel-btn" data-cancel-register>Cancelar</button>
           <button type="button" class="primary big" data-next-step="2">Continuar →</button>
         </div>
       </fieldset>
@@ -164,6 +165,7 @@
         <div id="duplicate-warning" class="warning" hidden></div>
         <div class="step-nav">
           <button type="button" data-prev-step="1">← Voltar</button>
+          <button type="button" class="cancel-btn" data-cancel-register>Cancelar</button>
           <button type="button" class="primary big" data-next-step="3">Continuar →</button>
         </div>
       </fieldset>
@@ -182,6 +184,7 @@
         <p class="hint">Postar aqui não é protocolar na prefeitura — sua demanda entra no mapa da comunidade e no resumo semanal.</p>
         <div class="step-nav">
           <button type="button" data-prev-step="2">← Voltar</button>
+          <button type="button" class="cancel-btn" data-cancel-register>Cancelar</button>
           <button type="submit" class="primary big" id="occurrence-submit">Registrar demanda</button>
         </div>
       </fieldset>
@@ -372,7 +375,7 @@
 <script src="https://unpkg.com/leaflet.markercluster@1.5.3/dist/leaflet.markercluster.js"></script>
 <script src="https://unpkg.com/leaflet.heat@0.2.0/dist/leaflet-heat.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
-<script src="assets/config.js?v=20261214-gps-telinha"></script>
-<script src="assets/app.js?v=20261214-gps-telinha"></script>
+<script src="assets/config.js?v=20261214-autonomia-autor"></script>
+<script src="assets/app.js?v=20261214-autonomia-autor"></script>
 </body>
 </html>
