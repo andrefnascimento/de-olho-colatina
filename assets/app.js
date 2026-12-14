@@ -64,7 +64,9 @@ const IDEA_EXAMPLES = [
 const CFG = window.DE_OLHO_CONFIG || {};
 const REMOTE = !!(CFG.SUPABASE_URL && CFG.SUPABASE_ANON_KEY &&
   !CFG.SUPABASE_URL.includes("SEU-PROJETO") && window.supabase);
-const sb = REMOTE ? window.supabase.createClient(CFG.SUPABASE_URL, CFG.SUPABASE_ANON_KEY) : null;
+const sb = REMOTE ? window.supabase.createClient(CFG.SUPABASE_URL, CFG.SUPABASE_ANON_KEY, {
+  auth:{ persistSession:true, autoRefreshToken:true, detectSessionInUrl:true, flowType:"implicit" }
+}) : null;
 
 let showingExamples=false;
 let occurrences = REMOTE ? EXAMPLES : load(LS_OCC, null);
@@ -128,21 +130,49 @@ async function fetchRemote(){
 async function ensureProfile(u, name){
   const display = name || u.user_metadata?.full_name || u.user_metadata?.name ||
     (u.email||"Morador").split("@")[0];
-  await sb.from("profiles").upsert({id:u.id, display_name:display});
+  try{ await sb.from("profiles").upsert({id:u.id, display_name:display}); }
+  catch(e){ /* perfil é cosmético: nunca derrubar o login por ele */ }
   return display;
 }
+// Retorno do OAuth no iPhone: getSession e onAuthStateChange disparam
+// quase juntos e um "sem sessão" atrasado não pode apagar um login que
+// acabou de entrar (era o "volta pra inicial deslogado"). Cada chamada
+// ganha um número; só a mais recente vale.
+let authSeq = 0;
+function canonicalSiteUrl(){
+  // URL canônica exatamente como liberada no Supabase (sem ?v= de cache,
+  // sem index.html): redirect fora da lista faz o Supabase descartar o
+  // retorno e cair na inicial sem sessão.
+  let p = location.pathname.replace(/index\.html$/,"");
+  if(!p.endsWith("/")) p += "/";
+  return location.origin + p;
+}
 async function setRemoteUser(session, name){
-  if(!session?.user){ user=null; userRole=null; renderAll(); return; }
+  const seq = ++authSeq;
+  if(!session?.user){
+    // "Sem sessão" só vale se ninguém logou entretanto.
+    setTimeout(async()=>{
+      if(seq!==authSeq) return;
+      try{ const {data}=await sb.auth.getSession();
+        if(data.session?.user){ setRemoteUser(data.session); return; } }catch(e){}
+      if(seq===authSeq){ user=null; userRole=null; renderAll(); }
+    }, 600);
+    return;
+  }
   const display = await ensureProfile(session.user, name);
+  if(seq!==authSeq) return; // chamada mais nova já assumiu
   user = {id:session.user.id, name:display, email:session.user.email||""};
   userRole = null;
+  renderAll(); // já aparece logado; papel (master/moderador) entra em seguida
   try{ // sem a tabela de papéis (SQL não rodado), segue como morador
     const {data,error} = await sb.from("user_roles").select("role")
       .eq("user_id",session.user.id).maybeSingle();
+    if(seq!==authSeq) return;
     if(!error && data) userRole = data.role;
   }catch(e){ /* painel simplesmente não aparece */ }
   renderAll();
   if(isModerator()) fetchModerationData();
+  restoreAfterLogin();
 }
 async function uploadPhoto(file, folder){
   if(!file || !file.size) return null;
@@ -178,13 +208,32 @@ function priorityIds(){
 }
 
 const GOOGLE_G_SVG = `<svg class="g-logo" width="20" height="20" viewBox="0 0 48 48" aria-hidden="true"><path fill="#FFC107" d="M43.6 20.1H42V20H24v8h11.3C33.7 32.7 29.2 36 24 36c-6.6 0-12-5.4-12-12s5.4-12 12-12c3.1 0 5.8 1.2 8 3l5.7-5.7C34.3 6.1 29.3 4 24 4 13 4 4 13 4 24s9 20 20 20 20-9 20-20c0-1.3-.1-2.7-.4-3.9z"/><path fill="#FF3D00" d="m6.3 14.7 6.6 4.8C14.7 15.1 19 12 24 12c3.1 0 5.8 1.2 8 3l5.7-5.7C34.3 6.1 29.3 4 24 4 16.3 4 9.7 8.3 6.3 14.7z"/><path fill="#4CAF50" d="M24 44c5.2 0 9.9-2 13.4-5.2l-6.2-5.2C29.2 35.1 26.7 36 24 36c-5.2 0-9.6-3.3-11.3-8l-6.5 5C9.5 39.6 16.2 44 24 44z"/><path fill="#1976D2" d="M43.6 20.1H42V20H24v8h11.3c-.8 2.2-2.2 4.2-4.1 5.6l6.2 5.2C36.9 39.2 44 34 44 24c0-1.3-.1-2.7-.4-3.9z"/></svg>`;
+const LS_AFTER_LOGIN="deolho.afterLoginScreen";
+function restoreAfterLogin(){
+  // Quem tocou em login na tela Registrar volta para ela já logado,
+  // em vez de cair na inicial sem saber se entrou.
+  let dest=null;
+  try{ dest=sessionStorage.getItem(LS_AFTER_LOGIN); sessionStorage.removeItem(LS_AFTER_LOGIN); }catch(e){}
+  const dlg=$("#login-dialog"); if(dlg && dlg.open) dlg.close();
+  if(dest && dest!=="inicio" && user) showScreen(dest);
+}
+function showAuthErrorFromUrl(){
+  const q=new URLSearchParams(location.search);
+  const h=new URLSearchParams(location.hash.replace(/^#/,""));
+  const msg=q.get("error_description")||h.get("error_description")||q.get("error")||h.get("error");
+  if(!msg) return;
+  history.replaceState(null,"",canonicalSiteUrl());
+  alert("O login com Google não completou: "+decodeURIComponent(msg.replace(/\+/g," "))+
+    ". Tente de novo; se continuar, entre com e-mail e senha.");
+}
 async function googleLogin(){
   if(!REMOTE){ const n=$("#google-note"); if(n) n.hidden=false; $("#login-dialog").showModal(); return; }
+  try{ sessionStorage.setItem(LS_AFTER_LOGIN, currentScreen||"inicio"); }catch(e){}
   const {error}=await sb.auth.signInWithOAuth({provider:"google",
-    options:{redirectTo:location.href.split("#")[0]}});
+    options:{redirectTo:canonicalSiteUrl()}});
   if(error){ const n=$("#google-note"); $("#login-dialog").showModal();
     if(n){ n.hidden=false;
-      n.textContent="Login Google ainda não ativado no Supabase ("+error.message+"). Use e-mail e senha abaixo."; } }
+      n.textContent="Não consegui abrir o login do Google ("+error.message+"). Tente de novo ou use e-mail e senha abaixo."; } }
 }
 function renderRegisterLogin(){
   // Login já no início do Registrar (lote CQ): ninguém preenche tudo para
@@ -278,7 +327,7 @@ $("#login-form").addEventListener("submit",async(ev)=>{
   let {data,error}=await sb.auth.signInWithPassword({email,password});
   if(error){ // conta nova: cria e entra
     ({data,error}=await sb.auth.signUp({email,password,
-      options:{data:{full_name:name},emailRedirectTo:location.href.split("#")[0]}}));
+      options:{data:{full_name:name},emailRedirectTo:canonicalSiteUrl()}}));
     if(error){ alert("Não consegui entrar/criar a conta: "+error.message); return; }
     if(!data.session){ alert("Conta criada! Confirme pelo e-mail que enviamos e depois faça login."); return; }
   }
@@ -765,7 +814,17 @@ function weeklySummaryText(){
   lines.push(`Total: ${list.length} demanda(s) prioritária(s). Gerado pelo De Olho Colatina.`);
   return lines.join("\n");
 }
+const isMaster = () => userRole==="master";
 function renderSummary(){
+  // Resumo semanal de copiar/colar: só o master vê (decisão do Andre
+  // 14/12/2026). Morador, moderador e visitante nem veem a seção.
+  const panel=$("#summary-panel");
+  if(panel) panel.hidden=!isMaster();
+  if(!isMaster()){
+    const ta=$("#weekly-summary"); if(ta) ta.value="";
+    const sl=$("#summary-list"); if(sl) sl.innerHTML="";
+    return;
+  }
   $("#weekly-summary").value=weeklySummaryText();
   const list=weeklyPriorities();
   $("#summary-list").innerHTML=list.length?list.map(o=>`
@@ -775,13 +834,14 @@ function renderSummary(){
     :`<p class="hint">Nenhuma demanda prioritária em aberto.</p>`;
 }
 $("#copy-summary").onclick=async()=>{
+  if(!isMaster()) return;
   const text=$("#weekly-summary").value;
   try{ await navigator.clipboard.writeText(text); alert("Resumo copiado! É só colar no WhatsApp/e-mail da Ouvidoria."); }
   catch{ $("#weekly-summary").select(); document.execCommand("copy"); alert("Resumo copiado!"); }
 };
-$("#print-summary").onclick=()=>window.print();
+$("#print-summary").onclick=()=>{ if(isMaster()) window.print(); };
 $("#mark-forwarded").onclick=async()=>{
-  if(!requireLogin()) return;
+  if(!isMaster()) return;
   const list=weeklyPriorities().filter(o=>o.cityStatus==="deolho");
   if(!list.length){ alert("Nenhuma demanda nova para marcar: as prioritárias já foram encaminhadas ou protocoladas."); return; }
   if(!confirm(`Marcar ${list.length} demanda(s) como “Encaminhada no lote semanal”?`)) return;
@@ -1314,8 +1374,11 @@ if(modFilter) modFilter.addEventListener("change",renderModeration);
 ["filter-status","filter-category","filter-sort","filter-mine"].forEach(id=>$("#"+id).addEventListener("change",renderAll));
 renderAll();
 if(REMOTE){
+  showAuthErrorFromUrl();
   sb.auth.getSession().then(({data})=>setRemoteUser(data.session));
-  sb.auth.onAuthStateChange((_event,session)=>setRemoteUser(session));
+  // setTimeout: chamar o Supabase dentro do callback de auth pode travar
+  // a sessão (lock interno), sobretudo no Safari do iPhone.
+  sb.auth.onAuthStateChange((_event,session)=>{ setTimeout(()=>setRemoteUser(session),0); });
   fetchRemote();
 }
 
