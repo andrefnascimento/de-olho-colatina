@@ -69,10 +69,14 @@ const sb = REMOTE ? window.supabase.createClient(CFG.SUPABASE_URL, CFG.SUPABASE_
   auth:{ persistSession:true, autoRefreshToken:true, detectSessionInUrl:true, flowType:"implicit" }
 }) : null;
 
+// Sem piscar exemplos (Andre 14/12/2026): no modo real a página nasce
+// neutra, carregando, e os exemplos só entram se o banco responder
+// vazio de verdade — nunca antes da primeira resposta do Supabase.
 let showingExamples=false;
+let dataLoading=REMOTE; // só até a primeira resposta do banco
+let dataLoadError=false;
 let supportedOnly=false; // filtro "👀 apoios" vindo dos números da home
-let occurrences = REMOTE ? EXAMPLES : load(LS_OCC, null);
-if(REMOTE) showingExamples=true;
+let occurrences = REMOTE ? [] : load(LS_OCC, null);
 if (!REMOTE && !occurrences) { occurrences = EXAMPLES; save(); }
 occurrences.forEach(migrateOccurrence);
 let ideas = REMOTE ? [] : load(LS_IDEAS, null);
@@ -104,17 +108,25 @@ function photoUrl(path){
   return path ? sb.storage.from("occurrence-photos").getPublicUrl(path).data.publicUrl : null;
 }
 async function fetchRemote(){
-  const [occ, sup, photos, id, votes] = await Promise.all([
+  let occ, sup, photos, id, votes;
+  try{ [occ, sup, photos, id, votes] = await Promise.all([
     sb.from("occurrences").select("*, profiles!occurrences_author_id_fkey(display_name)").order("created_at",{ascending:false}),
     sb.from("supports").select("occurrence_id,user_id,still_there"),
     sb.from("occurrence_photos").select("*")
       .order("created_at",{ascending:true}),
     sb.from("ideas").select("*, profiles!ideas_author_id_fkey(display_name)").order("created_at",{ascending:false}),
     sb.from("idea_votes").select("idea_id,user_id")
-  ]);
+  ]); }catch(e){
+    console.error("Supabase:", e);
+    if(dataLoading){ dataLoading=false; dataLoadError=true; renderAll(); }
+    alert("Não consegui carregar os dados do banco agora. Tente recarregar a página.");
+    return;
+  }
   const err = occ.error || sup.error || photos.error || id.error || votes.error;
   if(err){ console.error("Supabase:", err.message);
+    if(dataLoading){ dataLoading=false; dataLoadError=true; renderAll(); }
     alert("Não consegui carregar os dados do banco agora ("+err.message+"). Tente recarregar a página."); return; }
+  dataLoading=false; dataLoadError=false;
   occurrences = occ.data.map(o=>{
     const mySup = sup.data.filter(x=>x.occurrence_id===o.id);
     // Até 3 fotos (14/12/2026): ordem de envio = ordem da galeria;
@@ -311,6 +323,19 @@ function renderAuth(){
 function requireLogin(){ if(user) return true; $("#login-dialog").showModal(); return false; }
 function renderStats(){
   const box=$("#city-stats"); if(!box) return;
+  if(dataLoading){
+    box.setAttribute("aria-busy","true");
+    box.innerHTML=`
+    <button type="button" class="stat" disabled><strong>…</strong><span>em aberto</span></button>
+    <button type="button" class="stat" disabled><strong>…</strong><span>resolvidas</span></button>
+    <button type="button" class="stat" disabled><strong>…</strong><span>👀 apoios</span></button>
+    <p class="stats-note" role="status">Carregando demandas da cidade…</p>`;
+    ["pending-badge","pending-badge-mobile"].forEach(id=>{
+      const b=document.getElementById(id); if(b) b.hidden=true;
+    });
+    return;
+  }
+  box.removeAttribute("aria-busy");
   const vis=visibleOccurrences();
   const open=vis.filter(o=>o.status==="open").length;
   const resolved=vis.filter(o=>o.status==="resolved").length;
@@ -323,7 +348,8 @@ function renderStats(){
     <button type="button" class="stat" data-stat-filter="open" aria-label="Ver demandas em aberto"><strong>${open}</strong><span>em aberto</span></button>
     <button type="button" class="stat" data-stat-filter="resolved" aria-label="Ver demandas resolvidas"><strong>${resolved}</strong><span>resolvidas</span></button>
     <button type="button" class="stat" data-stat-filter="supports" aria-label="Ver demandas com apoio, mais apoiadas primeiro"><strong>${supports}</strong><span>👀 apoios</span></button>
-    ${showingExamples?`<p class="stats-note">👀 Números de exemplos fictícios</p>`:""}`;
+    ${showingExamples?`<p class="stats-note">👀 Números de exemplos fictícios</p>`
+      :dataLoadError&&!vis.length?`<p class="stats-note">⚠️ Não consegui carregar os números agora — tente recarregar.</p>`:""}`;
   box.querySelectorAll("[data-stat-filter]").forEach(b=>b.onclick=()=>openDemandsFiltered(b.dataset.statFilter));
   ["pending-badge","pending-badge-mobile"].forEach(id=>{
     const b=document.getElementById(id); if(!b) return;
@@ -1791,7 +1817,8 @@ function mapPopupHtml(o){
 function renderMap(list){
   lastMapList=list;
   const empty=$("#map-empty");
-  if(typeof L==="undefined"){ if(empty) empty.hidden=false; return; }
+  if(typeof L==="undefined"){ if(empty){ empty.hidden=false;
+    if(dataLoading) empty.textContent="Carregando demandas no mapa…"; } return; }
   if(!map){
     map=L.map("map").setView([-19.529,-40.636],12);
     L.tileLayer("https://tile.openstreetmap.org/{z}/{x}/{y}.png",{attribution:"© OpenStreetMap"}).addTo(map);
@@ -1822,9 +1849,16 @@ function renderMap(list){
     L.marker(coords,{icon}).addTo(pinLayer).bindPopup(popup,popupOptions);
     L.marker(coords,{icon}).addTo(clusterLayer).bindPopup(popup,popupOptions);
   });
-  if(empty) empty.hidden=points.length>0;
+  if(empty){
+    if(dataLoading){ empty.hidden=false;
+      empty.textContent="Carregando demandas no mapa…"; }
+    else if(dataLoadError&&!points.length){ empty.hidden=false;
+      empty.textContent="Não consegui carregar as demandas do mapa agora. Tente recarregar a página."; }
+    else { empty.hidden=points.length>0;
+      if(!points.length) empty.textContent="Ainda não há demandas no mapa. Conforme os moradores registrarem, os pinos e o calor vão acender aqui — o bairro que mais precisa aparece de relance."; }
+  }
   const note=$("#map-note");
-  if(mapMode==="heat"){
+  if(mapMode==="heat"&&!dataLoading){
     // Calor acende também com os exemplos (marcados como exemplo no aviso):
     // botão que clica e nada muda parece defeito (lote CQ 14/12/2026).
     const heatPoints=points.filter(p=>p.o.status==="open")
@@ -1875,6 +1909,10 @@ function renderNeighborhoodChart(){
   const rows=Object.entries(by).sort((a,b)=>b[1].total-a[1].total||b[1].open-a[1].open);
   const box=$("#ranking");
   renderCategoryLegend();
+  if(dataLoading){
+    box.innerHTML=`<p class="hint" role="status">Carregando demandas por bairro…</p>`;
+    return;
+  }
   if(!rows.length){
     box.innerHTML=`<p class="hint">Ainda não há demandas registradas${category?" nesta categoria":""}. Conforme a cidade for registrando, o gráfico mostra de relance quais bairros mais precisam de atenção — e quais já estão sendo resolvidos.</p>`;
     return;
@@ -1959,7 +1997,10 @@ function renderAll(){
       ${isOwnOccurrence(o)&&!canDeleteOwn(o)?`<p class="hint own-delete-note">Depois dos apoios e do contador andando, a demanda não some pela mão de uma pessoa só: para corrigir, use Editar; para tirar do ar, peça à moderação.</p>
       <button class="report-btn" data-report="${o.id}" data-report-reason="Sou o autor e peço ocultação/remoção">Pedir ocultação à moderação</button>`:""}
       ${!o.example&&!isOwnOccurrence(o)?`<button class="report-btn" data-report="${o.id}">🚩 Denunciar</button>`:""}
-    </article>`).join(""):`<p class="hint">Nenhuma demanda neste filtro.</p>`;
+    </article>`).join("")
+    :dataLoading?`<p class="hint" role="status">Carregando demandas da cidade…</p>`
+    :dataLoadError&&!occurrences.length?`<p class="hint">Não consegui carregar as demandas agora. Tente recarregar a página.</p>`
+    :`<p class="hint">Nenhuma demanda neste filtro.</p>`;
   document.querySelectorAll("#occurrences [data-support]").forEach(b=>b.onclick=()=>support(b.dataset.support));
   document.querySelectorAll("[data-resolve]").forEach(b=>b.onclick=()=>resolveOcc(b.dataset.resolve));
   document.querySelectorAll("[data-advance]").forEach(b=>b.onclick=()=>advanceCityStatus(b.dataset.advance));
