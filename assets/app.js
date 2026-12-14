@@ -1857,6 +1857,12 @@ function occurrenceCoords(o){
   return [center[0]+((seed%17)-8)*0.00035, center[1]+((seed%13)-6)*0.00035];
 }
 let map, pinLayer, clusterLayer, heatLayer, mapMode="cluster", lastMapList=[];
+// Enquadramento do mapa (CQ Andre 14/12/2026, agrupado confuso no
+// iPhone): depois do primeiro enquadramento, renderizar de novo NÃO
+// pode puxar a câmera de volta — era isso que fazia o clique no
+// agrupado "não ficar no local" e a pinça parecer reagrupar do nada.
+let mapFitted=false, mapFittedExamples=null, mapUserMoved=false;
+let mapProgrammaticMove=false, lastMapSignature="";
 // Estilo do pino escolhido pela pessoa (pedido do Andre 14/12/2026):
 // pin azul de localização é o PADRÃO (mais limpo e suave de entender,
 // palavras dele); ícones por categoria ficam como opção abaixo do pin.
@@ -2042,35 +2048,85 @@ function renderMap(list){
   if(typeof L==="undefined"){ if(empty){ empty.hidden=false;
     if(dataLoading) empty.textContent="Carregando demandas no mapa…"; } return; }
   if(!map){
-    map=L.map("map").setView([-19.529,-40.636],12);
-    L.tileLayer("https://tile.openstreetmap.org/{z}/{x}/{y}.png",{attribution:"© OpenStreetMap"}).addTo(map);
+    // maxZoom 18 = nível da rua, suficiente pra separar pinos vizinhos
+    // sem aproximação infinita; sem "quicar" ao bater no limite.
+    map=L.map("map",{maxZoom:18,bounceAtZoomLimits:false})
+      .setView([-19.529,-40.636],12);
+    L.tileLayer("https://tile.openstreetmap.org/{z}/{x}/{y}.png",
+      {attribution:"© OpenStreetMap",maxZoom:19}).addTo(map);
     pinLayer=L.layerGroup();
-    clusterLayer=(typeof L.markerClusterGroup==="function")?L.markerClusterGroup():L.layerGroup();
-    if(clusterLayer.on) clusterLayer.on("clusterclick",()=>setTimeout(shakeMap,80));
+    // Agrupado (CQ Andre 14/12/2026): o padrão da biblioteca (raio de
+    // 80px, agrupando até o zoom máximo) fazia as 3 demandas reais do
+    // Vista do Sol — duas a só 37 m uma da outra — exigirem clique
+    // atrás de clique pra separar, e o zoom padrão do clique não
+    // centralizava nos pinos. Raio menor (28px) + agrupamento desligado
+    // a partir do zoom 17 (rua) + clique nosso, voando centralizado
+    // nos pinos daquele agrupado até eles separarem.
+    clusterLayer=(typeof L.markerClusterGroup==="function")
+      ? L.markerClusterGroup({
+          maxClusterRadius:28,
+          disableClusteringAtZoom:17,
+          zoomToBoundsOnClick:false,
+          spiderfyOnMaxZoom:false,
+          showCoverageOnHover:false,
+          animate:true,
+          animateAddingMarkers:false
+        })
+      : L.layerGroup();
+    if(clusterLayer.on) clusterLayer.on("clusterclick",ev=>{
+      const cluster=ev.layer;
+      const bounds=cluster.getBounds();
+      if(!bounds||!bounds.isValid()) return;
+      mapUserMoved=true;
+      const current=map.getZoom();
+      // Zoom que enquadra os pinos do agrupado com respiro, nunca
+      // além do 17 (onde já estão separados) e sempre avançando:
+      // se o enquadramento não avança (pinos colados), sobe 2 níveis
+      // de uma vez, centralizado neles — sem caçar o lugar.
+      const fitZoom=map.getBoundsZoom(bounds,false,[44,44]);
+      const target=Math.min(17,Math.max(fitZoom,current+2));
+      map.flyTo(bounds.getCenter(),Math.max(target,Math.min(17,current+1)),
+        {duration:0.7});
+    });
     heatLayer=null;
+    // Quem mexeu no mapa (arrastar/pinça/botões) é dono da câmera:
+    // nenhuma renderização posterior puxa o enquadramento de volta.
+    map.on("dragstart",()=>{ mapUserMoved=true; });
+    map.on("zoomstart",()=>{ if(!mapProgrammaticMove) mapUserMoved=true; });
     addPinStyleControl();
     addExpandControl();
   }
-  pinLayer.clearLayers(); clusterLayer.clearLayers();
-  if(heatLayer){ map.removeLayer(heatLayer); heatLayer=null; }
-  [pinLayer,clusterLayer].forEach(l=>{ if(map.hasLayer(l)) map.removeLayer(l); });
   const points=[];
   list.forEach(o=>{
     const coords=occurrenceCoords(o); if(!coords) return;
     points.push({o,coords});
-    const popup=mapPopupHtml(o);
-    const stateClass=` ${pinAgeClass(o)}${o.example?" is-example":""}`;
-    const icon=pinStyle==="dots"
-      ? L.divIcon({className:"cat-pin-wrap",
-          html:`<span title="${esc(o.category)}">${bluePinHtml(stateClass)}</span>`,
-          iconSize:[30,38],iconAnchor:[15,36],popupAnchor:[0,-34]})
-      : L.divIcon({className:"cat-pin-wrap",
-          html:`<span class="cat-pin${stateClass}" title="${esc(o.category)}">${categoryIcon(o.category)}</span>`,
-          iconSize:[40,40],iconAnchor:[20,20],popupAnchor:[0,-18]});
-    const popupOptions={maxWidth:280,minWidth:220,className:"demand-popup"};
-    L.marker(coords,{icon}).addTo(pinLayer).bindPopup(popup,popupOptions);
-    L.marker(coords,{icon}).addTo(clusterLayer).bindPopup(popup,popupOptions);
   });
+  // Nada mudou nas demandas/estilo? Não reconstrói as camadas: limpar
+  // e recriar os pinos a cada renderização reagrupava tudo no meio
+  // do uso (e fechava balão aberto). Só troca o modo visível.
+  const signature=pinStyle+"|"+(dataLoading?"loading":"")+
+    (dataLoadError?"error":"")+(showingExamples?"examples":"")+"|"+
+    points.map(p=>[p.o.id,p.coords[0],p.coords[1],p.o.status,
+      p.o.supports,p.o.photo?"f":"",p.o.title].join(":")).join("|");
+  const unchanged=signature===lastMapSignature;
+  if(!unchanged){
+    lastMapSignature=signature;
+    pinLayer.clearLayers(); clusterLayer.clearLayers();
+    points.forEach(({o,coords})=>{
+      const popup=mapPopupHtml(o);
+      const stateClass=` ${pinAgeClass(o)}${o.example?" is-example":""}`;
+      const icon=pinStyle==="dots"
+        ? L.divIcon({className:"cat-pin-wrap",
+            html:`<span title="${esc(o.category)}">${bluePinHtml(stateClass)}</span>`,
+            iconSize:[30,38],iconAnchor:[15,36],popupAnchor:[0,-34]})
+        : L.divIcon({className:"cat-pin-wrap",
+            html:`<span class="cat-pin${stateClass}" title="${esc(o.category)}">${categoryIcon(o.category)}</span>`,
+            iconSize:[40,40],iconAnchor:[20,20],popupAnchor:[0,-18]});
+      const popupOptions={maxWidth:280,minWidth:220,className:"demand-popup"};
+      L.marker(coords,{icon}).addTo(pinLayer).bindPopup(popup,popupOptions);
+      L.marker(coords,{icon}).addTo(clusterLayer).bindPopup(popup,popupOptions);
+    });
+  }
   if(empty){
     if(dataLoading){ empty.hidden=false;
       empty.textContent="Carregando demandas no mapa…"; }
@@ -2081,29 +2137,50 @@ function renderMap(list){
   }
   const note=$("#map-note");
   if(mapMode==="heat"&&!dataLoading){
+    [pinLayer,clusterLayer].forEach(l=>{ if(map.hasLayer(l)) map.removeLayer(l); });
     // Calor acende também com os exemplos (marcados como exemplo no aviso):
     // botão que clica e nada muda parece defeito (lote CQ 14/12/2026).
     const heatPoints=points.filter(p=>p.o.status==="open")
       .map(p=>[p.coords[0],p.coords[1],Math.min(1,0.55+p.o.supports*0.05)]);
     if(typeof L.heatLayer==="function"&&heatPoints.length){
-      heatLayer=L.heatLayer(heatPoints,{radius:44,blur:30,maxZoom:16,minOpacity:0.35,
-        gradient:{0.2:"#7ec3e8",0.45:"#ffd166",0.7:"#ff8c42",1:"#e75480"}}).addTo(map);
+      if(heatLayer&&unchanged){ if(!map.hasLayer(heatLayer)) heatLayer.addTo(map); }
+      else {
+        if(heatLayer) map.removeLayer(heatLayer);
+        heatLayer=L.heatLayer(heatPoints,{radius:44,blur:30,maxZoom:16,minOpacity:0.35,
+          gradient:{0.2:"#7ec3e8",0.45:"#ffd166",0.7:"#ff8c42",1:"#e75480"}}).addTo(map);
+      }
       if(note){ note.hidden=false;
         note.textContent=showingExamples
           ? "🔥 Mapa de calor dos EXEMPLOS fictícios — é assim que ele acende onde as demandas em aberto se concentram. Com demandas reais, o calor mostra os bairros que mais precisam."
           : "🔥 Mapa de calor: quanto mais quente a cor, mais demandas em aberto (e apoios) naquela área."; }
     } else {
+      if(heatLayer){ map.removeLayer(heatLayer); heatLayer=null; }
       if(note){ note.hidden=false;
         note.textContent="🔥 Ainda não há demanda em aberto para acender o mapa de calor. Assim que os moradores registrarem, as áreas que mais precisam vão aparecer aqui."; }
       if(empty&&!points.length){ empty.hidden=false;
         empty.textContent="Nenhuma demanda em aberto para acender o mapa de calor ainda. Conforme os moradores registrarem, as áreas que mais precisam vão aparecer aqui."; }
     }
   } else { if(note) note.hidden=true;
-    if(mapMode==="pins"){ pinLayer.addTo(map); }
-    else { clusterLayer.addTo(map); } }
+    if(heatLayer&&map.hasLayer(heatLayer)) map.removeLayer(heatLayer);
+    const wanted=mapMode==="pins"?pinLayer:clusterLayer;
+    const other=mapMode==="pins"?clusterLayer:pinLayer;
+    if(map.hasLayer(other)) map.removeLayer(other);
+    if(!map.hasLayer(wanted)) wanted.addTo(map);
+  }
   if(points.length){
     const bounds=L.latLngBounds(points.map(p=>p.coords));
-    map.fitBounds(bounds.pad(0.15),{maxZoom:15});
+    // Enquadra só na chegada dos dados (ou na troca exemplos->reais,
+    // se a pessoa ainda não mexeu no mapa). Depois disso a câmera é
+    // de quem está usando: clicar no agrupado, dar pinça, trocar de
+    // modo ou de aba nunca volta pro enquadramento inicial.
+    const examplesChanged=mapFitted&&mapFittedExamples!==showingExamples;
+    if(!mapFitted||(examplesChanged&&!mapUserMoved)){
+      mapProgrammaticMove=true;
+      map.fitBounds(bounds.pad(0.15),{maxZoom:15});
+      mapProgrammaticMove=false;
+      mapFitted=true;
+      mapFittedExamples=showingExamples;
+    }
   }
   setTimeout(()=>map.invalidateSize(),50);
 }
