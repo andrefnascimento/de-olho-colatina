@@ -151,7 +151,7 @@ function renderAuth(){
   if(user){ area.innerHTML=`<p>Olá, <strong>${esc(user.name)}</strong>! <button id="logout">Sair</button></p>`;
     $("#logout").onclick=async()=>{ if(REMOTE) await sb.auth.signOut();
       user=null;localStorage.removeItem(LS_USER);renderAll(); };
-    $("#register-hint").textContent="Você está logado: pode registrar, apoiar, confirmar demandas e propor ideias.";
+    $("#register-hint").textContent="Você está logado: pode registrar, apoiar e confirmar demandas.";
   } else {
     area.innerHTML=`<button class="primary" id="open-login">Fazer login</button>`;
     $("#open-login").onclick=()=>$("#login-dialog").showModal();
@@ -163,25 +163,40 @@ function renderStats(){
   const box=$("#city-stats"); if(!box) return;
   const open=occurrences.filter(o=>o.status==="open").length;
   const resolved=occurrences.filter(o=>o.status==="resolved").length;
-  const votes=ideas.reduce((a,i)=>a+i.votes,0);
+  const supports=occurrences.reduce((a,o)=>a+(o.supports||0),0);
   box.innerHTML=`
     <div class="stat"><strong>${open}</strong><span>demandas em aberto</span></div>
     <div class="stat"><strong>${resolved}</strong><span>resolvidas</span></div>
-    <div class="stat"><strong>${ideas.length}</strong><span>ideias · ${votes} voto(s)</span></div>`;
+    <div class="stat"><strong>${supports}</strong><span>“eu também vi”</span></div>`;
+  ["pending-badge","pending-badge-mobile"].forEach(id=>{
+    const b=document.getElementById(id); if(!b) return;
+    b.hidden=open===0; b.textContent=open;
+  });
 }
 function activateTab(name){
   document.querySelectorAll("[data-tab]").forEach(b=>b.classList.toggle("active",b.dataset.tab===name));
   ["demandas","ideias","resumo"].forEach(t=>{ $("#tab-"+t).hidden = t!==name; });
 }
-document.querySelectorAll("[data-nav]").forEach(btn=>{
-  btn.onclick=()=>{
-    const target=btn.dataset.nav;
-    activateTab(target==="ideias"?"ideias":"demandas");
-    if(target!=="ideias") renderAll();
-    const el=document.getElementById(target==="ideias"?"tab-ideias":target);
-    if(el) el.scrollIntoView({behavior:"smooth",block:"start"});
-    if(map) setTimeout(()=>map.invalidateSize(),350);
-  };
+// Telas separadas estilo aplicativo (Início, Demandas, Registrar, Mapa, Mais)
+let currentScreen="inicio";
+function showScreen(name){
+  currentScreen=name;
+  const mapPanel=document.getElementById("mapa");
+  const slot=document.getElementById("map-slot");
+  const home=document.getElementById("map-home");
+  if(mapPanel&&slot&&home){
+    if(name==="mapa") slot.appendChild(mapPanel); else home.appendChild(mapPanel);
+  }
+  document.querySelectorAll("[data-screen]").forEach(el=>{
+    el.hidden=!el.dataset.screen.split(" ").includes(name);
+  });
+  document.querySelectorAll("[data-screen-nav]").forEach(b=>
+    b.classList.toggle("active",b.dataset.screenNav===name));
+  window.scrollTo({top:0,behavior:"smooth"});
+  if(map) setTimeout(()=>map.invalidateSize(),80);
+}
+document.querySelectorAll("[data-screen-nav]").forEach(btn=>{
+  btn.onclick=()=>showScreen(btn.dataset.screenNav);
 });
 
 $("#google-login").onclick=async()=>{

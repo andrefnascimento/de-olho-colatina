@@ -94,3 +94,73 @@ section[id]{scroll-margin-top:84px}
   .tabs{display:none}
 }
 @media(prefers-color-scheme:dark){.topbar{background:linear-gradient(90deg,#14304a,#0d2233 55%,#3a1f2e)}.city-stats .stat{background:#14304a}}
+
+/* Ajuste 13/12/2026: Cristo só em curvas suaves de fundo, nome uma vez, Ideias oculto */
+.topbar{position:sticky;overflow:hidden;min-height:64px}
+.topbar-brand{position:relative;z-index:1}
+.cristo-curvas{position:absolute;right:-10px;top:0;height:100%;width:min(420px,72vw);opacity:.28;pointer-events:none}
+.hero{padding-top:1rem}
+#tab-ideias{display:none!important}
+@media(max-width:720px){
+  .bottom-nav{grid-template-columns:repeat(3,1fr)}
+  .cristo-curvas{width:78vw;opacity:.22}
+}
+
+/* Redesign 13/12/2026: visual do protótipo no oficial — telas de app, refinado */
+:root{--radius:20px;--shadow:0 10px 30px rgba(23,50,74,.10);--shadow-sm:0 4px 14px rgba(23,50,74,.08)}
+body{background:linear-gradient(180deg,#dff2fd 0,#f4fafe 340px,#f4fafe 100%);font-size:16px;line-height:1.5}
+h2{font-size:1.35rem;letter-spacing:-.01em;margin:.2rem 0 .6rem}
+.topbar{backdrop-filter:blur(10px);background:linear-gradient(90deg,rgba(223,242,253,.92),rgba(255,255,255,.92) 55%,rgba(255,227,238,.92));box-shadow:0 2px 14px rgba(23,50,74,.08);border-bottom:none}
+.topbar-brand strong{font-size:1.25rem;letter-spacing:-.02em}
+.hero{background:transparent;padding:1.4rem clamp(1rem,5vw,4rem) .6rem;max-width:1080px;margin:auto}
+.hero-text p:first-child{font-size:1.08rem;color:var(--ink)}
+.mascot{filter:drop-shadow(0 12px 18px rgba(47,127,184,.25))}
+main{padding:.6rem 1rem 1.4rem;gap:1.1rem}
+.panel{border:none;border-radius:var(--radius);box-shadow:var(--shadow);padding:1.3rem}
+.map-panel{padding:.7rem}
+.map-panel h2{margin:.5rem .7rem .2rem}
+.map-panel .hint{margin:.2rem .7rem .5rem}
+#map{border-radius:16px}
+.map-controls{padding:0 .4rem}
+.map-controls button{border:none;background:#e8f5fd;color:var(--celeste-dark);padding:.5rem 1rem;transition:transform .15s,background .15s}
+.map-controls button:active{transform:scale(.96)}
+.city-stats .stat{border:none;box-shadow:var(--shadow-sm);border-radius:18px;padding:.8rem 1rem}
+.city-stats .stat strong{font-size:1.9rem}
+button{transition:transform .15s,box-shadow .15s}
+button:active{transform:scale(.97)}
+button.primary{box-shadow:0 8px 20px rgba(231,84,128,.35)}
+button.big{border:none;background:#fff;box-shadow:var(--shadow-sm);font-weight:700}
+button.big.primary{background:var(--rosa)}
+.tabs{justify-content:center}
+.tabs button{border:none;background:#fff;box-shadow:var(--shadow-sm);padding:.6rem 1.3rem;position:relative}
+.tabs button.active{background:var(--celeste-dark);color:#fff}
+.nav-badge{display:inline-grid;place-items:center;min-width:20px;height:20px;padding:0 5px;border-radius:999px;background:var(--rosa);color:#fff;font-size:.72rem;font-weight:800;vertical-align:2px}
+.card{border:none;border-radius:18px;box-shadow:var(--shadow-sm);overflow:hidden}
+.card img{border-radius:12px}
+.badge{padding:.22rem .7rem}
+input,select,textarea{border:1.5px solid var(--border);border-radius:14px;padding:.75rem .9rem;background:#fbfdff}
+input:focus,select:focus,textarea:focus{outline:2px solid var(--celeste);border-color:var(--celeste)}
+.filters select{background:#fff;box-shadow:var(--shadow-sm);border:none;font-weight:600}
+.chart-bar{height:26px}
+footer{padding-bottom:2rem}
+dialog{border:none;border-radius:24px;box-shadow:var(--shadow);padding:1.6rem}
+@media(max-width:720px){
+  .bottom-nav{grid-template-columns:repeat(5,1fr);border-top:none;border-radius:22px 22px 0 0;box-shadow:0 -8px 28px rgba(23,50,74,.16);padding:.45rem .3rem calc(.45rem + env(safe-area-inset-bottom))}
+  .bottom-nav button{position:relative;font-size:.72rem;color:var(--muted)}
+  .bottom-nav button.active{color:var(--celeste-dark)}
+  .bottom-nav button.active span{transform:translateY(-2px)}
+  .bottom-nav button span{transition:transform .15s}
+  .bottom-nav button.register{color:#fff;background:linear-gradient(145deg,#f06a95,var(--rosa));border-radius:16px;box-shadow:0 8px 18px rgba(231,84,128,.4);margin:-14px 2px 0;padding:.55rem 0 .4rem}
+  .bottom-nav .nav-badge{position:absolute;top:0;right:calc(50% - 22px)}
+  body{padding-bottom:92px}
+  .panel{padding:1.05rem}
+  .map-panel{padding:.55rem}
+  .hero{gap:.4rem}
+  .mascot{flex-basis:96px}
+}
+@media(prefers-color-scheme:dark){
+  body{background:linear-gradient(180deg,#14304a 0,#0d2233 340px)}
+  .tabs button,.city-stats .stat,button.big{background:#14304a}
+  input,select,textarea{background:#0d2233}
+  .filters select{background:#14304a}
+}

@@ -6,7 +6,7 @@ Site gratuito e independente para moradores de Colatina/ES registrarem demandas 
 
 **Comunicação honesta com a prefeitura:** postar no De Olho não é protocolar. Cada demanda mostra sua situação — *Só no De Olho → Encaminhada no lote semanal → Protocolada na prefeitura → Respondida → Resolvida*. Para não gerar caos de registros soltos, o site avisa quando já existe demanda parecida (sugerindo apoiar com “Eu também vi” em vez de duplicar), prioriza pelo peso (apoios + dias em aberto) e gera um **resumo semanal** das prioritárias, agrupado por bairro/categoria, pronto para copiar/imprimir e enviar em lote à Ouvidoria. Urgências têm canal direto por categoria nos contatos oficiais.
 
-**Ideias pra cidade:** aba para a comunidade propor melhorias, votar e acompanhar o ranking das mais votadas, com status transparente (em votação → encaminhada → em análise → aprovada/não viável). As mais votadas são passadas à prefeitura, que também pode analisar direto na plataforma.
+**Ideias pra cidade (futuro, oculto):** aba de sugestões com votação construída, mas oculta por decisão de 13/12/2026 — só abrir quando o piloto de demandas estiver rodando. Código e tabelas (`ideas`, `idea_votes`) ficam dormentes, sem apagar dados.
 
 Transparência independente: qualquer pessoa vê as demandas, o mapa e o ranking por bairro sem login. O login (e-mail ou Google) só é pedido para registrar, apoiar e confirmar — convite leve, sem obrigação: *faça seu login e ajude a ter uma cidade melhor*.
 
