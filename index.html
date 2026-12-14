@@ -14,23 +14,55 @@
 <div class="tricolor" aria-hidden="true"><span></span><span></span><span></span></div>
 <div class="topbar">
   <div class="topbar-brand"><strong>De Olho Colatina</strong><span>A cidade cuidando da cidade</span></div>
-  <svg class="cristo-curvas" viewBox="0 0 360 120" aria-hidden="true" focusable="false">
-    <g fill="none" stroke-linecap="round" stroke-linejoin="round">
-      <path d="M238 22 q4-8 10 0 q6 8 2 16" stroke="#2f7fb8" stroke-width="3"/>
-      <path d="M176 52 Q214 34 240 40 Q266 34 304 52" stroke="#2f7fb8" stroke-width="3.5"/>
-      <path d="M240 38 q-3 26 -6 44 M240 38 q3 26 6 44 M234 82 h12" stroke="#2f7fb8" stroke-width="3.5"/>
-      <path d="M120 108 Q190 72 240 84 Q292 72 352 104" stroke="#e75480" stroke-width="3"/>
-      <path d="M70 116 Q180 92 360 112" stroke="#7ec3e8" stroke-width="3"/>
+  <svg class="cristo-curvas" viewBox="0 0 380 120" aria-hidden="true" focusable="false">
+    <path d="M120 120 Q250 66 380 120 Z" fill="#e75480" opacity=".30"/>
+    <path d="M40 120 Q170 92 380 116 L380 120 Z" fill="#7ec3e8" opacity=".45"/>
+    <g fill="#2f7fb8">
+      <circle cx="285" cy="24" r="9"/>
+      <path d="M272 36 Q285 30 298 36 L305 94 L265 94 Z"/>
+      <rect x="258" y="94" width="54" height="7" rx="3"/>
+    </g>
+    <g fill="none" stroke="#2f7fb8" stroke-width="10" stroke-linecap="round">
+      <path d="M276 42 Q248 32 222 40"/>
+      <path d="M294 42 Q322 32 348 40"/>
     </g>
   </svg>
 </div>
 <header class="hero" id="inicio" data-screen="inicio">
-  <div class="hero-text">
-    <p>Viu um buraco, uma lâmpada queimada, lixo acumulado ou mato alto? Registre com foto e localização e acompanhe até resolver.</p>
-    <div id="city-stats" class="city-stats" aria-label="Números da cidade"></div>
-    <p class="hero-cta"><button type="button" class="primary big" data-screen-nav="registrar">＋ Registrar uma demanda</button>
-    <button type="button" class="big" data-screen-nav="mapa">🗺️ Ver o mapa</button></p>
-    <details class="how"><summary>Como funciona</summary>
+  <div class="hero-top">
+    <p class="hero-intro">Viu um buraco, uma lâmpada queimada, lixo acumulado ou mato alto? Registre com foto e localização e acompanhe até resolver.</p>
+    <div class="mascot" aria-hidden="true">
+      <svg viewBox="0 0 160 170" role="img" aria-label="Mascote do De Olho Colatina">
+        <circle cx="34" cy="58" r="9" fill="#e8a87c"/><circle cx="106" cy="58" r="9" fill="#e8a87c"/>
+        <ellipse cx="70" cy="58" rx="37" ry="40" fill="#f2c49b"/>
+        <g fill="#4a2f23"><circle cx="42" cy="34" r="13"/><circle cx="60" cy="24" r="15"/><circle cx="80" cy="24" r="15"/><circle cx="97" cy="34" r="13"/><path d="M34 44 Q70 18 106 44 L106 34 Q70 8 34 34 Z"/></g>
+        <circle cx="55" cy="60" r="14" fill="rgba(255,255,255,.25)" stroke="#7a4a21" stroke-width="4"/>
+        <circle cx="86" cy="60" r="14" fill="rgba(255,255,255,.25)" stroke="#7a4a21" stroke-width="4"/>
+        <path d="M69 58 Q70 54 72 58 M41 56 L34 52 M100 56 L107 52" stroke="#7a4a21" stroke-width="4" fill="none" stroke-linecap="round"/>
+        <circle cx="55" cy="61" r="3.6" fill="#234"/><circle cx="86" cy="61" r="3.6" fill="#234"/>
+        <path d="M48 44 Q55 40 62 44 M79 44 Q86 40 93 44" stroke="#4a2f23" stroke-width="3.5" fill="none" stroke-linecap="round"/>
+        <path d="M70 66 Q73 72 69 75" stroke="#d99a68" stroke-width="3" fill="none" stroke-linecap="round"/>
+        <path d="M57 84 Q70 95 84 84" stroke="#234" stroke-width="4" fill="none" stroke-linecap="round"/>
+        <circle cx="42" cy="76" r="6" fill="#f0a6a6" opacity=".7"/><circle cx="99" cy="76" r="6" fill="#f0a6a6" opacity=".7"/>
+        <path d="M28 170 L34 122 Q36 104 70 104 Q104 104 106 122 L112 170 Z" fill="#e8a13a"/>
+        <path d="M52 106 L70 126 L88 106 L96 170 L44 170 Z" fill="#fff"/>
+        <path d="M34 122 L106 122" stroke="#e75480" stroke-width="6"/>
+        <path d="M34 134 L106 134" stroke="#2f7fb8" stroke-width="6"/>
+        <path d="M70 132 c-7 0-11 5-11 10 0 8 11 17 11 17 s11-9 11-17 c0-5-4-10-11-10z" fill="#e75480"/>
+        <circle cx="70" cy="142" r="4.2" fill="#fff"/>
+        <path d="M104 128 Q124 122 128 106" stroke="#e8a13a" stroke-width="13" fill="none" stroke-linecap="round"/>
+        <circle cx="130" cy="92" r="19" fill="rgba(183,226,248,.45)" stroke="#e75480" stroke-width="6"/>
+        <line x1="143" y1="106" x2="156" y2="122" stroke="#e75480" stroke-width="8" stroke-linecap="round"/>
+      </svg>
+    </div>
+  </div>
+  <div id="city-stats" class="city-stats" aria-label="Números da cidade"></div>
+  <div class="hero-cta">
+    <button type="button" class="primary big" data-screen-nav="registrar">＋ Registrar uma demanda</button>
+    <button type="button" class="big" data-screen-nav="mapa">Ver o mapa</button>
+    <div id="auth-area"></div>
+  </div>
+  <details class="how"><summary>Como funciona</summary>
     <ol class="steps">
       <li><strong>1. Registre</strong> — foto, bairro e endereço.</li>
       <li><strong>2. A comunidade confirma</strong> — “Eu também vi” dá peso à demanda.</li>
@@ -38,28 +70,7 @@
     </ol>
     <p class="invite"><strong>Importante:</strong> postar aqui não é protocolar na prefeitura. O De Olho organiza a demanda da comunidade, encaminha as prioritárias em lote semanal à Ouvidoria e mostra com honestidade em que pé cada uma está.</p>
     <p class="invite">Você pode ver tudo sem login. Para registrar ou apoiar, faça seu login e ajude a ter uma cidade melhor — sem obrigação, é só fazer parte.</p>
-    </details>
-    <div id="auth-area"></div>
-  </div>
-  <div class="mascot" aria-hidden="true">
-    <!-- Mascote próprio: jovem nerd de óculos, jaqueta anos 80/90, lupa e pin rosa -->
-    <svg viewBox="0 0 200 220" role="img" aria-label="Mascote do De Olho Colatina">
-      <circle cx="100" cy="70" r="42" fill="#f2c49b"/>
-      <path d="M58 62 q6-40 42-40 q36 0 42 40 q-10-22-42-22 q-32 0-42 22" fill="#4a2f23"/>
-      <circle cx="84" cy="72" r="13" fill="none" stroke="#234" stroke-width="4"/>
-      <circle cx="116" cy="72" r="13" fill="none" stroke="#234" stroke-width="4"/>
-      <line x1="97" y1="72" x2="103" y2="72" stroke="#234" stroke-width="4"/>
-      <circle cx="84" cy="72" r="3.5" fill="#234"/><circle cx="116" cy="72" r="3.5" fill="#234"/>
-      <path d="M88 92 q12 10 24 0" fill="none" stroke="#234" stroke-width="4" stroke-linecap="round"/>
-      <path d="M55 215 v-55 q0-28 45-28 q45 0 45 28 v55 z" fill="#7ec3e8"/>
-      <path d="M55 215 v-55 q0-28 45-28 v83 z" fill="#5aa9d6"/>
-      <rect x="78" y="150" width="44" height="30" rx="6" fill="#fff"/>
-      <path d="M100 156 c-8 0-13 6-13 12 0 9 13 20 13 20 s13-11 13-20 c0-6-5-12-13-12z" fill="#e75480"/>
-      <circle cx="100" cy="168" r="5" fill="#fff"/>
-      <circle cx="152" cy="130" r="20" fill="none" stroke="#e75480" stroke-width="7"/>
-      <line x1="166" y1="146" x2="186" y2="168" stroke="#e75480" stroke-width="9" stroke-linecap="round"/>
-    </svg>
-  </div>
+  </details>
 </header>
 
 <main>
@@ -68,7 +79,7 @@
     <button type="button" data-screen-nav="demandas">Demandas <span class="nav-badge" id="pending-badge" hidden></span></button>
     <button type="button" data-screen-nav="registrar">Registrar</button>
     <button type="button" data-screen-nav="mapa">Mapa</button>
-    <button type="button" data-screen-nav="ideias">💡 Ideias <span class="badge example">Em breve</span></button>
+    <button type="button" data-screen-nav="ideias">Ideias <span class="badge example">Em breve</span></button>
     <button type="button" data-screen-nav="mais">Mais</button>
   </nav>
 
@@ -77,9 +88,9 @@
     <h2>Mapa das demandas</h2>
     <p class="hint">Veja onde as demandas se concentram: pinos individuais, agrupados com a quantidade, ou mapa de calor das demandas em aberto.</p>
     <div class="map-controls" role="group" aria-label="Modo de visualização do mapa">
-      <button type="button" data-map-mode="pins">📍 Pinos</button>
-      <button type="button" data-map-mode="cluster" class="active">🔢 Agrupado</button>
-      <button type="button" data-map-mode="heat">🔥 Calor</button>
+      <button type="button" data-map-mode="pins">Pinos</button>
+      <button type="button" data-map-mode="cluster" class="active">Agrupado</button>
+      <button type="button" data-map-mode="heat">Calor</button>
     </div>
     <div id="map" aria-label="Mapa de Colatina com as demandas"></div>
     <p id="map-empty" class="hint" hidden>Ainda não há demandas no mapa. Conforme os moradores registrarem, os pinos e o calor vão acender aqui — o bairro que mais precisa aparece de relance.</p>
@@ -132,7 +143,7 @@
   <!-- Ideias pra cidade: vitrine "Em breve" com exemplos (decisão do Andre em 13/12/2026). Propor/votar abre em breve. -->
   <div id="tab-ideias" data-screen="ideias" hidden>
   <section class="panel">
-    <h2>💡 Ideias pra cidade <span class="badge example">Em breve</span></h2>
+    <h2>Ideias pra cidade <span class="badge example">Em breve</span></h2>
     <p class="soon-banner">🚀 <strong>Em breve!</strong> Estamos preparando este espaço para a comunidade propor melhorias e votar nas favoritas. Por enquanto, veja os exemplos abaixo e já vai pensando na sua ideia!</p>
     <p>Não é só reclamar: proponha uma melhoria, a comunidade vota e as ideias mais votadas são encaminhadas à prefeitura, que pode analisar direto por aqui. Status transparente: em votação → encaminhada → em análise → aprovada ou não viável.</p>
     <form id="idea-form"><fieldset disabled aria-disabled="true">
@@ -151,6 +162,8 @@
 
   <div id="tab-resumo" data-screen="mais" hidden>
   <section class="panel" id="summary-panel">
+    <h2>Ideias pra cidade <span class="badge example">Em breve</span></h2>
+    <p>Em breve a comunidade vai propor melhorias e votar nas favoritas. <button type="button" data-screen-nav="ideias">Ver os exemplos</button></p>
     <h2>Resumo semanal para a prefeitura</h2>
     <p>Em vez de cada morador gerar um registro solto, o De Olho agrupa as demandas <strong>prioritárias</strong> (peso = apoios da comunidade + dias em aberto), organizadas por bairro e categoria, para encaminhar <strong>em lote</strong> à Ouvidoria uma vez por semana. Prefeitura recebe pauta organizada, não enxurrada.</p>
     <div id="summary-list"></div>
@@ -192,12 +205,11 @@
 </footer>
 
 <nav class="bottom-nav" aria-label="Navegação rápida">
-  <button type="button" data-screen-nav="inicio" class="active"><span>🏠</span>Início</button>
-  <button type="button" data-screen-nav="demandas"><span>📋</span>Demandas<span class="nav-badge" id="pending-badge-mobile" hidden></span></button>
-  <button type="button" data-screen-nav="registrar" class="register"><span>＋</span>Registrar</button>
-  <button type="button" data-screen-nav="mapa"><span>🗺️</span>Mapa</button>
-  <button type="button" data-screen-nav="ideias"><span>💡</span>Ideias</button>
-  <button type="button" data-screen-nav="mais"><span>☰</span>Mais</button>
+  <button type="button" data-screen-nav="inicio" class="active"><span><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 11 L12 3 L21 11"/><path d="M5 10 V21 H19 V10"/></svg></span>Início</button>
+  <button type="button" data-screen-nav="demandas"><span><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="5" y="4" width="14" height="17" rx="2"/><path d="M9 4 a3 3 0 0 1 6 0"/><path d="M9 11 H15 M9 15 H13"/></svg></span>Demandas<span class="nav-badge" id="pending-badge-mobile" hidden></span></button>
+  <button type="button" data-screen-nav="registrar" class="register"><span><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 5 V19 M5 12 H19"/></svg></span>Registrar</button>
+  <button type="button" data-screen-nav="mapa"><span><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 21 C12 21 5 15 5 9 a7 7 0 0 1 14 0 C19 15 12 21 12 21Z"/><circle cx="12" cy="9" r="2.6"/></svg></span>Mapa</button>
+  <button type="button" data-screen-nav="mais"><span><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 7 H20 M4 12 H20 M4 17 H20"/></svg></span>Mais</button>
 </nav>
 
 <dialog id="login-dialog">

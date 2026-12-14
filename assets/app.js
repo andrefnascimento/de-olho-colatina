@@ -165,9 +165,9 @@ function renderStats(){
   const resolved=occurrences.filter(o=>o.status==="resolved").length;
   const supports=occurrences.reduce((a,o)=>a+(o.supports||0),0);
   box.innerHTML=`
-    <div class="stat"><strong>${open}</strong><span>demandas em aberto</span></div>
+    <div class="stat"><strong>${open}</strong><span>em aberto</span></div>
     <div class="stat"><strong>${resolved}</strong><span>resolvidas</span></div>
-    <div class="stat"><strong>${supports}</strong><span>“eu também vi”</span></div>`;
+    <div class="stat"><strong>${supports}</strong><span>apoios</span></div>`;
   ["pending-badge","pending-badge-mobile"].forEach(id=>{
     const b=document.getElementById(id); if(!b) return;
     b.hidden=open===0; b.textContent=open;

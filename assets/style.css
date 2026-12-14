@@ -172,3 +172,36 @@ dialog{border:none;border-radius:24px;box-shadow:var(--shadow);padding:1.6rem}
 #idea-form fieldset{border:none;margin:0;padding:0;opacity:.55}
 button[disabled]{opacity:.65;cursor:not-allowed}
 @media(max-width:720px){.bottom-nav{grid-template-columns:repeat(6,1fr)}.bottom-nav button{font-size:.66rem}}
+
+/* Correção visual 13/12/2026 (print do Andre): primeira tela bonita no celular */
+.cristo-curvas{opacity:.55;width:min(380px,66vw)}
+.hero{display:block;padding:1.1rem 1rem .4rem}
+.hero-top{display:flex;gap:.8rem;align-items:center}
+.hero-intro{flex:1;font-size:1.12rem;line-height:1.45;margin:0;font-weight:550}
+.mascot{flex:0 0 104px;margin:0}
+.mascot svg{width:104px;height:auto;display:block}
+.city-stats{display:grid;grid-template-columns:repeat(3,1fr);gap:.55rem;margin:1rem 0 .8rem}
+.city-stats .stat{padding:.6rem .3rem;border-radius:16px;min-width:0}
+.city-stats .stat strong{font-size:1.55rem}
+.city-stats .stat span{font-size:.78rem;white-space:nowrap}
+.hero-cta{display:grid;gap:.55rem}
+.hero-cta button.big,.hero-cta #auth-area button{width:100%;margin:0;padding:.85rem 1rem;border-radius:999px;font-size:1.02rem}
+.hero-cta #auth-area:empty{display:none}
+.hero-cta #auth-area button{background:#fff;color:var(--celeste-dark);border:2px solid var(--celeste);box-shadow:none;font-weight:700}
+.how{margin:.7rem 0 .2rem;background:#fff;border-radius:16px;box-shadow:var(--shadow-sm);padding:.7rem 1rem}
+.how summary{margin:0}
+.bottom-nav button span{display:grid;place-items:center}
+.bottom-nav button span svg{width:23px;height:23px}
+@media(max-width:720px){
+  .bottom-nav{grid-template-columns:repeat(5,1fr)}
+  .bottom-nav button{font-size:.72rem;gap:.15rem}
+  .hero{padding:1rem .9rem .3rem}
+  .mascot{flex-basis:96px}.mascot svg{width:96px}
+  .hero-intro{font-size:1.05rem}
+}
+@media(min-width:721px){
+  .hero{max-width:1080px}
+  .hero-cta{grid-template-columns:1fr 1fr 1fr;align-items:stretch}
+  .mascot{flex-basis:130px}.mascot svg{width:130px}
+}
+@media(prefers-color-scheme:dark){.how{background:#14304a}.hero-cta #auth-area button{background:#14304a}}
