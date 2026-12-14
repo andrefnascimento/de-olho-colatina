@@ -21,7 +21,7 @@
 <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css">
 <link rel="stylesheet" href="https://unpkg.com/leaflet.markercluster@1.5.3/dist/MarkerCluster.css">
 <link rel="stylesheet" href="https://unpkg.com/leaflet.markercluster@1.5.3/dist/MarkerCluster.Default.css">
-<link rel="stylesheet" href="assets/style.css?v=20261214-gps2">
+<link rel="stylesheet" href="assets/style.css?v=20261214-lote1">
 </head>
 <body>
 <div class="tricolor" aria-hidden="true"><span></span><span></span><span></span></div>
@@ -39,7 +39,7 @@
   <div class="hero-cta">
     <button type="button" class="primary big" data-screen-nav="registrar">＋ Registrar uma demanda</button>
     <button type="button" class="big" data-screen-nav="mapa">Ver o mapa</button>
-    <button type="button" class="big" data-screen-nav="prefeitura">🏛️ Contatos da prefeitura</button>
+    <button type="button" class="big" data-screen-nav="prefeitura">🏛️ Telefones úteis da prefeitura</button>
     <div id="auth-area"></div>
   </div>
   <details class="how"><summary>Como funciona</summary>
@@ -76,15 +76,17 @@
       <button type="button" data-map-mode="heat">Calor</button>
     </div>
     <div id="map" aria-label="Mapa de Colatina com as demandas"></div>
+    <p id="map-note" class="map-note" role="status" hidden></p>
     <p id="map-empty" class="hint" hidden>Ainda não há demandas no mapa. Conforme os moradores registrarem, os pinos e o calor vão acender aqui — o bairro que mais precisa aparece de relance.</p>
   </section></div>
   <div id="map-slot" data-screen="mapa" hidden></div>
 
-  <section class="panel" id="bairros" data-screen="inicio">
+  <section class="panel" id="bairros" data-screen="inicio mapa">
     <h2>Demandas por bairro</h2>
-    <p class="hint">Gráfico dos bairros com mais demandas, separando em aberto e resolvidas. Respeita o filtro de categoria acima.</p>
+    <p class="hint">Os 5 bairros com mais demandas, separando em aberto e resolvidas. Toque em “Mostrar todos” para ver os demais.</p>
     <div class="chart-legend"><span class="swatch open"></span> Em aberto <span class="swatch resolved"></span> Resolvidas</div>
     <div id="ranking"></div>
+    <div id="category-legend" class="category-legend" aria-label="Legenda dos ícones do mapa"></div>
   </section>
 
 
@@ -108,6 +110,7 @@
 
   <section class="panel" id="registrar" data-screen="registrar" hidden>
     <h2>Registrar uma demanda</h2>
+    <div id="register-login"></div>
     <p id="register-hint" class="hint"></p>
     <form id="occurrence-form">
       <label>Categoria
@@ -131,8 +134,15 @@
         <p id="location-status" class="location-status" role="status" aria-live="polite" hidden></p>
         <div id="location-help" class="location-help" hidden></div>
       </fieldset>
-      <label>Bairro <input name="neighborhood" placeholder="Ex.: Centro (se marcou GPS/mapa, pode deixar que tentamos preencher)"></label>
-      <label>Endereço / referência <input name="address" placeholder="Rua, número, ponto de referência"></label>
+      <label>Bairro <input name="neighborhood" list="bairros-list" autocomplete="off" placeholder="Comece a digitar e escolha na lista — ou escreva livre"></label>
+      <datalist id="bairros-list"></datalist>
+      <label>Endereço / referência
+        <span class="autocomplete-wrap">
+          <input name="address" autocomplete="off" placeholder="Comece a digitar a rua e escolha na sugestão">
+          <span id="address-suggestions" class="address-suggestions" hidden></span>
+        </span>
+      </label>
+      <p class="hint">As sugestões de rua vêm do mapa aberto (OpenStreetMap). Se a sua rua não aparecer, escreva do seu jeito — nada trava.</p>
       <p class="hint">Sem GPS e sem marcar no mapa, tudo bem: preencha bairro e endereço e o pino aparece aproximado, no centro do bairro. O registro nunca depende do GPS.</p>
       <label>Foto <input type="file" name="photo" accept="image/*"></label>
       <label class="check"><input type="checkbox" name="reported"> Já comuniquei a prefeitura</label>
@@ -292,7 +302,8 @@
   <form method="dialog" id="login-form">
     <h3>Faça seu login e ajude a ter uma cidade melhor</h3>
     <p class="hint">Sem obrigação: você já pode ver todas as demandas. O login serve para registrar, apoiar e acompanhar as suas ocorrências.</p>
-    <button type="button" id="google-login" class="google">Continuar com Google</button>
+    <button type="button" id="google-login" class="google-btn"><svg class="g-logo" width="20" height="20" viewBox="0 0 48 48" aria-hidden="true"><path fill="#FFC107" d="M43.6 20.1H42V20H24v8h11.3C33.7 32.7 29.2 36 24 36c-6.6 0-12-5.4-12-12s5.4-12 12-12c3.1 0 5.8 1.2 8 3l5.7-5.7C34.3 6.1 29.3 4 24 4 13 4 4 13 4 24s9 20 20 20 20-9 20-20c0-1.3-.1-2.7-.4-3.9z"/><path fill="#FF3D00" d="m6.3 14.7 6.6 4.8C14.7 15.1 19 12 24 12c3.1 0 5.8 1.2 8 3l5.7-5.7C34.3 6.1 29.3 4 24 4 16.3 4 9.7 8.3 6.3 14.7z"/><path fill="#4CAF50" d="M24 44c5.2 0 9.9-2 13.4-5.2l-6.2-5.2C29.2 35.1 26.7 36 24 36c-5.2 0-9.6-3.3-11.3-8l-6.5 5C9.5 39.6 16.2 44 24 44z"/><path fill="#1976D2" d="M43.6 20.1H42V20H24v8h11.3c-.8 2.2-2.2 4.2-4.1 5.6l6.2 5.2C36.9 39.2 44 34 44 24c0-1.3-.1-2.7-.4-3.9z"/></svg><span>Continuar com o Google</span></button>
+    <p class="login-divider"><span>ou com e-mail e senha</span></p>
     <p id="google-note" class="hint" hidden>Se o Google ainda não estiver ativado, use seu e-mail e senha abaixo (pode ser o Gmail).</p>
     <label>Seu nome <input name="name" required maxlength="60"></label>
     <label>E-mail <input name="email" type="email" required></label>
@@ -306,7 +317,7 @@
 <script src="https://unpkg.com/leaflet.markercluster@1.5.3/dist/leaflet.markercluster.js"></script>
 <script src="https://unpkg.com/leaflet.heat@0.2.0/dist/leaflet-heat.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
-<script src="assets/config.js?v=20261214-gps2"></script>
-<script src="assets/app.js?v=20261214-gps2"></script>
+<script src="assets/config.js?v=20261214-lote1"></script>
+<script src="assets/app.js?v=20261214-lote1"></script>
 </body>
 </html>

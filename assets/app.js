@@ -17,6 +17,16 @@ const CITY_STATUS = {
   protocolada: { label: "Protocolada na prefeitura", hint: "Registrada oficialmente na prefeitura." },
   respondida:  { label: "Respondida pela prefeitura", hint: "A prefeitura respondeu; aguardando a solução." }
 };
+// Ícone de cada tipo de demanda: pino do mapa, card e legenda (lote CQ 14/12/2026).
+const CATEGORY_ICONS = {"Buraco na via":"🕳️","Iluminação pública":"💡","Limpeza / lixo":"🧹",
+  "Esgoto / água":"🚰","Mato alto / poda":"🌿","Calçada":"🚶","Outro":"📍"};
+const categoryIcon = c => CATEGORY_ICONS[c] || "📍";
+// Bairros conhecidos para o autopreenchimento (a pessoa pode escrever livre).
+const KNOWN_NEIGHBORHOODS = ["Centro","São Silvano","Maria das Graças","Honório Fraga",
+  "Vila Nova","São Vicente","Operário","Colúmbia","Bela Vista","Santa Helena",
+  "Luiz Iglesias","Ayrton Senna","Vila Lenira","Santos Dumont","São Marcos",
+  "Carlos Germano Naumann","Fioravante Marino","Mário Giurizatto","Nossa Senhora Aparecida",
+  "Aeroporto","Barbados","Córrego do Ouro","Gordiano Guimarães","Itapina","Lacê","Moacir Brotas"];
 const IDEA_STATUS = {
   votacao:     "Em votação",
   encaminhada: "Encaminhada à prefeitura",
@@ -167,7 +177,30 @@ function priorityIds(){
     .sort((a,b)=>priorityScore(b)-priorityScore(a)).slice(0,5).map(o=>o.id));
 }
 
+const GOOGLE_G_SVG = `<svg class="g-logo" width="20" height="20" viewBox="0 0 48 48" aria-hidden="true"><path fill="#FFC107" d="M43.6 20.1H42V20H24v8h11.3C33.7 32.7 29.2 36 24 36c-6.6 0-12-5.4-12-12s5.4-12 12-12c3.1 0 5.8 1.2 8 3l5.7-5.7C34.3 6.1 29.3 4 24 4 13 4 4 13 4 24s9 20 20 20 20-9 20-20c0-1.3-.1-2.7-.4-3.9z"/><path fill="#FF3D00" d="m6.3 14.7 6.6 4.8C14.7 15.1 19 12 24 12c3.1 0 5.8 1.2 8 3l5.7-5.7C34.3 6.1 29.3 4 24 4 16.3 4 9.7 8.3 6.3 14.7z"/><path fill="#4CAF50" d="M24 44c5.2 0 9.9-2 13.4-5.2l-6.2-5.2C29.2 35.1 26.7 36 24 36c-5.2 0-9.6-3.3-11.3-8l-6.5 5C9.5 39.6 16.2 44 24 44z"/><path fill="#1976D2" d="M43.6 20.1H42V20H24v8h11.3c-.8 2.2-2.2 4.2-4.1 5.6l6.2 5.2C36.9 39.2 44 34 44 24c0-1.3-.1-2.7-.4-3.9z"/></svg>`;
+async function googleLogin(){
+  if(!REMOTE){ const n=$("#google-note"); if(n) n.hidden=false; $("#login-dialog").showModal(); return; }
+  const {error}=await sb.auth.signInWithOAuth({provider:"google",
+    options:{redirectTo:location.href.split("#")[0]}});
+  if(error){ const n=$("#google-note"); $("#login-dialog").showModal();
+    if(n){ n.hidden=false;
+      n.textContent="Login Google ainda não ativado no Supabase ("+error.message+"). Use e-mail e senha abaixo."; } }
+}
+function renderRegisterLogin(){
+  // Login já no início do Registrar (lote CQ): ninguém preenche tudo para
+  // descobrir no final que precisava logar. Logado não vê convite.
+  const box=$("#register-login"); if(!box) return;
+  if(user){ box.innerHTML=""; return; }
+  box.innerHTML=`<div class="register-login">
+    <p><strong>Primeiro, faça seu login</strong> — é rapidinho e é assim que sabemos quem registrou cada demanda. Ver demandas e o mapa continua livre, sem login.</p>
+    <button type="button" id="register-google" class="google-btn">${GOOGLE_G_SVG}<span>Continuar com o Google</span></button>
+    <button type="button" id="register-email" class="login-alt">Entrar com e-mail e senha</button>
+  </div>`;
+  $("#register-google").onclick=googleLogin;
+  $("#register-email").onclick=()=>$("#login-dialog").showModal();
+}
 function renderAuth(){
+  renderRegisterLogin();
   const area=$("#auth-area");
   if(user){ area.innerHTML=`<p>Olá, <strong>${esc(user.name)}</strong>!${userRole?` <span class="badge role-${userRole}">${userRole==="master"?"Master":"Moderador"}</span>`:""} <button id="logout">Sair</button></p>
       ${isModerator()?`<button type="button" class="primary" id="open-moderation">🛡️ Painel de moderação</button>`:""}`;
@@ -191,9 +224,10 @@ function renderStats(){
   const resolved=vis.filter(o=>o.status==="resolved").length;
   const supports=vis.reduce((a,o)=>a+(o.supports||0),0);
   box.innerHTML=`
-    <div class="stat"><strong>${open}</strong><span>em aberto</span></div>
-    <div class="stat"><strong>${resolved}</strong><span>resolvidas</span></div>
-    <div class="stat"><strong>${supports}</strong><span>apoios</span></div>
+    <div class="stat"><strong>${open}</strong><span>demandas em aberto</span></div>
+    <div class="stat"><strong>${resolved}</strong><span>demandas resolvidas</span></div>
+    <div class="stat"><strong>${supports}</strong><span>“eu também vi”</span></div>
+    <p class="stats-note">“Eu também vi” = morador que viu o mesmo problema e apoiou a demanda, dando peso a ela.</p>
     ${showingExamples?`<p class="stats-note">👀 Números dos exemplos fictícios — ainda não são demandas reais.</p>`:""}`;
   ["pending-badge","pending-badge-mobile"].forEach(id=>{
     const b=document.getElementById(id); if(!b) return;
@@ -228,13 +262,7 @@ document.querySelectorAll("[data-screen-nav]").forEach(btn=>{
   btn.onclick=()=>showScreen(btn.dataset.screenNav);
 });
 
-$("#google-login").onclick=async()=>{
-  if(!REMOTE){ $("#google-note").hidden=false; return; }
-  const {error}=await sb.auth.signInWithOAuth({provider:"google",
-    options:{redirectTo:location.href.split("#")[0]}});
-  if(error){ $("#google-note").hidden=false;
-    $("#google-note").textContent="Login Google ainda não ativado no Supabase ("+error.message+"). Use e-mail e senha abaixo."; }
-};
+$("#google-login").onclick=googleLogin;
 $("#login-cancel").onclick=()=>$("#login-dialog").close();
 $("#login-form").addEventListener("submit",async(ev)=>{
   ev.preventDefault();
@@ -290,7 +318,7 @@ function checkDuplicates(){
     uma demanda com peso vale mais que várias repetidas.
     ${sim.map(o=>`<p>• <strong>${esc(o.title)}</strong> — ${esc(o.neighborhood)}${o.address?", "+esc(o.address):""}
       · ${daysOpen(o)} dia(s) · ${o.supports} apoio(s)
-      <button type="button" data-support="${o.id}">Eu também vi (${o.supports})</button></p>`).join("")}
+      <button type="button" class="support-btn" data-support="${o.id}">👀 Eu também vi · ${o.supports} morador(es) apoiaram</button></p>`).join("")}
     <p class="hint">Se for outro problema, é só enviar de novo para confirmar o registro.</p>`;
   box.querySelectorAll("[data-support]").forEach(b=>b.onclick=()=>support(b.dataset.support));
   return sim;
@@ -300,6 +328,74 @@ function checkDuplicates(){
   el.addEventListener("input",checkDuplicates);
   el.addEventListener("change",checkDuplicates);
 });
+
+// ---------- Autopreenchimento de bairro/endereço (lote CQ 14/12/2026) ----------
+// Bairro: lista conhecida (datalist) + o que já apareceu nas demandas.
+// Rua: sugestões do OpenStreetMap/Nominatim (gratuito, sem chave), só em
+// Colatina, com espera entre buscas. Escrever livre continua valendo:
+// sugestão é ajuda, nunca trava o registro.
+(function initAddressAutocomplete(){
+  const form=$("#occurrence-form"); if(!form) return;
+  const bairroInput=form.elements.neighborhood;
+  const addressInput=form.elements.address;
+  const list=$("#bairros-list");
+  const box=$("#address-suggestions");
+  function refreshBairros(){
+    if(!list) return;
+    const names=[...new Set([...KNOWN_NEIGHBORHOODS,
+      ...visibleOccurrences().map(o=>o.neighborhood).filter(Boolean)])]
+      .filter(n=>n!=="Bairro a confirmar").sort((a,b)=>a.localeCompare(b,"pt-BR"));
+    list.innerHTML=names.map(n=>`<option value="${esc(n)}">`).join("");
+  }
+  refreshBairros();
+  bairroInput.addEventListener("focus",refreshBairros);
+  if(!box||!addressInput) return;
+  let timer=null, lastQuery="", cache={};
+  function hide(){ box.hidden=true; box.innerHTML=""; }
+  function show(items){
+    if(!items.length){ hide(); return; }
+    box.innerHTML=items.map((it,i)=>
+      `<button type="button" class="address-suggestion" data-i="${i}">📍 ${esc(it.label)}</button>`).join("");
+    box.hidden=false;
+    box.querySelectorAll(".address-suggestion").forEach(btn=>{
+      btn.onclick=()=>{
+        const it=items[Number(btn.dataset.i)];
+        addressInput.value=it.street||it.label;
+        if(it.neighborhood&&!bairroInput.value.trim()) bairroInput.value=it.neighborhood;
+        hide(); checkDuplicates();
+        if(it.lat&&it.lng) setPickedLocation(it.lat,it.lng,"mapa",null,false);
+      };
+    });
+  }
+  addressInput.addEventListener("input",()=>{
+    const q=addressInput.value.trim();
+    clearTimeout(timer);
+    if(q.length<3){ hide(); return; }
+    timer=setTimeout(async()=>{
+      if(q===lastQuery) return; lastQuery=q;
+      if(cache[q]){ show(cache[q]); return; }
+      try{
+        const bairro=bairroInput.value.trim();
+        const term=`${q}${bairro?", "+bairro:""}, Colatina, ES, Brasil`;
+        const url="https://nominatim.openstreetmap.org/search?format=jsonv2&addressdetails=1&limit=5&countrycodes=br&q="
+          +encodeURIComponent(term);
+        const r=await fetch(url,{headers:{"Accept-Language":"pt-BR"}});
+        if(!r.ok){ hide(); return; }
+        const data=await r.json();
+        const items=(Array.isArray(data)?data:[]).map(d=>{
+          const a=d.address||{};
+          const street=[a.road,a.house_number].filter(Boolean).join(", ")||d.name||"";
+          const nb=a.suburb||a.neighbourhood||a.city_district||"";
+          return {label:[street||d.display_name.split(",")[0],nb].filter(Boolean).join(" — "),
+            street:street||d.display_name.split(",")[0],neighborhood:nb,
+            lat:Number(d.lat)||null,lng:Number(d.lon)||null};
+        }).filter(it=>it.label);
+        cache[q]=items; show(items);
+      }catch{ hide(); /* sem internet: escreve livre, registro segue */ }
+    },650);
+  });
+  addressInput.addEventListener("blur",()=>setTimeout(hide,250));
+})();
 
 
 // ---------- Localização do problema (GPS ou pino no mapa) ----------
@@ -747,26 +843,48 @@ function renderMap(list){
   list.forEach(o=>{
     const coords=occurrenceCoords(o); if(!coords) return;
     points.push({o,coords});
-    const popup=`${o.example?"<strong>EXEMPLO</strong><br>":""}<strong>${esc(o.title)}</strong><br>${o.locExact?"📍 Local exato do problema":"📍 Local aproximado (centro do bairro)"}<br>${esc(o.neighborhood)} — ${o.status==="resolved"?"resolvida":daysOpen(o)+" dia(s) em aberto"}<br>${o.status==="resolved"?"✅ Resolvida":CITY_STATUS[o.cityStatus].label}<br>${o.supports} morador(es) confirmaram`;
-    L.marker(coords).addTo(pinLayer).bindPopup(popup);
-    L.marker(coords).addTo(clusterLayer).bindPopup(popup);
+    const popup=`${o.example?"<strong>EXEMPLO</strong><br>":""}<strong>${categoryIcon(o.category)} ${esc(o.title)}</strong><br>${esc(o.category)}<br>${o.locExact?"📍 Local exato do problema":"📍 Local aproximado (centro do bairro)"}<br>${esc(o.neighborhood)} — ${o.status==="resolved"?"resolvida":daysOpen(o)+" dia(s) em aberto"}<br>${o.status==="resolved"?"✅ Resolvida":CITY_STATUS[o.cityStatus].label}<br>${o.supports} morador(es) apoiaram (“eu também vi”)`;
+    const icon=L.divIcon({className:"cat-pin-wrap",
+      html:`<span class="cat-pin${o.status==="resolved"?" is-resolved":""}${o.example?" is-example":""}" title="${esc(o.category)}">${categoryIcon(o.category)}</span>`,
+      iconSize:[34,34],iconAnchor:[17,17],popupAnchor:[0,-16]});
+    L.marker(coords,{icon}).addTo(pinLayer).bindPopup(popup);
+    L.marker(coords,{icon}).addTo(clusterLayer).bindPopup(popup);
   });
   if(empty) empty.hidden=points.length>0;
+  const note=$("#map-note");
   if(mapMode==="heat"){
+    // Calor acende também com os exemplos (marcados como exemplo no aviso):
+    // botão que clica e nada muda parece defeito (lote CQ 14/12/2026).
     const heatPoints=points.filter(p=>p.o.status==="open")
-      .map(p=>[p.coords[0],p.coords[1],Math.min(1,0.35+p.o.supports*0.08)]);
+      .map(p=>[p.coords[0],p.coords[1],Math.min(1,0.55+p.o.supports*0.05)]);
     if(typeof L.heatLayer==="function"&&heatPoints.length){
-      heatLayer=L.heatLayer(heatPoints,{radius:32,blur:22,maxZoom:16,
+      heatLayer=L.heatLayer(heatPoints,{radius:44,blur:30,maxZoom:16,minOpacity:0.35,
         gradient:{0.2:"#7ec3e8",0.45:"#ffd166",0.7:"#ff8c42",1:"#e75480"}}).addTo(map);
-    } else if(empty){ empty.hidden=false;
-      empty.textContent="Nenhuma demanda em aberto para acender o mapa de calor ainda. Conforme os moradores registrarem, as áreas que mais precisam vão aparecer aqui."; }
-  } else if(mapMode==="pins"){ pinLayer.addTo(map); }
-  else { clusterLayer.addTo(map); }
+      if(note){ note.hidden=false;
+        note.textContent=showingExamples
+          ? "🔥 Mapa de calor dos EXEMPLOS fictícios — é assim que ele acende onde as demandas em aberto se concentram. Com demandas reais, o calor mostra os bairros que mais precisam."
+          : "🔥 Mapa de calor: quanto mais quente a cor, mais demandas em aberto (e apoios) naquela área."; }
+    } else {
+      if(note){ note.hidden=false;
+        note.textContent="🔥 Ainda não há demanda em aberto para acender o mapa de calor. Assim que os moradores registrarem, as áreas que mais precisam vão aparecer aqui."; }
+      if(empty&&!points.length){ empty.hidden=false;
+        empty.textContent="Nenhuma demanda em aberto para acender o mapa de calor ainda. Conforme os moradores registrarem, as áreas que mais precisam vão aparecer aqui."; }
+    }
+  } else { if(note) note.hidden=true;
+    if(mapMode==="pins"){ pinLayer.addTo(map); }
+    else { clusterLayer.addTo(map); } }
   if(points.length){
     const bounds=L.latLngBounds(points.map(p=>p.coords));
     map.fitBounds(bounds.pad(0.15),{maxZoom:15});
   }
   setTimeout(()=>map.invalidateSize(),50);
+}
+let chartExpanded=false;
+function renderCategoryLegend(){
+  const box=$("#category-legend"); if(!box) return;
+  box.innerHTML=`<p class="legend-title">Ícones do mapa — tipo de demanda:</p><div class="legend-items">${
+    Object.entries(CATEGORY_ICONS).map(([c,i])=>`<span class="legend-item"><span class="cat-pin legend-pin" aria-hidden="true">${i}</span>${esc(c)}</span>`).join("")
+  }</div>`;
 }
 function renderNeighborhoodChart(){
   const category=$("#filter-category").value;
@@ -778,12 +896,14 @@ function renderNeighborhoodChart(){
   });
   const rows=Object.entries(by).sort((a,b)=>b[1].total-a[1].total||b[1].open-a[1].open);
   const box=$("#ranking");
+  renderCategoryLegend();
   if(!rows.length){
     box.innerHTML=`<p class="hint">Ainda não há demandas registradas${category?" nesta categoria":""}. Conforme a cidade for registrando, o gráfico mostra de relance quais bairros mais precisam de atenção — e quais já estão sendo resolvidos.</p>`;
     return;
   }
   const max=Math.max(...rows.map(([,v])=>v.total));
-  box.innerHTML=rows.map(([name,v])=>`
+  const shown=chartExpanded?rows:rows.slice(0,5);
+  box.innerHTML=shown.map(([name,v])=>`
     <div class="chart-row">
       <div class="chart-label">${esc(name)}</div>
       <div class="chart-bar" role="img" aria-label="${esc(name)}: ${v.open} em aberto, ${v.resolved} resolvidas, ${v.total} no total">
@@ -791,7 +911,11 @@ function renderNeighborhoodChart(){
         <div class="seg-resolved" style="width:${(v.resolved/max)*100}%"></div>
       </div>
       <div class="chart-total">${v.open} aberta(s) · ${v.resolved} resolvida(s) · <strong>${v.total}</strong></div>
-    </div>`).join("");
+    </div>`).join("")+
+    (rows.length>5?`<button type="button" id="chart-toggle" class="chart-toggle">${
+      chartExpanded?"Mostrar só os 5 primeiros":`Mostrar todos os ${rows.length} bairros`}</button>`:"");
+  const toggle=$("#chart-toggle");
+  if(toggle) toggle.onclick=()=>{ chartExpanded=!chartExpanded; renderNeighborhoodChart(); };
 }
 
 function renderAll(){
@@ -813,7 +937,7 @@ function renderAll(){
   const prio=priorityIds();
   $("#occurrences").innerHTML=list.length?list.map(o=>`
     <article class="card">
-      ${o.photo?`<img src="${o.photo}" alt="Foto da demanda">`:`<div class="card-art" aria-hidden="true">${{"Buraco na via":"🕳️","Iluminação pública":"💡","Limpeza / lixo":"🧹","Esgoto / água":"🚰","Mato alto / poda":"🌿","Calçada":"🚶"}[o.category]||"📍"}</div>`}
+      ${o.photo?`<img src="${o.photo}" alt="Foto da demanda">`:`<div class="card-art" aria-hidden="true">${categoryIcon(o.category)}</div>`}
       <p><span class="badge">${esc(o.category)}</span>
       ${o.example?`<span class="badge example">EXEMPLO</span>`:""}
       ${o.status==="open"&&prio.has(o.id)?`<span class="badge priority">⭐ Prioritária p/ lote</span>`:""}
@@ -821,7 +945,8 @@ function renderAll(){
       <h3>${esc(o.title)}</h3>
       <p><strong>${esc(o.neighborhood)}</strong>${o.address?" — "+esc(o.address):""}</p>
       <p class="days">${o.status==="resolved"?`Resolvida após ${daysOpen(o)} dia(s)`:`${daysOpen(o)} dia(s) em aberto`}</p>
-      <button data-support="${o.id}">Eu também vi (${o.supports})</button>
+      <button class="support-btn" data-support="${o.id}">${user&&(o.supportedBy.includes(user.id)||o.supportedBy.includes(user.email))?"✓ Você apoiou":"👀 Eu também vi"} · ${o.supports} morador(es) apoiaram</button>
+      <p class="hint support-hint">Viu o mesmo problema? Toque para apoiar: dá peso à demanda e evita registro duplicado.</p>
       <details><summary>Ver detalhes</summary>
       <p>${esc(o.description)}</p>
       <p class="hint">Registrado por ${esc(o.author)} · ${ago(o.createdAt)}</p>

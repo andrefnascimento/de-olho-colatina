@@ -417,3 +417,40 @@ body{background:linear-gradient(165deg,#fdf1f6 0%,#f8f3f8 30%,#f2f9fd 62%,#e9f5f
   .location-status.is-error{background:#3a2a12}
   .location-help{background:#12283c}
 }
+
+/* Lote CQ 14/12/2026 — login no Registrar, botão Google, Eu também vi,
+   autopreenchimento, calor com aviso, ícones por categoria, gráfico top 5 */
+.register-login{border:2px solid #7ec3e8;border-radius:16px;padding:1rem;margin:.4rem 0 .8rem;background:linear-gradient(160deg,#f2faff,#fdf4f8);display:grid;gap:.55rem}
+.register-login p{margin:0;line-height:1.5}
+.google-btn{display:flex;align-items:center;justify-content:center;gap:.65rem;width:100%;min-height:52px;background:#fff;color:#1f1f1f;border:1px solid #dadce0;border-radius:999px;font-size:1rem;font-weight:600;box-shadow:0 1px 4px rgba(23,50,74,.12);cursor:pointer}
+.google-btn:active{transform:scale(.98)}
+.google-btn .g-logo{flex:0 0 20px;display:block}
+.login-alt{width:100%;min-height:48px;border-radius:999px;font-weight:700}
+.login-divider{display:flex;align-items:center;gap:.7rem;color:var(--muted);font-size:.88rem;margin:.8rem 0 .2rem}
+.login-divider::before,.login-divider::after{content:"";flex:1;height:1px;background:var(--border)}
+#login-dialog .google-btn{margin-top:.4rem}
+.support-btn{font-weight:800}
+.support-hint{margin:.35rem 0 0}
+.autocomplete-wrap{position:relative;display:block}
+.address-suggestions{position:absolute;left:0;right:0;top:calc(100% + 4px);z-index:30;background:#fff;border:1px solid var(--border);border-radius:14px;box-shadow:0 10px 28px rgba(23,50,74,.20);overflow:hidden;display:grid}
+.address-suggestion{border:none;background:#fff;text-align:left;padding:.75rem .9rem;font-size:.98rem;line-height:1.35;cursor:pointer;border-bottom:1px solid #eef2f5}
+.address-suggestion:last-child{border-bottom:none}
+.address-suggestion:active{background:#e8f5fd}
+.map-note{margin:.55rem .4rem 0;padding:.65rem .85rem;border-radius:12px;background:#fff4e5;border:1px solid #f0b35e;font-weight:600;line-height:1.5}
+.cat-pin-wrap{background:transparent;border:none}
+.cat-pin{display:grid;place-items:center;width:34px;height:34px;border-radius:50%;background:#fff;border:2px solid var(--rosa);box-shadow:0 3px 10px rgba(23,50,74,.30);font-size:18px;line-height:1}
+.cat-pin.is-resolved{border-color:#2eab66}
+.cat-pin.is-example{border-style:dashed}
+.category-legend{margin-top:1rem;border-top:1px solid var(--border);padding-top:.7rem}
+.legend-title{margin:0 0 .5rem;font-weight:800}
+.legend-items{display:flex;flex-wrap:wrap;gap:.45rem .9rem}
+.legend-item{display:inline-flex;align-items:center;gap:.4rem;font-size:.92rem;font-weight:600}
+.legend-pin{width:28px;height:28px;font-size:15px;border-width:2px}
+.chart-toggle{margin-top:.6rem;width:100%;min-height:46px;border-radius:999px;font-weight:800}
+@media(prefers-color-scheme:dark){
+  .register-login{background:linear-gradient(160deg,#10283d,#2a1b2c)}
+  .address-suggestions{background:#14304a}
+  .address-suggestion{background:#14304a;color:var(--ink);border-bottom-color:#1d425f}
+  .address-suggestion:active{background:#1d425f}
+  .map-note{background:#3a2a12}
+}
