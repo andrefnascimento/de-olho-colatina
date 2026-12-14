@@ -762,3 +762,43 @@ if(REMOTE){
   sb.auth.onAuthStateChange((_event,session)=>setRemoteUser(session));
   fetchRemote();
 }
+
+/* Mascote: voz só ao tocar; animação leve carregada depois da tela abrir. */
+(function(){
+  var mascot=document.getElementById("mascot");
+  if(!mascot) return;
+  function falar(){
+    try{
+      if(!("speechSynthesis" in window)) return;
+      speechSynthesis.cancel();
+      var u=new SpeechSynthesisUtterance("Vou fazer a minha parte!");
+      u.lang="pt-BR"; u.rate=1.02; u.pitch=1.1;
+      var voz=speechSynthesis.getVoices().find(function(v){return v.lang&&v.lang.toLowerCase().indexOf("pt")===0;});
+      if(voz) u.voice=voz;
+      speechSynthesis.speak(u);
+    }catch(e){}
+  }
+  mascot.addEventListener("click",falar);
+  mascot.addEventListener("keydown",function(e){if(e.key==="Enter"||e.key===" "){e.preventDefault();falar();}});
+  var reduzir=window.matchMedia&&matchMedia("(prefers-reduced-motion: reduce)").matches;
+  var conn=navigator.connection||{};
+  var fraco=conn.saveData||/^(slow-)?2g$/.test(conn.effectiveType||"");
+  if(reduzir||fraco) return;
+  function carregar(){
+    var s=document.createElement("script");
+    s.src="assets/mascote-animado.js?v=20261214-selo";
+    s.onload=function(){
+      var v=document.getElementById("mascot-video");
+      if(!v||!window.MASCOTE_VIDEO_B64) return;
+      v.src="data:video/mp4;base64,"+window.MASCOTE_VIDEO_B64;
+      v.addEventListener("canplay",function(){
+        v.hidden=false;
+        var p=v.play(); if(p&&p.catch) p.catch(function(){v.hidden=true;});
+      },{once:true});
+      v.addEventListener("error",function(){v.hidden=true;});
+    };
+    document.body.appendChild(s);
+  }
+  if("requestIdleCallback" in window) requestIdleCallback(carregar,{timeout:2500});
+  else setTimeout(carregar,1200);
+})();

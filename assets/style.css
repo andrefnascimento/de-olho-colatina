@@ -334,3 +334,13 @@ main{padding-top:.4rem}
 @media(prefers-reduced-motion:reduce){
   .mascot,.mascot img,.mascot::after,.hero-cover figcaption,.hero-top{animation:none!important}
 }
+
+/* Mascote com selo de cidadão consciente + animação real (14/12/2026).
+   Poster aparece na hora; vídeo leve carrega depois; som só ao tocar. */
+.mascot{cursor:pointer;-webkit-tap-highlight-color:transparent}
+.mascot:focus-visible{outline:3px solid var(--celeste);outline-offset:4px;border-radius:18px}
+.mascot-bubble{position:absolute;top:-14px;right:52px;z-index:2;background:#fff;color:var(--ink);font-size:.72rem;font-weight:800;line-height:1.25;padding:.45rem .6rem;border-radius:14px 14px 4px 14px;box-shadow:0 6px 18px rgba(23,50,74,.18);white-space:nowrap;animation:hero-fade-up .6s ease-out .8s both;pointer-events:none}
+.mascot-bubble::after{content:"";position:absolute;right:10px;bottom:-6px;border:7px solid transparent;border-top-color:#fff;border-bottom:0}
+#mascot-video{position:absolute;inset:0;width:88px!important;height:176px!important;max-width:88px!important;object-fit:contain;object-position:center;border-radius:18px;background:#fff;display:block}
+@media(min-width:760px){#mascot-video{width:104px!important;height:208px!important;max-width:104px!important}}
+@media(prefers-reduced-motion:reduce){.mascot-bubble{animation:none!important}}
