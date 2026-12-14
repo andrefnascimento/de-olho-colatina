@@ -176,7 +176,7 @@ async function setRemoteUser(session, name){
 }
 async function uploadPhoto(file, folder){
   if(!file || !file.size) return null;
-  const ext = (file.name.split(".").pop()||"jpg").toLowerCase();
+  const ext = ((file.name||"foto.jpg").split(".").pop()||"jpg").toLowerCase();
   const path = `${folder}/${user.id}/${Date.now()}.${ext}`;
   const {error} = await sb.storage.from("occurrence-photos").upload(path, file);
   if(error){ alert("A foto não subiu ("+error.message+"), mas o registro continua sem foto."); return null; }
@@ -215,6 +215,14 @@ function restoreAfterLogin(){
   let dest=null;
   try{ dest=sessionStorage.getItem(LS_AFTER_LOGIN); sessionStorage.removeItem(LS_AFTER_LOGIN); }catch(e){}
   const dlg=$("#login-dialog"); if(dlg && dlg.open) dlg.close();
+  let publish=false;
+  try{ publish=sessionStorage.getItem("deolho.publishAfterLogin")==="1";
+    sessionStorage.removeItem("deolho.publishAfterLogin"); }catch(e){}
+  if(publish && user){
+    restoreDraft(true); showScreen("registrar"); goToStep(3);
+    showFormError("Pronto, você entrou! Seu rascunho está intacto — toque em “Registrar demanda” para publicar.","ok");
+    return;
+  }
   if(dest && dest!=="inicio" && user) showScreen(dest);
 }
 function showAuthErrorFromUrl(){
@@ -236,12 +244,13 @@ async function googleLogin(){
       n.textContent="Não consegui abrir o login do Google ("+error.message+"). Tente de novo ou use e-mail e senha abaixo."; } }
 }
 function renderRegisterLogin(){
-  // Login já no início do Registrar (lote CQ): ninguém preenche tudo para
-  // descobrir no final que precisava logar. Logado não vê convite.
+  // Fluidez (14/12/2026): preencher é livre, login só na hora de publicar
+  // (rascunho salvo no aparelho, nada se perde). O Google continua visível
+  // no topo para quem preferir entrar antes. Logado não vê convite.
   const box=$("#register-login"); if(!box) return;
   if(user){ box.innerHTML=""; return; }
-  box.innerHTML=`<div class="register-login">
-    <p><strong>Primeiro, faça seu login</strong> — é rapidinho e é assim que sabemos quem registrou cada demanda. Ver demandas e o mapa continua livre, sem login.</p>
+  box.innerHTML=`<div class="register-login compact">
+    <p>Pode preencher sem login — pedimos só na hora de publicar, e seu rascunho fica salvo aqui.</p>
     <button type="button" id="register-google" class="google-btn">${GOOGLE_G_SVG}<span>Continuar com o Google</span></button>
     <button type="button" id="register-email" class="login-alt">Entrar com e-mail e senha</button>
   </div>`;
@@ -262,7 +271,7 @@ function renderAuth(){
   } else {
     area.innerHTML=`<button class="primary" id="open-login">Fazer login</button>`;
     $("#open-login").onclick=()=>$("#login-dialog").showModal();
-    $("#register-hint").textContent="Para registrar, faça seu login — é rapidinho e ajuda a saber quem registrou cada demanda.";
+    $("#register-hint").textContent="Registrar leva menos de 1 minuto: foto, categoria e local. Só isso é obrigatório.";
   }
 }
 function requireLogin(){ if(user) return true; $("#login-dialog").showModal(); return false; }
@@ -356,26 +365,30 @@ function similarOccurrences(category, neighborhood, address){
   }).sort((a,b)=>priorityScore(b)-priorityScore(a)).slice(0,3);
 }
 function checkDuplicates(){
-  const form=$("#occurrence-form"); const f=new FormData(form);
+  const form=$("#occurrence-form"); if(!form) return [];
+  const f=new FormData(form);
   const sim=similarOccurrences(f.get("category"), f.get("neighborhood"), f.get("address"));
-  const box=$("#duplicate-warning");
-  duplicateAcknowledged=false;
-  $("#occurrence-submit").textContent="Registrar demanda";
-  if(!sim.length){ box.hidden=true; box.innerHTML=""; return sim; }
+  const box=$("#duplicate-warning"); if(!box) return sim;
+  if(!sim.length || duplicateAcknowledged){ box.hidden=true; box.innerHTML=""; return sim; }
   box.hidden=false;
-  box.innerHTML=`<strong>Já existe demanda parecida em aberto.</strong>
-    Se for o mesmo problema, apoie com “Eu também vi” em vez de duplicar —
-    uma demanda com peso vale mais que várias repetidas.
+  box.innerHTML=`<strong>Já existe esse registro aqui perto — é o mesmo?</strong>
     ${sim.map(o=>`<p>• <strong>${esc(o.title)}</strong> — ${esc(o.neighborhood)}${o.address?", "+esc(o.address):""}
       · ${daysOpen(o)} dia(s) · ${o.supports} apoio(s)
-      <button type="button" class="support-btn" data-support="${o.id}">👀 Eu também vi · ${o.supports} morador(es) apoiaram</button></p>`).join("")}
-    <p class="hint">Se for outro problema, é só enviar de novo para confirmar o registro.</p>`;
-  box.querySelectorAll("[data-support]").forEach(b=>b.onclick=()=>support(b.dataset.support));
+      <button type="button" class="support-btn" data-support="${o.id}">👀 Eu também vi</button></p>`).join("")}
+    <button type="button" id="duplicate-other">É outro problema</button>
+    <p class="hint">Apoiar dá peso à demanda que já existe e evita registro duplicado.</p>`;
+  box.querySelectorAll("[data-support]").forEach(b=>b.onclick=async()=>{
+    await support(b.dataset.support);
+    if(user){ box.innerHTML="<strong>✅ Apoio registrado!</strong> Obrigado por confirmar — a demanda ganhou peso.";
+      clearDraft(); }
+  });
+  const other=$("#duplicate-other");
+  if(other) other.onclick=()=>{ duplicateAcknowledged=true; box.hidden=true; box.innerHTML=""; };
   return sim;
 }
-["category","neighborhood","address"].forEach(name=>{
+["neighborhood","address"].forEach(name=>{
   const el=$("#occurrence-form").elements[name];
-  el.addEventListener("input",checkDuplicates);
+  el.addEventListener("input",()=>{ duplicateAcknowledged=false; checkDuplicates(); saveDraft(); });
   el.addEventListener("change",checkDuplicates);
 });
 
@@ -483,6 +496,7 @@ function clearPickedLocation(){
   const clear=$("#clear-location"); if(clear) clear.hidden=true;
   const gps=$("#use-gps"); if(gps&&!gpsBusy) gps.textContent="📡 Estou no local — usar GPS";
   setLocationStatus(""); setLocationHelp("");
+  saveDraft();
 }
 function ensurePickMap(center){
   const box=$("#pick-map"); if(!box||typeof L==="undefined") return false;
@@ -528,6 +542,7 @@ function setPickedLocation(lat,lng,source,accuracy,fillAddress=true){
     ? `✅ Localização capturada pelo GPS${accuracy?` (precisão ~${Math.round(accuracy)} m)`:""}.${mapOk?" Confira o pino e arraste se precisar corrigir.":""}`
     : "✅ Local marcado no mapa. Arraste o pino para ajustar no ponto exato.","success");
   if(fillAddress) fillAddressFromCoords(lat,lng);
+  duplicateAcknowledged=false; checkDuplicates(); saveDraft();
 }
 $("#use-gps").onclick=()=>{
   // IMPORTANTE (Safari/iOS): getCurrentPosition é chamado DIRETO neste toque,
@@ -579,66 +594,309 @@ $("#pick-on-map").onclick=()=>{
 };
 $("#clear-location").onclick=clearPickedLocation;
 
+// ---------- Cadastro fluido em 3 passinhos (14/12/2026) ----------
+// Foto primeiro, categoria em um toque, local em um gesto, título
+// automático: só categoria e local são obrigatórios. Rascunho salvo no
+// aparelho a cada toque; login só na hora de publicar, sem perder nada.
+const LS_DRAFT="deolho.draft.v1";
+let currentStep=1, photoBlob=null, photoDataUrl=null, titleEdited=false, draftRestored=false;
+function showFormError(msg,kind){
+  const el=$("#form-error"); if(!el) return;
+  el.textContent=msg||""; el.hidden=!msg;
+  el.className="form-error"+(kind==="ok"?" is-ok":"");
+  if(msg) el.scrollIntoView({behavior:"smooth",block:"center"});
+}
+function goToStep(n){
+  currentStep=n;
+  document.querySelectorAll(".form-step").forEach(fs=>{ fs.hidden=Number(fs.dataset.step)!==n; });
+  document.querySelectorAll("[data-progress]").forEach(li=>{
+    li.classList.toggle("active",Number(li.dataset.progress)===n);
+    li.classList.toggle("done",Number(li.dataset.progress)<n);
+  });
+  if(n===3) refreshReview();
+  showFormError("");
+  const sec=$("#registrar"); if(sec) sec.scrollIntoView({behavior:"smooth",block:"start"});
+  saveDraft();
+}
+function autoTitle(){
+  const form=$("#occurrence-form"); const f=new FormData(form);
+  const cat=f.get("category")||"Demanda";
+  const where=(f.get("address")||"").trim()||(f.get("neighborhood")||"").trim();
+  return (where?`${cat} — ${where}`:cat).slice(0,90);
+}
+function refreshReview(){
+  const form=$("#occurrence-form"); const f=new FormData(form);
+  if(!titleEdited) form.elements.title.value=autoTitle();
+  const sum=$("#review-summary"); if(!sum) return;
+  const where=[(f.get("address")||"").trim(),(f.get("neighborhood")||"").trim()].filter(Boolean).join(" — ")
+    || (pickedLocation?"local marcado no mapa":"");
+  sum.innerHTML=`${categoryIcon(f.get("category"))} <strong>${esc(f.get("category")||"")}</strong>`
+    +(where?` · 📍 ${esc(where)}`:"")
+    +(photoDataUrl?` · 📸 foto pronta`:` · sem foto (tudo bem)`);
+}
+function validateStep(n){
+  const form=$("#occurrence-form"); const f=new FormData(form);
+  if(n>=1 && !f.get("category")){
+    goToStep(1);
+    showFormError("Falta só escolher o que é: toque em uma categoria aqui embaixo. 👇");
+    $("#category-grid").classList.add("needs-attention");
+    return false;
+  }
+  if(n>=2 && !pickedLocation && !(f.get("neighborhood")||"").trim()){
+    goToStep(2);
+    showFormError("Falta só o local: toque em “Estou no local”, marque no mapa ou escreva o bairro.");
+    form.elements.neighborhood.focus();
+    return false;
+  }
+  return true;
+}
+function saveDraft(){
+  const form=$("#occurrence-form"); if(!form) return;
+  const f=new FormData(form);
+  const draft={category:f.get("category")||"",title:f.get("title")||"",titleEdited,
+    description:f.get("description")||"",neighborhood:f.get("neighborhood")||"",
+    address:f.get("address")||"",reported:f.get("reported")==="on",
+    protocol:f.get("protocol")||"",step:currentStep,
+    lat:pickedLocation?pickedLocation.lat:null,lng:pickedLocation?pickedLocation.lng:null,
+    photoDataUrl:photoDataUrl||null,ts:Date.now()};
+  const hasContent=draft.category||draft.title||draft.neighborhood||draft.address||draft.photoDataUrl||draft.lat!=null;
+  try{
+    if(hasContent) localStorage.setItem(LS_DRAFT,JSON.stringify(draft));
+    else localStorage.removeItem(LS_DRAFT);
+  }catch(e){
+    // Sem espaço (foto grande): salva o rascunho sem a foto, nunca perde o resto.
+    try{ draft.photoDataUrl=null; localStorage.setItem(LS_DRAFT,JSON.stringify(draft)); }catch(e2){}
+  }
+}
+function clearDraft(){
+  try{ localStorage.removeItem(LS_DRAFT); }catch(e){}
+  const b=$("#draft-banner"); if(b){ b.hidden=true; b.innerHTML=""; }
+}
+function setCategory(cat){
+  const form=$("#occurrence-form"); form.elements.category.value=cat||"";
+  document.querySelectorAll(".category-btn").forEach(b=>{
+    const on=b.dataset.category===cat;
+    b.classList.toggle("selected",on); b.setAttribute("aria-pressed",on?"true":"false");
+  });
+  $("#category-grid").classList.remove("needs-attention");
+  duplicateAcknowledged=false; checkDuplicates(); saveDraft();
+}
+function setPhotoPreview(dataUrl,info){
+  photoDataUrl=dataUrl;
+  const box=$("#photo-preview");
+  box.hidden=!dataUrl&&!info;
+  $("#photo-preview-img").hidden=!dataUrl;
+  if(dataUrl) $("#photo-preview-img").src=dataUrl;
+  if(info) $("#photo-info").textContent=info;
+}
+async function compressPhoto(file){
+  // Comprime no aparelho: máx. ~1600px, JPEG mirando ~300KB — menos dados
+  // de quem registra na rua, envio rápido em 4G fraco.
+  let bmp=null;
+  try{ bmp=await createImageBitmap(file); }catch(e){}
+  if(!bmp){
+    bmp=await new Promise((res,rej)=>{ const img=new Image();
+      img.onload=()=>res(img); img.onerror=rej;
+      img.src=URL.createObjectURL(file); });
+  }
+  const w0=bmp.width,h0=bmp.height,scale=Math.min(1,1600/Math.max(w0,h0));
+  const canvas=document.createElement("canvas");
+  canvas.width=Math.round(w0*scale); canvas.height=Math.round(h0*scale);
+  canvas.getContext("2d").drawImage(bmp,0,0,canvas.width,canvas.height);
+  let quality=0.82, blob=null;
+  for(let i=0;i<4;i++){
+    blob=await new Promise(r=>canvas.toBlob(r,"image/jpeg",quality));
+    if(!blob||blob.size<=350*1024) break;
+    quality-=0.15;
+  }
+  if(!blob) throw new Error("compressão falhou");
+  const dataUrl=await new Promise(r=>{ const fr=new FileReader();
+    fr.onload=()=>r(fr.result); fr.readAsDataURL(blob); });
+  return {blob,dataUrl};
+}
+async function handlePhotoFile(file){
+  if(!file||!file.size) return;
+  setPhotoPreview(photoDataUrl,"Preparando a foto…");
+  try{
+    const {blob,dataUrl}=await compressPhoto(file);
+    photoBlob=blob;
+    setPhotoPreview(dataUrl,`Foto pronta ✓ (${Math.max(1,Math.round(blob.size/1024))} KB, leve para enviar)`);
+  }catch(e){
+    photoBlob=file;
+    const r=new FileReader();
+    r.onload=()=>{ setPhotoPreview(r.result,"Foto pronta ✓"); saveDraft(); };
+    r.readAsDataURL(file);
+    return;
+  }
+  saveDraft();
+}
+function resetRegisterForm(){
+  const form=$("#occurrence-form"); form.reset();
+  photoBlob=null; titleEdited=false; duplicateAcknowledged=false;
+  setPhotoPreview(null); setCategory("");
+  $("#duplicate-warning").hidden=true;
+  clearPickedLocation(); clearDraft();
+  $("#register-success").hidden=true; form.hidden=false;
+  goToStep(1);
+}
+function showRegisterSuccess(o){
+  const form=$("#occurrence-form"); form.hidden=true;
+  const box=$("#register-success"); box.hidden=false;
+  const shareText=`Registrei um problema no meu bairro no De Olho Colatina: ${o.title} (${o.neighborhood}). Apoia aí com “Eu também vi”: ${canonicalSiteUrl()}`;
+  box.innerHTML=`
+    <p class="success-emoji" aria-hidden="true">🎉</p>
+    <h3>Pronto! Sua demanda está no mapa</h3>
+    ${photoDataUrl?`<img class="success-photo" src="${photoDataUrl}" alt="Foto da sua demanda">`:""}
+    <p><strong>${esc(o.title)}</strong><br>📍 ${esc(o.neighborhood)}${o.address?" — "+esc(o.address):""}</p>
+    <p class="hint">O contador de dias começou hoje (dia 0). Postar aqui não é protocolar na prefeitura — sua demanda entra no resumo semanal da comunidade.</p>
+    <div id="success-map" aria-label="Sua demanda no mapa"></div>
+    <div class="success-actions">
+      <a class="primary big whatsapp-btn" target="_blank" rel="noopener"
+        href="https://wa.me/?text=${encodeURIComponent(shareText)}">💬 Compartilhar no WhatsApp</a>
+      <button type="button" id="success-map-btn">🗺️ Ver no mapa</button>
+      <button type="button" id="success-details">Adicionar detalhes</button>
+      <button type="button" id="success-again">Registrar outro</button>
+    </div>`;
+  box.scrollIntoView({behavior:"smooth",block:"start"});
+  const center=(o.lat!=null&&o.lng!=null)?[o.lat,o.lng]
+    :(NEIGHBORHOOD_CENTERS[norm(o.neighborhood)]||[-19.529,-40.636]);
+  if(typeof L!=="undefined"){
+    const sm=L.map("success-map",{scrollWheelZoom:false}).setView(center,15);
+    L.tileLayer("https://tile.openstreetmap.org/{z}/{x}/{y}.png",{attribution:"© OpenStreetMap"}).addTo(sm);
+    L.marker(center).addTo(sm).bindPopup(esc(o.title)).openPopup();
+    setTimeout(()=>sm.invalidateSize(),80);
+  }
+  $("#success-map-btn").onclick=()=>showScreen("mapa");
+  $("#success-details").onclick=()=>showScreen("demandas");
+  $("#success-again").onclick=resetRegisterForm;
+}
+function restoreDraft(silent){
+  if(draftRestored && !silent) return false;
+  let draft=null;
+  try{ draft=JSON.parse(localStorage.getItem(LS_DRAFT)||"null"); }catch(e){}
+  if(!draft) return false;
+  const form=$("#occurrence-form");
+  const apply=()=>{
+    draftRestored=true;
+    if(draft.category) setCategory(draft.category);
+    form.elements.title.value=draft.title||"";
+    titleEdited=!!draft.titleEdited;
+    form.elements.description.value=draft.description||"";
+    form.elements.neighborhood.value=draft.neighborhood||"";
+    form.elements.address.value=draft.address||"";
+    form.elements.reported.checked=!!draft.reported;
+    form.elements.protocol.value=draft.protocol||"";
+    if(draft.photoDataUrl){
+      setPhotoPreview(draft.photoDataUrl,"Foto do rascunho ✓");
+      fetch(draft.photoDataUrl).then(r=>r.blob()).then(b=>{ photoBlob=b; }).catch(()=>{});
+    }
+    if(draft.lat!=null&&draft.lng!=null)
+      setPickedLocation(draft.lat,draft.lng,"mapa",null,false);
+    checkDuplicates();
+    goToStep(Math.min(3,Math.max(1,draft.step||1)));
+  };
+  if(silent){ apply(); return true; }
+  const banner=$("#draft-banner"); if(!banner) return false;
+  banner.hidden=false;
+  banner.innerHTML=`<p>👋 Você tinha um registro começado — quer continuar de onde parou?</p>
+    <button type="button" id="draft-continue" class="primary">Continuar registro</button>
+    <button type="button" id="draft-discard">Começar do zero</button>`;
+  $("#draft-continue").onclick=()=>{ banner.hidden=true; apply(); showScreen("registrar"); };
+  $("#draft-discard").onclick=()=>{ banner.hidden=true; draftRestored=true; clearDraft(); };
+  return true;
+}
+(function initRegisterFlow(){
+  const form=$("#occurrence-form"); if(!form) return;
+  const grid=$("#category-grid");
+  grid.innerHTML=Object.entries(CATEGORY_ICONS).map(([c,i])=>
+    `<button type="button" class="category-btn" data-category="${esc(c)}" aria-pressed="false">
+       <span class="category-icon" aria-hidden="true">${i}</span>${esc(c)}</button>`).join("");
+  grid.querySelectorAll(".category-btn").forEach(b=>b.onclick=()=>setCategory(b.dataset.category));
+  $("#photo-camera").onclick=()=>$("#photo-input-camera").click();
+  $("#photo-gallery").onclick=()=>$("#photo-input-gallery").click();
+  ["photo-input-camera","photo-input-gallery"].forEach(id=>{
+    document.getElementById(id).addEventListener("change",ev=>{
+      handlePhotoFile(ev.target.files&&ev.target.files[0]); ev.target.value="";
+    });
+  });
+  $("#photo-remove").onclick=()=>{ photoBlob=null; setPhotoPreview(null); saveDraft(); };
+  document.querySelectorAll("[data-next-step]").forEach(b=>b.onclick=()=>{
+    const target=Number(b.dataset.nextStep);
+    if(validateStep(target-1)) goToStep(target);
+  });
+  document.querySelectorAll("[data-prev-step]").forEach(b=>b.onclick=()=>goToStep(Number(b.dataset.prevStep)));
+  form.elements.title.addEventListener("input",ev=>{
+    titleEdited=ev.target.value.trim()!==""&&ev.target.value!==autoTitle();
+    saveDraft();
+  });
+  ["description","protocol"].forEach(name=>
+    form.elements[name].addEventListener("input",saveDraft));
+  form.elements.reported.addEventListener("change",saveDraft);
+})();
+
 $("#occurrence-form").addEventListener("submit",(ev)=>{
-  ev.preventDefault(); if(!requireLogin()) return;
-  const f=new FormData(ev.target);
-  // GPS/mapa nunca trava o registro: com pino marcado, o bairro pode ficar
-  // em branco (o ponto exato já diz onde é); sem pino, pedimos o bairro
-  // com mensagem clara em vez de travar em silêncio na validação.
+  ev.preventDefault();
+  const form=ev.target; const f=new FormData(form);
+  if(!validateStep(2)) return;
+  if(!titleEdited||!(f.get("title")||"").trim()) form.elements.title.value=autoTitle();
+  const title=form.elements.title.value.trim();
   let neighborhood=(f.get("neighborhood")||"").trim();
   if(!neighborhood&&pickedLocation) neighborhood="Bairro a confirmar";
-  if(!neighborhood){
-    setLocationStatus("⚠️ Falta só o bairro: preencha o campo Bairro abaixo — ou marque o local pelo GPS/mapa. Sem isso o pino não tem onde cair.","error");
-    const input=ev.target.elements.neighborhood;
-    input.scrollIntoView({behavior:"smooth",block:"center"}); input.focus();
-    return;
-  }
   const sim=similarOccurrences(f.get("category"), neighborhood, f.get("address"));
   if(sim.length && !duplicateAcknowledged){
-    checkDuplicates(); duplicateAcknowledged=true;
-    $("#occurrence-submit").textContent="É outro problema — registrar mesmo assim";
-    $("#duplicate-warning").scrollIntoView({behavior:"smooth",block:"center"});
+    goToStep(2); checkDuplicates();
+    showFormError("Antes de registrar: já existe demanda parecida aqui perto. É o mesmo problema?");
     return;
   }
-  const file=f.get("photo");
+  // Login só na hora de publicar: rascunho salvo, volta ao Registrar intacto.
+  if(!user){
+    saveDraft();
+    try{ sessionStorage.setItem("deolho.publishAfterLogin","1");
+      sessionStorage.setItem(LS_AFTER_LOGIN,"registrar"); }catch(e){}
+    showFormError("Falta só o login para publicar — seu registro está salvo aqui e não se perde.","ok");
+    $("#login-dialog").showModal();
+    return;
+  }
   const reported=f.get("reported")==="on";
+  const base={category:f.get("category"),title,description:f.get("description")||"",
+    neighborhood,address:f.get("address")||"",reported,
+    protocol:f.get("protocol")||"",
+    lat:pickedLocation?pickedLocation.lat:null,lng:pickedLocation?pickedLocation.lng:null};
+  const submitBtn=$("#occurrence-submit");
+  submitBtn.disabled=true; submitBtn.textContent="Registrando…";
+  const done=()=>{ submitBtn.disabled=false; submitBtn.textContent="Registrar demanda"; };
   if(REMOTE){
     (async()=>{
       const {data,error}=await sb.from("occurrences").insert({
-        author_id:user.id, category:f.get("category"), title:f.get("title"),
-        description:f.get("description"), neighborhood,
-        address:f.get("address"),
+        author_id:user.id, category:base.category, title:base.title,
+        description:base.description, neighborhood:base.neighborhood,
+        address:base.address,
         city_status:reported?"protocolada":"deolho",
-        reported_to_city_hall:reported, protocol:f.get("protocol")||null,
-        latitude:pickedLocation?pickedLocation.lat:null, longitude:pickedLocation?pickedLocation.lng:null
+        reported_to_city_hall:reported, protocol:base.protocol||null,
+        latitude:base.lat, longitude:base.lng
       }).select().single();
-      if(remoteError(error,"Não consegui registrar")) return;
-      const path=await uploadPhoto(file,"occurrences");
-      if(path) await sb.from("occurrence_photos").insert({occurrence_id:data.id,storage_path:path});
-      ev.target.reset(); duplicateAcknowledged=false; $("#duplicate-warning").hidden=true;
-      clearPickedLocation();
-      await fetchRemote();
-      alert(reported?"Demanda registrada e marcada como protocolada na prefeitura."
-        :"Demanda registrada no De Olho. Atenção: postar aqui não é protocolar na prefeitura — ela entra no resumo semanal ou você pode comunicar pelo canal oficial.");
+      if(error){ done();
+        showFormError("Não consegui registrar agora ("+error.message+"). Seu rascunho continua salvo — tente de novo.");
+        saveDraft(); return; }
+      if(photoBlob){
+        const path=await uploadPhoto(photoBlob,"occurrences");
+        if(path) await sb.from("occurrence_photos").insert({occurrence_id:data.id,storage_path:path});
+      }
+      clearDraft(); duplicateAcknowledged=false;
+      await fetchRemote(); done();
+      showRegisterSuccess(base);
     })();
     return;
   }
-  const create=(photo)=>{
-    occurrences.unshift({id:"o"+Date.now(),example:false,category:f.get("category"),title:f.get("title"),
-      description:f.get("description"),neighborhood,address:f.get("address"),
-      photo,createdAt:Date.now(),supports:0,supportedBy:[],
-      cityStatus:reported?"protocolada":"deolho",protocol:f.get("protocol")||"",
-      forwardedAt:null,respondedAt:null,status:"open",resolvedAt:null,
-      author:user.name,authorEmail:user.email,
-      lastConfirmedAt:Date.now(),lat:pickedLocation?pickedLocation.lat:null,lng:pickedLocation?pickedLocation.lng:null,locExact:!!pickedLocation});
-    save(); ev.target.reset(); duplicateAcknowledged=false;
-    $("#duplicate-warning").hidden=true; clearPickedLocation(); renderAll();
-    alert(reported
-      ? "Demanda registrada e marcada como protocolada na prefeitura."
-      : "Demanda registrada no De Olho. Atenção: postar aqui não é protocolar na prefeitura — ela entra no resumo semanal ou você pode comunicar pelo canal oficial.");
-  };
-  if(file&&file.size){ const r=new FileReader(); r.onload=()=>create(r.result); r.readAsDataURL(file); }
-  else create(null);
+  occurrences.unshift({id:"o"+Date.now(),example:false,category:base.category,title:base.title,
+    description:base.description,neighborhood:base.neighborhood,address:base.address,
+    photo:photoDataUrl,createdAt:Date.now(),supports:0,supportedBy:[],
+    cityStatus:reported?"protocolada":"deolho",protocol:base.protocol,
+    forwardedAt:null,respondedAt:null,status:"open",resolvedAt:null,
+    author:user.name,authorEmail:user.email,
+    lastConfirmedAt:Date.now(),lat:base.lat,lng:base.lng,locExact:base.lat!=null});
+  save(); clearDraft(); duplicateAcknowledged=false; renderAll(); done();
+  showRegisterSuccess(base);
 });
 
 async function support(id){
@@ -1389,6 +1647,10 @@ if(modFilter) modFilter.addEventListener("change",renderModeration);
 
 ["filter-status","filter-category","filter-sort","filter-mine"].forEach(id=>$("#"+id).addEventListener("change",renderAll));
 renderAll();
+// Link direto para a ação (bio do Instagram, WhatsApp): ?registrar ou #registrar.
+if(/[?&]registrar\b/.test(location.search)||location.hash==="#registrar"){
+  restoreDraft(true); showScreen("registrar");
+} else restoreDraft(false);
 if(REMOTE){
   showAuthErrorFromUrl();
   sb.auth.getSession().then(({data})=>setRemoteUser(data.session));

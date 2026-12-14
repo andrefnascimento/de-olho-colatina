@@ -21,7 +21,7 @@
 <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css">
 <link rel="stylesheet" href="https://unpkg.com/leaflet.markercluster@1.5.3/dist/MarkerCluster.css">
 <link rel="stylesheet" href="https://unpkg.com/leaflet.markercluster@1.5.3/dist/MarkerCluster.Default.css">
-<link rel="stylesheet" href="assets/style.css?v=20261214-pin-cores-idade">
+<link rel="stylesheet" href="assets/style.css?v=20261214-fluidez-cadastro">
 </head>
 <body>
 <div class="tricolor" aria-hidden="true"><span></span><span></span><span></span></div>
@@ -112,44 +112,81 @@
     <h2>Registrar uma demanda</h2>
     <div id="register-login"></div>
     <p id="register-hint" class="hint"></p>
-    <form id="occurrence-form">
-      <label>Categoria
-        <select name="category" required>
-          <option>Buraco na via</option><option>Iluminação pública</option>
-          <option>Limpeza / lixo</option><option>Esgoto / água</option>
-          <option>Mato alto / poda</option><option>Calçada</option><option>Outro</option>
-        </select>
-      </label>
-      <label>Título <input name="title" required maxlength="90" placeholder="Ex.: Buraco grande em frente à padaria"></label>
-      <label>Descrição <textarea name="description" rows="3" maxlength="600"></textarea></label>
-      <fieldset class="location-box">
-        <legend>📍 Local do problema</legend>
-        <p class="hint location-intro"><strong>GPS é opcional</strong> — ele só agiliza, marcando o ponto exato. Se não funcionar, dá para registrar do mesmo jeito: marque no mapa ou preencha bairro e endereço. A localização é só do problema, pedida apenas quando você toca no botão; nada é rastreado em segundo plano.</p>
+    <div id="draft-banner" class="draft-banner" hidden></div>
+    <form id="occurrence-form" novalidate>
+      <ol class="steps-progress" aria-label="Progresso do registro">
+        <li data-progress="1" class="active">1 · Foto e categoria</li>
+        <li data-progress="2">2 · Local</li>
+        <li data-progress="3">3 · Revisar e registrar</li>
+      </ol>
+      <p id="form-error" class="form-error" role="alert" hidden></p>
+
+      <fieldset class="form-step" data-step="1">
+        <legend>📸 Foto do problema <span class="optional">(opcional, mas dá peso)</span></legend>
+        <div class="photo-actions">
+          <button type="button" id="photo-camera" class="primary big photo-btn">📸 Tirar foto do problema</button>
+          <button type="button" id="photo-gallery" class="photo-btn">🖼️ Escolher da galeria</button>
+        </div>
+        <input type="file" id="photo-input-camera" accept="image/*" capture="environment" hidden>
+        <input type="file" id="photo-input-gallery" accept="image/*" hidden>
+        <div id="photo-preview" class="photo-preview" hidden>
+          <img id="photo-preview-img" alt="Prévia da foto do problema">
+          <p id="photo-info" class="hint"></p>
+          <button type="button" id="photo-remove">Remover foto</button>
+        </div>
+        <p class="step-label" id="category-label">O que é? Toque em um:</p>
+        <div class="category-grid" id="category-grid" role="group" aria-labelledby="category-label"></div>
+        <input type="hidden" name="category" value="">
+        <div class="step-nav">
+          <button type="button" class="primary big" data-next-step="2">Continuar →</button>
+        </div>
+      </fieldset>
+
+      <fieldset class="form-step" data-step="2" hidden>
+        <legend>📍 Onde é?</legend>
         <div class="location-actions">
           <button type="button" id="use-gps" class="primary location-gps">📡 Estou no local — usar GPS</button>
-          <button type="button" id="pick-on-map" class="location-alt">🗺️ Escolher no mapa</button>
+          <button type="button" id="pick-on-map" class="location-alt">🗺️ Marcar no mapa</button>
           <button type="button" id="clear-location" class="location-alt" hidden>Limpar local</button>
         </div>
         <div id="pick-map" aria-label="Mapa para marcar o local exato do problema" hidden></div>
         <p id="location-status" class="location-status" role="status" aria-live="polite" hidden></p>
         <div id="location-help" class="location-help" hidden></div>
+        <label>Bairro <input name="neighborhood" list="bairros-list" autocomplete="off" placeholder="Comece a digitar e escolha — ou escreva livre"></label>
+        <datalist id="bairros-list"></datalist>
+        <label>Endereço / referência
+          <span class="autocomplete-wrap">
+            <input name="address" autocomplete="off" placeholder="Comece a digitar a rua e escolha na sugestão">
+            <span id="address-suggestions" class="address-suggestions" hidden></span>
+          </span>
+        </label>
+        <p class="hint">GPS é opcional e só é pedido ao tocar no botão — a localização é do problema, nada é rastreado. Sem GPS, bairro e endereço já bastam.</p>
+        <div id="duplicate-warning" class="warning" hidden></div>
+        <div class="step-nav">
+          <button type="button" data-prev-step="1">← Voltar</button>
+          <button type="button" class="primary big" data-next-step="3">Continuar →</button>
+        </div>
       </fieldset>
-      <label>Bairro <input name="neighborhood" list="bairros-list" autocomplete="off" placeholder="Comece a digitar e escolha na lista — ou escreva livre"></label>
-      <datalist id="bairros-list"></datalist>
-      <label>Endereço / referência
-        <span class="autocomplete-wrap">
-          <input name="address" autocomplete="off" placeholder="Comece a digitar a rua e escolha na sugestão">
-          <span id="address-suggestions" class="address-suggestions" hidden></span>
-        </span>
-      </label>
-      <p class="hint">As sugestões de rua vêm do mapa aberto (OpenStreetMap). Se a sua rua não aparecer, escreva do seu jeito — nada trava.</p>
-      <p class="hint">Sem GPS e sem marcar no mapa, tudo bem: preencha bairro e endereço e o pino aparece aproximado, no centro do bairro. O registro nunca depende do GPS.</p>
-      <label>Foto <input type="file" name="photo" accept="image/*"></label>
-      <label class="check"><input type="checkbox" name="reported"> Já comuniquei a prefeitura</label>
-      <label>Número do protocolo (opcional) <input name="protocol" placeholder="Se tiver"></label>
-      <div id="duplicate-warning" class="warning" hidden></div>
-      <button type="submit" class="primary" id="occurrence-submit">Registrar demanda</button>
+
+      <fieldset class="form-step" data-step="3" hidden>
+        <legend>✅ Revisar e registrar</legend>
+        <p id="review-summary" class="review-summary"></p>
+        <label>Título <span class="optional">(já sugerimos um — pode editar)</span>
+          <input name="title" maxlength="90" placeholder="Ex.: Buraco grande em frente à padaria"></label>
+        <details class="details-box">
+          <summary>Adicionar detalhes (opcional)</summary>
+          <label>Descrição <textarea name="description" rows="3" maxlength="600"></textarea></label>
+          <label class="check"><input type="checkbox" name="reported"> Já comuniquei a prefeitura</label>
+          <label>Número do protocolo (opcional) <input name="protocol" placeholder="Se tiver"></label>
+        </details>
+        <p class="hint">Postar aqui não é protocolar na prefeitura — sua demanda entra no mapa da comunidade e no resumo semanal.</p>
+        <div class="step-nav">
+          <button type="button" data-prev-step="2">← Voltar</button>
+          <button type="submit" class="primary big" id="occurrence-submit">Registrar demanda</button>
+        </div>
+      </fieldset>
     </form>
+    <div id="register-success" class="register-success" hidden></div>
   </section>
 
   </div>
@@ -317,7 +354,7 @@
 <script src="https://unpkg.com/leaflet.markercluster@1.5.3/dist/leaflet.markercluster.js"></script>
 <script src="https://unpkg.com/leaflet.heat@0.2.0/dist/leaflet-heat.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
-<script src="assets/config.js?v=20261214-pin-cores-idade"></script>
-<script src="assets/app.js?v=20261214-pin-cores-idade"></script>
+<script src="assets/config.js?v=20261214-fluidez-cadastro"></script>
+<script src="assets/app.js?v=20261214-fluidez-cadastro"></script>
 </body>
 </html>
