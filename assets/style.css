@@ -440,20 +440,28 @@ body{background:linear-gradient(165deg,#fdf1f6 0%,#f8f3f8 30%,#f2f9fd 62%,#e9f5f
 .cat-pin-wrap{background:transparent;border:none}
 /* Ícone da categoria com halo em volta (Andre 14/12/2026: sem fundo
    "quase sumiu" no mapa; o verde clarinho também era apagado). Agora:
-   círculo branco com borda rosa forte, anel externo e sombra — o
-   "pontinho em volta do ícone" que ele pediu, legível em rua clara
-   ou escura. Resolvida: borda verde + selinho ✓. Exemplo: tracejado. */
+   círculo branco com sombra — o "pontinho em volta do ícone" que ele
+   pediu, legível em rua clara ou escura. A borda/anel seguem a cor da
+   idade, igual ao pin: azul recente, laranja 15+ dias, vermelho 30+
+   dias, verde resolvida (+ selinho ✓). Exemplo: tracejado. */
 .cat-pin{position:relative;display:grid;place-items:center;width:40px;height:40px;border-radius:50%;
-  background:#fff;border:3px solid var(--rosa);font-size:24px;line-height:1;
-  box-shadow:0 0 0 3px rgba(231,84,128,.35),0 4px 10px rgba(23,50,74,.6),0 1px 3px rgba(23,50,74,.45)}
+  background:#fff;border:3px solid #1e88e5;font-size:24px;line-height:1;
+  box-shadow:0 0 0 3px rgba(30,136,229,.35),0 4px 10px rgba(23,50,74,.6),0 1px 3px rgba(23,50,74,.45)}
+.cat-pin.is-aging{border-color:#f08c1e;box-shadow:0 0 0 3px rgba(240,140,30,.38),0 4px 10px rgba(23,50,74,.6),0 1px 3px rgba(23,50,74,.45)}
+.cat-pin.is-old{border-color:#e03131;box-shadow:0 0 0 3px rgba(224,49,49,.4),0 4px 10px rgba(23,50,74,.6),0 1px 3px rgba(23,50,74,.45)}
 .cat-pin.is-resolved{border-color:#1d9e57;box-shadow:0 0 0 3px rgba(29,158,87,.32),0 4px 10px rgba(23,50,74,.6),0 1px 3px rgba(23,50,74,.45)}
 .cat-pin.is-resolved::after{content:"✓";position:absolute;right:-4px;bottom:-4px;width:16px;height:16px;border-radius:50%;background:#1d9e57;color:#fff;font-size:10px;font-weight:900;display:grid;place-items:center;border:1.5px solid #fff;box-shadow:0 1px 4px rgba(23,50,74,.45)}
 .cat-pin.is-example{border-style:dashed;opacity:.88}
-/* Pin de localização azul, igual ao que o mascote segura: gota com furo,
-   ponta no local da demanda. Resolvida: ✓ verde no furo. Exemplo: clarinho. */
+/* Pin de localização igual ao que o mascote segura: gota com furo,
+   ponta no local da demanda. Cor pela idade (Andre 14/12/2026): azul
+   recente, laranja 15+ dias, vermelho 30+ dias (abandonado), verde
+   resolvida com ✓ no furo. Exemplo: clarinho, contorno tracejado. */
 .blue-pin{display:block;width:30px;height:38px;filter:drop-shadow(0 3px 4px rgba(23,50,74,.45))}
 .blue-pin svg{display:block}
 .blue-pin-body{fill:#1e88e5;stroke:#fff;stroke-width:2}
+.blue-pin.is-aging .blue-pin-body,.blue-pin-body.pin-aging{fill:#f08c1e}
+.blue-pin.is-old .blue-pin-body,.blue-pin-body.pin-old{fill:#e03131}
+.blue-pin.is-resolved .blue-pin-body,.blue-pin-body.pin-resolved{fill:#1d9e57}
 .blue-pin.is-example{opacity:.68}
 .blue-pin.is-example .blue-pin-body{stroke-dasharray:4 3}
 /* Controle ícones/pin azul logo abaixo dos botões +/− do zoom. */
@@ -476,7 +484,9 @@ body.map-expanded-lock{overflow:hidden}
 .legend-title{margin:0 0 .5rem;font-weight:800}
 .legend-items{display:flex;flex-wrap:wrap;gap:.45rem .9rem}
 .legend-item{display:inline-flex;align-items:center;gap:.4rem;font-size:.92rem;font-weight:600}
-.legend-pin{width:32px;height:32px;font-size:19px;border-width:2.5px;background:#fff;box-shadow:0 0 0 2px rgba(231,84,128,.3),0 3px 7px rgba(23,50,74,.5)}
+.legend-pin{width:32px;height:32px;font-size:19px;border-width:2.5px;background:#fff;box-shadow:0 0 0 2px rgba(30,136,229,.3),0 3px 7px rgba(23,50,74,.5)}
+.legend-title-icons{margin-top:.8rem}
+.legend-color-pin{display:inline-block;line-height:0;filter:drop-shadow(0 2px 3px rgba(23,50,74,.4))}
 /* Tremidinha curta ao expandir o mapa e ao tocar no agrupado, pra
    pessoa perceber a ação (pedido do Andre 14/12/2026). Suave e rápida;
    quem pediu menos movimento no aparelho não vê tremida nenhuma. */

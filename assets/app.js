@@ -880,11 +880,20 @@ function occurrenceCoords(o){
 }
 let map, pinLayer, clusterLayer, heatLayer, mapMode="cluster", lastMapList=[];
 // Estilo do pino escolhido pela pessoa (pedido do Andre 14/12/2026):
-// ícones por categoria (padrão) ou só o pontinho, como era antes.
-// A preferência fica lembrada no aparelho.
+// pin azul de localização é o PADRÃO (mais limpo e suave de entender,
+// palavras dele); ícones por categoria ficam como opção abaixo do pin.
+// Quem já escolheu mantém a preferência lembrada no aparelho.
 const LS_PIN_STYLE="deolho-map-pin-style";
-let pinStyle="icons";
-try{ if(localStorage.getItem(LS_PIN_STYLE)==="dots") pinStyle="dots"; }catch(e){}
+let pinStyle="dots";
+try{ if(localStorage.getItem(LS_PIN_STYLE)==="icons") pinStyle="icons"; }catch(e){}
+// Cor do pin pela situação/idade da demanda (Andre 14/12/2026): o
+// contador de dias é a alma do De Olho, então o pin mostra o problema
+// envelhecendo sem precisar abrir a demanda. Resolvida: verde + ✓.
+function pinAgeClass(o){
+  if(o.status==="resolved") return "is-resolved";
+  const d=daysOpen(o);
+  return d>=30?"is-old":d>=15?"is-aging":"is-fresh";
+}
 function setPinStyle(style,rerender=true){
   pinStyle=style==="dots"?"dots":"icons";
   try{ localStorage.setItem(LS_PIN_STYLE,pinStyle); }catch(e){}
@@ -895,15 +904,16 @@ function setPinStyle(style,rerender=true){
   });
   if(rerender) renderMap(lastMapList);
 }
-// Pin de localização azul, igual ao que o mascote segura (pedido do
-// Andre 14/12/2026): gota com furo, ponta no local exato da demanda.
-// Resolvida ganha um ✓ verde no furo; exemplo fica mais clarinho.
+// Pin de localização igual ao que o mascote segura (pedido do Andre
+// 14/12/2026): gota com furo, ponta no local exato da demanda. A cor
+// muda com a idade: azul recente, laranja 15+ dias, vermelho 30+ dias,
+// verde resolvida (com ✓ no furo). Exemplo fica mais clarinho.
 function bluePinHtml(stateClass){
   const resolved=stateClass.includes("is-resolved");
   return `<span class="blue-pin${stateClass}" aria-hidden="true"><svg viewBox="0 0 30 38" width="30" height="38" focusable="false"><path class="blue-pin-body" d="M15 37C15 37 2.5 24.6 2.5 14.8A12.5 12.5 0 1 1 27.5 14.8C27.5 24.6 15 37 15 37Z"/><circle cx="15" cy="14.8" r="5.2" fill="#fff"/>${resolved?'<path d="M11.8 14.9l2.2 2.2 4.2-4.4" fill="none" stroke="#1d9e57" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/>':""}</svg></span>`;
 }
 // Controle logo abaixo dos botões +/− do zoom (canto superior esquerdo):
-// a pessoa escolhe ícones por categoria ou o pin azul de localização.
+// pin azul de localização em cima (padrão), ícones por categoria abaixo.
 function addPinStyleControl(){
   const PinStyleControl=L.Control.extend({
     options:{position:"topleft"},
@@ -912,8 +922,8 @@ function addPinStyleControl(){
       box.setAttribute("role","group");
       box.setAttribute("aria-label","Estilo dos pinos do mapa");
       box.innerHTML=
-        `<button type="button" data-pin-style="icons" title="Ícones por tipo de demanda" aria-label="Ícones por tipo de demanda">💡</button>`+
-        `<button type="button" data-pin-style="dots" title="Pin azul de localização" aria-label="Pin azul de localização"><span class="pin-style-pin" aria-hidden="true"><svg viewBox="0 0 30 38" width="15" height="19" focusable="false"><path class="blue-pin-body" d="M15 37C15 37 2.5 24.6 2.5 14.8A12.5 12.5 0 1 1 27.5 14.8C27.5 24.6 15 37 15 37Z"/><circle cx="15" cy="14.8" r="5.2" fill="#fff"/></svg></span></button>`;
+        `<button type="button" data-pin-style="dots" title="Pin de localização" aria-label="Pin de localização"><span class="pin-style-pin" aria-hidden="true"><svg viewBox="0 0 30 38" width="15" height="19" focusable="false"><path class="blue-pin-body" d="M15 37C15 37 2.5 24.6 2.5 14.8A12.5 12.5 0 1 1 27.5 14.8C27.5 24.6 15 37 15 37Z"/><circle cx="15" cy="14.8" r="5.2" fill="#fff"/></svg></span></button>`+
+        `<button type="button" data-pin-style="icons" title="Ícones por tipo de demanda" aria-label="Ícones por tipo de demanda">💡</button>`;
       L.DomEvent.disableClickPropagation(box);
       L.DomEvent.disableScrollPropagation(box);
       box.querySelectorAll("[data-pin-style]").forEach(b=>{
@@ -1012,7 +1022,7 @@ function renderMap(list){
     const coords=occurrenceCoords(o); if(!coords) return;
     points.push({o,coords});
     const popup=`${o.example?"<strong>EXEMPLO</strong><br>":""}<strong>${categoryIcon(o.category)} ${esc(o.title)}</strong><br>${esc(o.category)}<br>${o.locExact?"📍 Local exato do problema":"📍 Local aproximado (centro do bairro)"}<br>${esc(o.neighborhood)} — ${o.status==="resolved"?"resolvida":daysOpen(o)+" dia(s) em aberto"}<br>${o.status==="resolved"?"✅ Resolvida":CITY_STATUS[o.cityStatus].label}<br>${o.supports} morador(es) apoiaram (“eu também vi”)`;
-    const stateClass=`${o.status==="resolved"?" is-resolved":""}${o.example?" is-example":""}`;
+    const stateClass=` ${pinAgeClass(o)}${o.example?" is-example":""}`;
     const icon=pinStyle==="dots"
       ? L.divIcon({className:"cat-pin-wrap",
           html:`<span title="${esc(o.category)}">${bluePinHtml(stateClass)}</span>`,
@@ -1055,7 +1065,13 @@ function renderMap(list){
 let chartExpanded=false;
 function renderCategoryLegend(){
   const box=$("#category-legend"); if(!box) return;
-  box.innerHTML=`<p class="legend-title">Ícones do mapa — tipo de demanda:</p><div class="legend-items">${
+  const pin=(cls)=>`<span class="legend-color-pin" aria-hidden="true"><svg viewBox="0 0 30 38" width="16" height="20" focusable="false"><path class="blue-pin-body ${cls}" d="M15 37C15 37 2.5 24.6 2.5 14.8A12.5 12.5 0 1 1 27.5 14.8C27.5 24.6 15 37 15 37Z"/><circle cx="15" cy="14.8" r="5.2" fill="#fff"/></svg></span>`;
+  box.innerHTML=`<p class="legend-title">Cores do pin — tempo em aberto:</p><div class="legend-items">`+
+    `<span class="legend-item">${pin("pin-fresh")}recente</span>`+
+    `<span class="legend-item">${pin("pin-aging")}15+ dias</span>`+
+    `<span class="legend-item">${pin("pin-old")}30+ dias</span>`+
+    `<span class="legend-item">${pin("pin-resolved")}resolvida ✓</span>`+
+    `</div><p class="legend-title legend-title-icons">Ícones do mapa — tipo de demanda:</p><div class="legend-items">${
     Object.entries(CATEGORY_ICONS).map(([c,i])=>`<span class="legend-item"><span class="cat-pin legend-pin" aria-hidden="true">${i}</span>${esc(c)}</span>`).join("")
   }</div>`;
 }
