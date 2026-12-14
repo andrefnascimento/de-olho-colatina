@@ -544,7 +544,34 @@ function setPickedLocation(lat,lng,source,accuracy,fillAddress=true){
   if(fillAddress) fillAddressFromCoords(lat,lng);
   duplicateAcknowledged=false; checkDuplicates(); saveDraft();
 }
-$("#use-gps").onclick=()=>{
+// Telinha de explicação ANTES do GPS (pedido do Andre, 14/12/2026):
+// quem mostra o pop-up "Permitir" é o aparelho, não o site — e se o "não"
+// já está guardado, nenhuma janela abre. A telinha prepara a pessoa para
+// tocar em Permitir quando o sistema perguntar; se der negado, ela mesma
+// mostra o caminho curto para liberar. Após um sucesso neste aparelho,
+// a telinha não enche mais (escolha lembrada).
+const GPS_OK_KEY="deolho-gps-autorizado";
+function gpsJaAutorizado(){
+  try{ return localStorage.getItem(GPS_OK_KEY)==="1"; }catch{ return false; }
+}
+function openGpsSheet(denied=false){
+  const dlg=$("#gps-dialog"); if(!dlg) return false;
+  $("#gps-dialog-intro").hidden=denied;
+  $("#gps-dialog-denied").hidden=!denied;
+  $("#gps-dialog-title").textContent=denied?"GPS não autorizado":"Marcar o local exato";
+  if(denied) $("#gps-dialog-help").innerHTML=gpsPermissionHelp();
+  $("#gps-activate").textContent=denied?"Liberou? Tentar de novo":"Entendi, ativar GPS";
+  $("#gps-later").textContent=denied?"Registrar sem GPS":"Agora não";
+  if(typeof dlg.showModal==="function"){ if(!dlg.open) dlg.showModal(); }
+  else dlg.setAttribute("open","");
+  return true;
+}
+function closeGpsSheet(){
+  const dlg=$("#gps-dialog"); if(!dlg) return;
+  if(typeof dlg.close==="function"&&dlg.open) dlg.close();
+  else dlg.removeAttribute("open");
+}
+function requestGps(){
   // IMPORTANTE (Safari/iOS): getCurrentPosition é chamado DIRETO neste toque,
   // sem await/permissions.query antes — é o gesto da pessoa que autoriza o
   // navegador a mostrar a janela de permissão. Se mesmo assim vier
@@ -562,6 +589,7 @@ $("#use-gps").onclick=()=>{
     btn.textContent=pickedLocation&&pickedLocation.source==="gps"
       ? "📡 Atualizar minha localização (GPS)" : "📡 Estou no local — usar GPS"; };
   const onOk=pos=>{ done();
+    try{ localStorage.setItem(GPS_OK_KEY,"1"); }catch{}
     setPickedLocation(pos.coords.latitude,pos.coords.longitude,"gps",pos.coords.accuracy); };
   const onErr=(err,retried)=>{
     // Timeout/indisponível (rua, sinal fraco): tenta 1 vez com precisão menor
@@ -574,8 +602,10 @@ $("#use-gps").onclick=()=>{
     }
     done();
     if(err.code===err.PERMISSION_DENIED){
-      setLocationStatus("⚠️ GPS não autorizado neste aparelho — por isso nenhuma janela abriu. Você pode liberar abaixo ou registrar sem GPS: toque em “Escolher no mapa”, ou preencha bairro e endereço.","error");
+      try{ localStorage.removeItem(GPS_OK_KEY); }catch{}
+      setLocationStatus("⚠️ GPS não autorizado neste aparelho — por isso nenhuma janela abriu. Você pode liberar ou registrar sem GPS: toque em “Escolher no mapa”, ou preencha bairro e endereço.","error");
       setLocationHelp(gpsPermissionHelp());
+      openGpsSheet(true);
     } else if(err.code===err.TIMEOUT){
       setLocationStatus("⚠️ O GPS demorou demais para responder. Tente de novo a céu aberto, toque em “Escolher no mapa” ou preencha bairro e endereço — dá para registrar sem GPS.","error");
     } else {
@@ -584,6 +614,19 @@ $("#use-gps").onclick=()=>{
   };
   navigator.geolocation.getCurrentPosition(onOk,err=>onErr(err,false),
     {enableHighAccuracy:true,timeout:20000,maximumAge:30000});
+}
+$("#use-gps").onclick=()=>{
+  if(gpsBusy) return;
+  if(!("geolocation" in navigator)){ requestGps(); return; }
+  // Já autorizou antes neste aparelho (ou já capturou): direto ao GPS,
+  // sem telinha. Primeira vez: explica antes de o sistema perguntar.
+  if(gpsJaAutorizado()||(pickedLocation&&pickedLocation.source==="gps")) requestGps();
+  else if(!openGpsSheet(false)) requestGps();
+};
+$("#gps-activate").onclick=()=>{ closeGpsSheet(); requestGps(); };
+$("#gps-later").onclick=()=>{
+  closeGpsSheet();
+  setLocationStatus("Sem problema — o GPS é opcional. Toque em “Marcar no mapa” ou preencha bairro e endereço para registrar.","info");
 };
 $("#pick-on-map").onclick=()=>{
   const center=pickedLocation?[pickedLocation.lat,pickedLocation.lng]:[-19.529,-40.636];

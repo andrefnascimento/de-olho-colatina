@@ -21,7 +21,7 @@
 <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css">
 <link rel="stylesheet" href="https://unpkg.com/leaflet.markercluster@1.5.3/dist/MarkerCluster.css">
 <link rel="stylesheet" href="https://unpkg.com/leaflet.markercluster@1.5.3/dist/MarkerCluster.Default.css">
-<link rel="stylesheet" href="assets/style.css?v=20261214-fluidez-cadastro">
+<link rel="stylesheet" href="assets/style.css?v=20261214-gps-telinha">
 </head>
 <body>
 <div class="tricolor" aria-hidden="true"><span></span><span></span><span></span></div>
@@ -350,11 +350,29 @@
   </form>
 </dialog>
 
+<dialog id="gps-dialog" aria-labelledby="gps-dialog-title">
+  <div class="gps-sheet">
+    <p class="gps-sheet-emoji" aria-hidden="true">📍</p>
+    <h3 id="gps-dialog-title">Marcar o local exato</h3>
+    <div id="gps-dialog-intro">
+      <p>Para o pino cair bem no local do problema, o site precisa da sua localização. Seu aparelho vai perguntar — toque em <strong>Permitir</strong>.</p>
+      <p class="hint">É só neste momento, para marcar o problema. Nada é rastreado.</p>
+    </div>
+    <div id="gps-dialog-denied" hidden>
+      <p>O GPS está <strong>não autorizado</strong> neste aparelho — por isso nenhuma janela abriu. Nenhum site consegue ligar isso por dentro, mas liberar é rapidinho:</p>
+      <div id="gps-dialog-help" class="location-help"></div>
+      <p class="hint">Sem liberar também dá: registre marcando no mapa ou pelo bairro e endereço.</p>
+    </div>
+    <button type="button" id="gps-activate" class="primary big">Entendi, ativar GPS</button>
+    <button type="button" id="gps-later">Agora não</button>
+  </div>
+</dialog>
+
 <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
 <script src="https://unpkg.com/leaflet.markercluster@1.5.3/dist/leaflet.markercluster.js"></script>
 <script src="https://unpkg.com/leaflet.heat@0.2.0/dist/leaflet-heat.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
-<script src="assets/config.js?v=20261214-fluidez-cadastro"></script>
-<script src="assets/app.js?v=20261214-fluidez-cadastro"></script>
+<script src="assets/config.js?v=20261214-gps-telinha"></script>
+<script src="assets/app.js?v=20261214-gps-telinha"></script>
 </body>
 </html>
