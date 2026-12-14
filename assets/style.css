@@ -445,8 +445,8 @@ body{background:linear-gradient(165deg,#fdf1f6 0%,#f8f3f8 30%,#f2f9fd 62%,#e9f5f
    ou escura. Resolvida: borda verde + selinho ✓. Exemplo: tracejado. */
 .cat-pin{position:relative;display:grid;place-items:center;width:40px;height:40px;border-radius:50%;
   background:#fff;border:3px solid var(--rosa);font-size:24px;line-height:1;
-  box-shadow:0 0 0 3px rgba(231,84,128,.35),0 3px 8px rgba(23,50,74,.55)}
-.cat-pin.is-resolved{border-color:#1d9e57;box-shadow:0 0 0 3px rgba(29,158,87,.32),0 3px 8px rgba(23,50,74,.55)}
+  box-shadow:0 0 0 3px rgba(231,84,128,.35),0 4px 10px rgba(23,50,74,.6),0 1px 3px rgba(23,50,74,.45)}
+.cat-pin.is-resolved{border-color:#1d9e57;box-shadow:0 0 0 3px rgba(29,158,87,.32),0 4px 10px rgba(23,50,74,.6),0 1px 3px rgba(23,50,74,.45)}
 .cat-pin.is-resolved::after{content:"✓";position:absolute;right:-4px;bottom:-4px;width:16px;height:16px;border-radius:50%;background:#1d9e57;color:#fff;font-size:10px;font-weight:900;display:grid;place-items:center;border:1.5px solid #fff;box-shadow:0 1px 4px rgba(23,50,74,.45)}
 .cat-pin.is-example{border-style:dashed;opacity:.88}
 /* Pin de localização azul, igual ao que o mascote segura: gota com furo,
@@ -476,7 +476,13 @@ body.map-expanded-lock{overflow:hidden}
 .legend-title{margin:0 0 .5rem;font-weight:800}
 .legend-items{display:flex;flex-wrap:wrap;gap:.45rem .9rem}
 .legend-item{display:inline-flex;align-items:center;gap:.4rem;font-size:.92rem;font-weight:600}
-.legend-pin{width:32px;height:32px;font-size:19px;border-width:2.5px;box-shadow:0 0 0 2px rgba(231,84,128,.3),0 2px 5px rgba(23,50,74,.4)}
+.legend-pin{width:32px;height:32px;font-size:19px;border-width:2.5px;background:#fff;box-shadow:0 0 0 2px rgba(231,84,128,.3),0 3px 7px rgba(23,50,74,.5)}
+/* Tremidinha curta ao expandir o mapa e ao tocar no agrupado, pra
+   pessoa perceber a ação (pedido do Andre 14/12/2026). Suave e rápida;
+   quem pediu menos movimento no aparelho não vê tremida nenhuma. */
+@keyframes map-shake{0%,100%{transform:translate(0,0)}25%{transform:translate(2px,-1px)}50%{transform:translate(-2px,1px)}75%{transform:translate(1px,1px)}}
+#map.map-shake{animation:map-shake .35s ease-in-out}
+@media(prefers-reduced-motion:reduce){#map.map-shake{animation:none}}
 .chart-toggle{margin-top:.6rem;width:100%;min-height:46px;border-radius:999px;font-weight:800}
 @media(prefers-color-scheme:dark){
   .register-login{background:linear-gradient(160deg,#10283d,#2a1b2c)}

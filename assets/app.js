@@ -870,6 +870,16 @@ function addPinStyleControl(){
 // API e cai pro CSS fixo (Safari do iPhone não expande elemento).
 // Expandido, os modos Pinos/Agrupado/Calor e os controles continuam.
 let mapExpanded=false;
+// Tremidinha curta e suave pra pessoa perceber a ação (expandir o mapa,
+// tocar no agrupado). Respeita prefers-reduced-motion do aparelho.
+function shakeMap(){
+  try{ if(window.matchMedia("(prefers-reduced-motion: reduce)").matches) return; }catch(e){}
+  const el=$("#map"); if(!el) return;
+  el.classList.remove("map-shake");
+  void el.offsetWidth; // reinicia a animação se tocar de novo rápido
+  el.classList.add("map-shake");
+  setTimeout(()=>el.classList.remove("map-shake"),400);
+}
 function setMapExpanded(on){
   const panel=$("#mapa"); if(!panel) return;
   mapExpanded=on;
@@ -890,6 +900,7 @@ function setMapExpanded(on){
     document.exitFullscreen().catch(()=>{});
   }
   if(map){ setTimeout(()=>map.invalidateSize(),60); setTimeout(()=>map.invalidateSize(),350); }
+  if(on) setTimeout(shakeMap,120);
 }
 function addExpandControl(){
   const ExpandControl=L.Control.extend({
@@ -928,6 +939,7 @@ function renderMap(list){
     L.tileLayer("https://tile.openstreetmap.org/{z}/{x}/{y}.png",{attribution:"© OpenStreetMap"}).addTo(map);
     pinLayer=L.layerGroup();
     clusterLayer=(typeof L.markerClusterGroup==="function")?L.markerClusterGroup():L.layerGroup();
+    if(clusterLayer.on) clusterLayer.on("clusterclick",()=>setTimeout(shakeMap,80));
     heatLayer=null;
     addPinStyleControl();
     addExpandControl();
