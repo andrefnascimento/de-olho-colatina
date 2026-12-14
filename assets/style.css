@@ -695,3 +695,35 @@ body.map-expanded-lock{overflow:hidden}
 .install-panel h2{margin-top:0}
 .install-panel button{min-height:48px}
 body.pwa-standalone #install-panel{display:none!important}
+
+/* Contador honesto + foto do depois + aviso de 20 dias (14/12/2026):
+   tudo leve, sem carregar home nem cadastro. */
+.stale-reminder{margin:.7rem 0;padding:.8rem .9rem;border:2px solid #ffd98a;
+  background:#fff8e6;border-radius:16px;text-align:left}
+.stale-reminder p{margin:0 0 .55rem}
+.stale-actions{display:flex;gap:.5rem;flex-wrap:wrap;align-items:center}
+.stale-actions button{min-height:44px}
+.link-btn{border:none;background:none;box-shadow:none;color:var(--celeste-dark);
+  font:inherit;font-weight:700;text-decoration:underline;text-underline-offset:3px;
+  cursor:pointer;min-height:44px;padding:.45rem .3rem}
+.protocol-line .link-btn{min-height:0;padding:0 .1rem}
+.signal-note{background:#e2f6e9;color:#1d7a43;border-radius:12px;
+  padding:.55rem .7rem;font-weight:700}
+.signal-btn{font-weight:800;color:#1d7a43;border-color:#bfe6cd;background:#f2fbf5}
+.before-after{display:grid;grid-template-columns:1fr 1fr;gap:.5rem;margin-bottom:.6rem}
+.before-after figure{position:relative;margin:0}
+.before-after img{width:100%;height:190px;object-fit:cover;border-radius:14px;
+  display:block;background:#e8f3fb}
+.before-after figcaption{position:absolute;left:.45rem;bottom:.45rem;
+  background:rgba(20,40,60,.74);color:#fff;font-size:.78rem;font-weight:800;
+  padding:.16rem .55rem;border-radius:999px}
+.before-after-empty{display:grid;place-items:center;height:190px;border-radius:14px;
+  background:#e8f3fb;font-size:2.6rem}
+.after-photo-actions{display:flex;gap:.45rem;flex-wrap:wrap;align-items:center}
+.after-photo-actions button{min-height:44px}
+@media(prefers-color-scheme:dark){
+  .stale-reminder{background:#3a2f10;border-color:#8a6d1f}
+  .signal-note{background:#123524;color:#8fe3ae}
+  .signal-btn{background:#123524;color:#8fe3ae;border-color:#1d5c3a}
+  .before-after-empty{background:#14304a}
+}

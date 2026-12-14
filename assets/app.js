@@ -22,6 +22,15 @@ const CATEGORY_ICONS = {"Buraco na via":"🕳️","Iluminação pública":"💡"
   "Esgoto / água":"🚰","Mato alto / poda":"🌿","Calçada":"🚶",
   "Manutenção / reparo":"🛠️","Outro":"📍"};
 const categoryIcon = c => CATEGORY_ICONS[c] || "📍";
+// Contador honesto (Andre 14/12/2026): o relógio mede desde o
+// registro e até a confirmação — nunca inventa quando o problema
+// nasceu nem o dia exato em que a prefeitura resolveu.
+const EXISTING_FOR = {
+  recent:"começou há pouco",
+  weeks:"há algumas semanas",
+  months:"há alguns meses",
+  long:"há mais de 6 meses"
+};
 // Bairros conhecidos para o autopreenchimento (a pessoa pode escrever livre).
 const KNOWN_NEIGHBORHOODS = ["Centro","São Silvano","Maria das Graças","Honório Fraga",
   "Vila Nova","São Vicente","Operário","Colúmbia","Bela Vista","Santa Helena",
@@ -51,6 +60,8 @@ const EXAMPLES = [
   respondedAt:e[6]==="respondida"?now-3*DAY:null,
   status:i===5?"resolved":"open",resolvedAt:i===5?now-5*DAY:null,
   author:"Equipe De Olho (exemplo)",authorEmail:"",lastConfirmedAt:now-DAY,
+  existingFor:i===3?"months":"",afterPhoto:null,afterPhotoPath:null,
+  resolvedSignals:0,resolvedSignalBy:[],
   lat:e[8],lng:e[9],locExact:true}));
 
 const IDEA_EXAMPLES = [
@@ -108,14 +119,17 @@ function photoUrl(path){
   return path ? sb.storage.from("occurrence-photos").getPublicUrl(path).data.publicUrl : null;
 }
 async function fetchRemote(){
-  let occ, sup, photos, id, votes;
-  try{ [occ, sup, photos, id, votes] = await Promise.all([
+  let occ, sup, photos, id, votes, signals;
+  try{ [occ, sup, photos, id, votes, signals] = await Promise.all([
     sb.from("occurrences").select("*, profiles!occurrences_author_id_fkey(display_name)").order("created_at",{ascending:false}),
     sb.from("supports").select("occurrence_id,user_id,still_there"),
     sb.from("occurrence_photos").select("*")
       .order("created_at",{ascending:true}),
     sb.from("ideas").select("*, profiles!ideas_author_id_fkey(display_name)").order("created_at",{ascending:false}),
-    sb.from("idea_votes").select("idea_id,user_id")
+    sb.from("idea_votes").select("idea_id,user_id"),
+    // Opcional até rodar supabase/contador-honesto.sql: erro aqui
+    // não derruba o carregamento, só esconde as sinalizações.
+    sb.from("resolved_signals").select("occurrence_id,user_id,created_at")
   ]); }catch(e){
     console.error("Supabase:", e);
     if(dataLoading){ dataLoading=false; dataLoadError=true; renderAll(); }
@@ -139,10 +153,20 @@ async function fetchRemote(){
     const photoItems = mine.filter(x=>!x.is_after_photo)
       .map(x=>({path:x.storage_path,url:photoUrl(x.storage_path)}));
     const ph = gallery[0]||null;
+    const after = mine.filter(x=>x.is_after_photo)
+      .sort((a,b)=>String(b.created_at).localeCompare(String(a.created_at)))[0]||null;
+    const mySignals = (signals&&!signals.error&&signals.data?signals.data:[])
+      .filter(x=>x.occurrence_id===o.id);
     const photoPaths = mine.map(x=>x.storage_path);
     return { id:o.id, example:false, category:o.category, title:o.title,
       description:o.description||"", neighborhood:o.neighborhood, address:o.address||"",
-      photo:ph, photos:gallery, photoItems, createdAt:Date.parse(o.created_at),
+      photo:ph, photos:gallery, photoItems,
+      afterPhoto:after?photoUrl(after.storage_path):null,
+      afterPhotoPath:after?after.storage_path:null,
+      existingFor:o.existing_for||"",
+      resolvedSignals:mySignals.length,
+      resolvedSignalBy:mySignals.map(x=>x.user_id),
+      createdAt:Date.parse(o.created_at),
       editedAt:o.edited_at?Date.parse(o.edited_at):null,
       supports:mySup.length, supportedBy:mySup.map(x=>x.user_id),
       cityStatus:o.city_status||"deolho", protocol:o.protocol||"",
@@ -230,6 +254,11 @@ let duplicateAcknowledged = false;
 
 function migrateOccurrence(o){
   if (!Array.isArray(o.photos)) o.photos = o.photo ? [o.photo] : [];
+  if (o.existingFor === undefined) o.existingFor = "";
+  if (o.afterPhoto === undefined) o.afterPhoto = null;
+  if (o.afterPhotoPath === undefined) o.afterPhotoPath = null;
+  if (!Array.isArray(o.resolvedSignalBy)) o.resolvedSignalBy = [];
+  if (o.resolvedSignals === undefined) o.resolvedSignals = o.resolvedSignalBy.length;
   if (!o.cityStatus) o.cityStatus = o.reported ? "protocolada" : "deolho";
   if (o.forwardedAt === undefined) o.forwardedAt = null;
   if (o.respondedAt === undefined) o.respondedAt = null;
@@ -241,6 +270,22 @@ function saveIdeas(){ localStorage.setItem(LS_IDEAS, JSON.stringify(ideas)); }
 function esc(s){ return String(s??"").replace(/[&<>\"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c])); }
 function norm(s){ return String(s||"").toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g,"").trim(); }
 function daysOpen(o){ const end=o.status==="resolved"&&o.resolvedAt?o.resolvedAt:Date.now(); return Math.max(0,Math.floor((end-o.createdAt)/DAY)); }
+function fmtDayMonth(ts){
+  const d=new Date(ts);
+  return String(d.getDate()).padStart(2,"0")+"/"+String(d.getMonth()+1).padStart(2,"0");
+}
+function counterLabel(o){
+  const d=daysOpen(o);
+  if(o.status==="resolved"){
+    if(!o.resolvedAt) return "✅ Resolvida";
+    return `✅ Resolvida até ${fmtDayMonth(o.resolvedAt)} · levou no máximo ${d} dia(s) desde o registro`;
+  }
+  return d===0?"Registrado hoje":d===1?"Registrado há 1 dia":`Registrado há ${d} dias`;
+}
+function existingForLabel(o){
+  return o.existingFor&&EXISTING_FOR[o.existingFor]
+    ?`Quem registrou contou: já estava assim ${EXISTING_FOR[o.existingFor]}.`:"";
+}
 function ago(ts){ const d=Math.floor((Date.now()-ts)/DAY); return d<=0?"hoje":d===1?"ontem":`há ${d} dias`; }
 // Peso da demanda: apoio da comunidade + tempo esperando.
 function priorityScore(o){ return o.supports*2 + daysOpen(o); }
@@ -321,6 +366,49 @@ function renderAuth(){
   }
 }
 function requireLogin(){ if(user) return true; $("#login-dialog").showModal(); return false; }
+
+// Aviso de 20 dias no perfil (Andre 14/12/2026): sem e-mail por
+// enquanto — o lembrete espera a pessoa dentro do site e pede uma
+// confirmação leve. "Ainda está assim" registra a confirmação e
+// adia o aviso por 7 dias neste aparelho.
+const LS_REMINDER_SNOOZE="deolho.reminderSnooze.v1";
+function reminderSnoozes(){ return load(LS_REMINDER_SNOOZE,{}); }
+function renderStaleReminder(){
+  const box=$("#stale-reminder"); if(!box) return;
+  if(!user || dataLoading){ box.hidden=true; box.innerHTML=""; return; }
+  const snoozes=reminderSnoozes();
+  const stale=visibleOccurrences()
+    .filter(o=>!o.example&&o.status==="open"&&isOwnOccurrence(o)
+      &&daysOpen(o)>=20&&!(snoozes[o.id]>Date.now()))
+    .sort((a,b)=>a.createdAt-b.createdAt);
+  if(!stale.length){ box.hidden=true; box.innerHTML=""; return; }
+  const o=stale[0];
+  box.hidden=false;
+  box.innerHTML=`<p>⏳ Sua demanda <strong>${esc(o.title)}</strong> está registrada há ${daysOpen(o)} dias — já foi resolvida?${stale.length>1?` <span class="hint">(+${stale.length-1} outra(s) esperando confirmação)</span>`:""}</p>
+    <div class="stale-actions">
+      <button type="button" class="primary" data-reminder-resolved="${esc(o.id)}">✅ Já foi resolvida</button>
+      <button type="button" data-reminder-still="${esc(o.id)}">Ainda está assim</button>
+      <button type="button" class="link-btn" data-reminder-view="${esc(o.id)}">Ver demanda</button>
+    </div>`;
+  box.querySelector("[data-reminder-resolved]").onclick=()=>resolveOcc(o.id);
+  box.querySelector("[data-reminder-still]").onclick=()=>confirmStillOpen(o.id);
+  box.querySelector("[data-reminder-view]").onclick=()=>openOccurrenceFromMap(o.id);
+}
+async function confirmStillOpen(id){
+  const o=occurrences.find(x=>x.id===id); if(!o||!isOwnOccurrence(o)) return;
+  const snoozes=reminderSnoozes();
+  snoozes[id]=Date.now()+7*DAY;
+  try{ localStorage.setItem(LS_REMINDER_SNOOZE,JSON.stringify(snoozes)); }catch(e){}
+  if(REMOTE){
+    const {error}=await sb.from("occurrences")
+      .update({last_confirmed_at:new Date().toISOString()}).eq("id",id);
+    if(remoteError(error,"Não consegui registrar a confirmação")) return;
+    await fetchRemote();
+  }else{
+    o.lastConfirmedAt=Date.now(); save(); renderAll();
+  }
+  alert("Obrigado por confirmar ✓ O contador continua rodando e eu te lembro de novo em uma semana se ainda estiver aberta.");
+}
 function renderStats(){
   const box=$("#city-stats"); if(!box) return;
   if(dataLoading){
@@ -463,7 +551,7 @@ function checkDuplicates(){
   box.hidden=false;
   box.innerHTML=`<strong>Já existe esse registro aqui perto — é o mesmo?</strong>
     ${sim.map(o=>`<p>• <strong>${esc(o.title)}</strong> — ${esc(o.neighborhood)}${o.address?", "+esc(o.address):""}
-      · ${daysOpen(o)} dia(s) · ${o.supports} apoio(s)
+      · ${counterLabel(o)} · ${o.supports} apoio(s)
       ${isOwnOccurrence(o)?`<span class="own-demand">📌 Sua demanda</span>`
         :`<button type="button" class="support-btn" data-support="${o.id}">👀 Eu também vi</button>`}</p>`).join("")}
     <button type="button" id="duplicate-other">É outro problema</button>
@@ -793,7 +881,8 @@ function saveDraft(){
   const form=$("#occurrence-form"); if(!form) return;
   const f=new FormData(form);
   const draft={category:f.get("category")||"",title:f.get("title")||"",titleEdited,
-    description:f.get("description")||"",neighborhood:f.get("neighborhood")||"",
+    description:f.get("description")||"",existingFor:f.get("existingFor")||"",
+    neighborhood:f.get("neighborhood")||"",
     address:f.get("address")||"",reported:f.get("reported")==="on",
     protocol:f.get("protocol")||"",step:currentStep,
     lat:pickedLocation?pickedLocation.lat:null,lng:pickedLocation?pickedLocation.lng:null,
@@ -916,7 +1005,7 @@ function showRegisterSuccess(o){
     <h3>Pronto! Sua demanda está no mapa</h3>
     ${regPhotos[0]?`<img class="success-photo" src="${regPhotos[0].dataUrl}" alt="Foto da sua demanda">`:""}
     <p><strong>${esc(o.title)}</strong><br>📍 ${esc(o.neighborhood)}${o.address?" — "+esc(o.address):""}</p>
-    <p class="hint">O contador de dias começou hoje (dia 0). Postar aqui não é protocolar na prefeitura — sua demanda entra no resumo semanal da comunidade.</p>
+    <p class="hint">Registrado hoje — o contador mede desde o registro. Postar aqui não é protocolar na prefeitura; sua demanda entra no resumo semanal da comunidade.</p>
     <div id="success-map" aria-label="Sua demanda no mapa"></div>
     <div class="success-actions">
       <button type="button" id="success-again" class="primary big success-again">＋ Registrar outro</button>
@@ -950,6 +1039,7 @@ function restoreDraft(silent){
     form.elements.title.value=draft.title||"";
     titleEdited=!!draft.titleEdited;
     form.elements.description.value=draft.description||"";
+    if(form.elements.existingFor) form.elements.existingFor.value=draft.existingFor||"";
     form.elements.neighborhood.value=draft.neighborhood||"";
     form.elements.address.value=draft.address||"";
     form.elements.reported.checked=!!draft.reported;
@@ -1007,6 +1097,8 @@ function restoreDraft(silent){
   });
   ["description","protocol"].forEach(name=>
     form.elements[name].addEventListener("input",saveDraft));
+  if(form.elements.existingFor)
+    form.elements.existingFor.addEventListener("change",saveDraft);
   form.elements.reported.addEventListener("change",saveDraft);
 })();
 
@@ -1035,6 +1127,7 @@ $("#occurrence-form").addEventListener("submit",(ev)=>{
   }
   const reported=f.get("reported")==="on";
   const base={category:f.get("category"),title,description:f.get("description")||"",
+    existingFor:f.get("existingFor")||"",
     neighborhood,address:f.get("address")||"",reported,
     protocol:f.get("protocol")||"",
     lat:pickedLocation?pickedLocation.lat:null,lng:pickedLocation?pickedLocation.lng:null};
@@ -1043,14 +1136,21 @@ $("#occurrence-form").addEventListener("submit",(ev)=>{
   const done=()=>{ submitBtn.disabled=false; submitBtn.textContent="Registrar demanda"; };
   if(REMOTE){
     (async()=>{
-      const {data,error}=await sb.from("occurrences").insert({
+      const insertRow={
         author_id:user.id, category:base.category, title:base.title,
         description:base.description, neighborhood:base.neighborhood,
         address:base.address,
         city_status:reported?"protocolada":"deolho",
         reported_to_city_hall:reported, protocol:base.protocol||null,
-        latitude:base.lat, longitude:base.lng
-      }).select().single();
+        latitude:base.lat, longitude:base.lng,
+        existing_for:base.existingFor||null
+      };
+      let {data,error}=await sb.from("occurrences").insert(insertRow).select().single();
+      if(error && /existing_for/i.test(error.message||"")){
+        // SQL do contador honesto ainda não rodado: registra sem o campo.
+        delete insertRow.existing_for;
+        ({data,error}=await sb.from("occurrences").insert(insertRow).select().single());
+      }
       if(error){ done();
         showFormError("Não consegui registrar agora ("+error.message+"). Seu rascunho continua salvo — tente de novo.");
         saveDraft(); return; }
@@ -1077,6 +1177,8 @@ $("#occurrence-form").addEventListener("submit",(ev)=>{
     description:base.description,neighborhood:base.neighborhood,address:base.address,
     photo:regPhotos[0]?regPhotos[0].dataUrl:null,
     photos:regPhotos.map(p=>p.dataUrl),
+    existingFor:base.existingFor,afterPhoto:null,afterPhotoPath:null,
+    resolvedSignals:0,resolvedSignalBy:[],
     createdAt:Date.now(),supports:0,supportedBy:[],
     cityStatus:reported?"protocolada":"deolho",protocol:base.protocol,
     forwardedAt:null,respondedAt:null,status:"open",resolvedAt:null,
@@ -1236,6 +1338,7 @@ function openEditOccurrence(id){
   catSel.innerHTML=cats.map(c=>`<option ${c===o.category?"selected":""}>${esc(c)}</option>`).join("");
   form.elements.title.value=o.title||"";
   form.elements.description.value=o.description||"";
+  if(form.elements.existingFor) form.elements.existingFor.value=o.existingFor||"";
   form.elements.neighborhood.value=o.neighborhood||"";
   form.elements.address.value=o.address||"";
   const items=(o.photoItems&&o.photoItems.length?o.photoItems
@@ -1298,6 +1401,7 @@ async function saveEditOccurrence(ev){
   if(!neighborhood){ editError("O bairro não pode ficar vazio."); form.elements.neighborhood.focus(); return; }
   const patch={title,category,
     description:String(f.get("description")||"").trim(),
+    existing_for:String(f.get("existingFor")||"")||null,
     neighborhood,address:String(f.get("address")||"").trim(),
     latitude:editState.lat,longitude:editState.lng};
   const btn=$("#edit-save");
@@ -1313,11 +1417,17 @@ async function saveEditOccurrence(ev){
         p.path=path; p.url=photoUrl(path);
       }
       // edited_at marca o selo; sem a coluna (SQL pendente), salva sem ela.
-      let res=await sb.from("occurrences")
-        .update({...patch,edited_at:new Date().toISOString()})
+      const updatePatch={...patch,edited_at:new Date().toISOString()};
+      let res=await sb.from("occurrences").update(updatePatch)
         .eq("id",o.id).select("id");
-      if(res.error && /edited_at/i.test(res.error.message||""))
-        res=await sb.from("occurrences").update(patch).eq("id",o.id).select("id");
+      // Coluna ainda não criada (SQL pendente): tira só ela e tenta de novo.
+      for(const col of ["existing_for","edited_at"]){
+        if(res.error && new RegExp(col,"i").test(res.error.message||"")){
+          delete updatePatch[col];
+          res=await sb.from("occurrences").update(updatePatch)
+            .eq("id",o.id).select("id");
+        }
+      }
       if(res.error) throw new Error(res.error.message);
       if(!res.data||!res.data.length)
         throw new Error("o banco não confirmou a edição. Recarregue a página e tente de novo.");
@@ -1357,7 +1467,8 @@ async function saveEditOccurrence(ev){
       return;
     }
     // Modo local (demonstração): atualiza no aparelho.
-    Object.assign(o,patch,{lat:patch.latitude,lng:patch.longitude,
+    Object.assign(o,patch,{existingFor:patch.existing_for||"",
+      lat:patch.latitude,lng:patch.longitude,
       locExact:patch.latitude!=null,editedAt:Date.now(),
       photos:editState.photos.map(p=>p.dataUrl||p.url),
       photo:editState.photos.length?(editState.photos[0].dataUrl||editState.photos[0].url):null});
@@ -1455,8 +1566,121 @@ async function submitReport(ev){
   $("#report-cancel").onclick=()=>{ closeReportDialog(); reportState=null; };
 })();
 
+
+// ---------- Comunidade sinaliza "já está resolvido" ----------
+// Quem passa pelo local aperta a verdade sem fechar sozinho: a
+// sinalização fica visível e autor/moderação confirmam o fechamento.
+async function signalResolved(id){
+  if(!requireLogin()) return;
+  const o=occurrences.find(x=>x.id===id); if(!o||o.example||o.status!=="open") return;
+  if(isOwnOccurrence(o)){
+    alert("Esta é a sua demanda — para fechar, use “Marcar resolvida” no card.");
+    return;
+  }
+  const mine=o.resolvedSignalBy.includes(user.id)||o.resolvedSignalBy.includes(user.email);
+  if(REMOTE){
+    const res=mine
+      ? await sb.from("resolved_signals").delete()
+          .eq("occurrence_id",id).eq("user_id",user.id)
+      : await sb.from("resolved_signals")
+          .insert({occurrence_id:id,user_id:user.id});
+    if(res.error){
+      if(/resolved_signals|relation|does not exist|schema cache/i.test(res.error.message||""))
+        alert("A sinalização ainda não foi ativada no banco (falta rodar o script supabase/contador-honesto.sql).");
+      else if(/duplicate|unique/i.test(res.error.message||""))
+        alert("Você já sinalizou que esta demanda resolveu ✓");
+      else alert("Não consegui registrar a sinalização: "+res.error.message);
+      return;
+    }
+    await fetchRemote();
+    if(!mine) alert("Obrigado por avisar ✓ A sinalização ficou visível para o autor e a moderação confirmarem.");
+    return;
+  }
+  if(mine){
+    o.resolvedSignalBy=o.resolvedSignalBy.filter(x=>x!==user.email);
+  }else o.resolvedSignalBy.push(user.email);
+  o.resolvedSignals=o.resolvedSignalBy.length;
+  save(); renderAll();
+}
+
+// ---------- Foto do depois (antes/depois) ----------
+// Marcar concluída continua simples; a foto do depois entra quando a
+// pessoa passar pelo local de novo — hoje, semana que vem, sem pressa.
+let afterPhotoTarget=null;
+function canAfterPhoto(o){
+  return !!user && !o.example && o.status==="resolved" &&
+    (isOwnOccurrence(o)||isModerator());
+}
+async function handleAfterPhotoFile(file){
+  const id=afterPhotoTarget; afterPhotoTarget=null;
+  if(!file||!file.size||!id) return;
+  const o=occurrences.find(x=>x.id===id);
+  if(!o||!canAfterPhoto(o)) return;
+  let blob=file,dataUrl=null;
+  try{ ({blob,dataUrl}=await compressPhoto(file)); }
+  catch(e){
+    dataUrl=await new Promise(r=>{ const fr=new FileReader();
+      fr.onload=()=>r(fr.result); fr.onerror=()=>r(null);
+      fr.readAsDataURL(file); });
+  }
+  if(REMOTE){
+    const path=await uploadPhoto(blob,"occurrences",true);
+    if(!path){ alert("A foto do depois não subiu. Tente de novo — a demanda continua resolvida do mesmo jeito."); return; }
+    const {error}=await sb.from("occurrence_photos").insert({
+      occurrence_id:id,storage_path:path,is_after_photo:true,sort_order:99});
+    if(error){
+      await sb.storage.from("occurrence-photos").remove([path]).catch(()=>{});
+      if(/policy|permission|row-level/i.test(error.message||""))
+        alert("Não consegui salvar a foto do depois: falta rodar o script supabase/contador-honesto.sql para liberar a moderação/autor no banco.");
+      else alert("Não consegui salvar a foto do depois: "+error.message);
+      return;
+    }
+    // Troca: a foto nova já entrou; as antigas do depois saem.
+    const oldPaths=(o.photoPaths||[]).filter(x=>x!==path&&x===o.afterPhotoPath);
+    if(oldPaths.length){
+      await sb.from("occurrence_photos").delete()
+        .eq("occurrence_id",id).eq("is_after_photo",true).in("storage_path",oldPaths);
+      const {error:stErr}=await sb.storage.from("occurrence-photos").remove(oldPaths);
+      if(stErr) console.error("Foto do depois antiga não apagou do Storage:",stErr.message);
+    }
+    await fetchRemote();
+    alert("Foto do depois registrada ✓ O antes e depois já aparece no card.");
+    return;
+  }
+  o.afterPhoto=dataUrl; o.afterPhotoPath=null;
+  save(); renderAll();
+  alert("Foto do depois registrada ✓ O antes e depois já aparece no card.");
+}
+async function removeAfterPhoto(id){
+  const o=occurrences.find(x=>x.id===id);
+  if(!o||!canAfterPhoto(o)||!o.afterPhoto) return;
+  if(!confirm("Remover a foto do depois desta demanda?")) return;
+  if(REMOTE){
+    const {error}=await sb.from("occurrence_photos").delete()
+      .eq("occurrence_id",id).eq("is_after_photo",true);
+    if(remoteError(error,"Não consegui remover a foto do depois")) return;
+    if(o.afterPhotoPath){
+      const {error:stErr}=await sb.storage.from("occurrence-photos")
+        .remove([o.afterPhotoPath]);
+      if(stErr) console.error("Foto do depois não apagou do Storage:",stErr.message);
+    }
+    await fetchRemote(); return;
+  }
+  o.afterPhoto=null; o.afterPhotoPath=null; save(); renderAll();
+}
+(function initAfterPhotoInputs(){
+  [["after-photo-input-camera"],["after-photo-input-gallery"]].forEach(([id])=>{
+    const el=document.getElementById(id); if(!el) return;
+    el.addEventListener("change",ev=>{
+      handleAfterPhotoFile(ev.target.files&&ev.target.files[0]);
+      ev.target.value="";
+    });
+  });
+})();
+
 function cityStatusHtml(o){
-  if(o.status==="resolved") return `<p class="hint">✅ Resolvida${o.protocol?" · protocolo "+esc(o.protocol):""}</p>`;
+  if(o.status==="resolved")
+    return o.protocol?`<p class="hint">Protocolo ${esc(o.protocol)}</p>`:"";
   const st=CITY_STATUS[o.cityStatus]||CITY_STATUS.deolho;
   const extra=[
     o.cityStatus==="lote"&&o.forwardedAt?`encaminhada ${ago(o.forwardedAt)}`:"",
@@ -1560,7 +1784,7 @@ function weeklySummaryText(){
   Object.entries(byNeighborhood).forEach(([nb,items])=>{
     lines.push(`BAIRRO: ${nb}`);
     items.forEach(o=>{
-      lines.push(`- [${o.category}] ${o.title}${o.address?" — "+o.address:""} | ${daysOpen(o)} dia(s) em aberto | ${o.supports} morador(es) confirmaram (“eu também vi”) | situação: ${CITY_STATUS[o.cityStatus].label}${o.protocol?" | protocolo "+o.protocol:""}`);
+      lines.push(`- [${o.category}] ${o.title}${o.address?" — "+o.address:""} | ${counterLabel(o)} | ${o.supports} morador(es) confirmaram (“eu também vi”)${o.resolvedSignals?` | ${o.resolvedSignals} morador(es) sinalizaram que já resolveu`:""} | situação: ${CITY_STATUS[o.cityStatus].label}${o.protocol?" | protocolo "+o.protocol:""}`);
     });
     lines.push("");
   });
@@ -1583,7 +1807,7 @@ function renderSummary(){
   const list=weeklyPriorities();
   $("#summary-list").innerHTML=list.length?list.map(o=>`
     <p>• <strong>${esc(o.title)}</strong> — ${esc(o.neighborhood)} · ${esc(o.category)}
-    · ${daysOpen(o)} dia(s) · ${o.supports} apoio(s)
+    · ${counterLabel(o)} · ${o.supports} apoio(s)
     · <span class="badge city-${o.cityStatus}">${CITY_STATUS[o.cityStatus].label}</span></p>`).join("")
     :`<p class="hint">Nenhuma demanda prioritária em aberto.</p>`;
 }
@@ -1798,9 +2022,7 @@ document.querySelectorAll("[data-map-mode]").forEach(btn=>{
 // original pesado), título, categoria, bairro, dias e apoios. Sem foto,
 // nenhum buraco visual. O botão leva direto ao card completo.
 function mapPopupHtml(o){
-  const days=o.status==="resolved"
-    ? `✅ Resolvida após ${daysOpen(o)} dia(s)`
-    : `${daysOpen(o)} dia(s) em aberto`;
+  const days=counterLabel(o);
   const supports=o.supports===1?"1 apoio":`${o.supports} apoios`;
   return `<div class="map-popup">
     ${o.photo?`<img class="map-popup-photo" src="${esc(o.photo)}" alt="Foto da demanda" loading="lazy" decoding="async" onerror="this.remove()">`:""}
@@ -1937,6 +2159,7 @@ function renderNeighborhoodChart(){
 function renderAll(){
   const eb=$("#examples-banner"); if(eb) eb.hidden=!(showingExamples && ["inicio","demandas","mapa"].includes(currentScreen));
   renderAuth();
+  renderStaleReminder();
   renderStats();
   const cats=[...new Set([...Object.keys(CATEGORY_ICONS),...visibleOccurrences().map(o=>o.category)])];
   const sel=$("#filter-category"); const cur=sel.value;
@@ -1965,7 +2188,14 @@ function renderAll(){
   const prio=priorityIds();
   $("#occurrences").innerHTML=list.length?list.map(o=>`
     <article class="card" data-occurrence-card="${esc(o.id)}" tabindex="-1">
-      ${o.photo?`<div class="card-media"><img src="${esc(o.photo)}" alt="Foto da demanda">${(o.photos||[]).length>1?`<span class="card-photo-count">📸 ${o.photos.length}</span>`:""}</div>`:`<div class="card-art" aria-hidden="true">${categoryIcon(o.category)}</div>`}
+      ${o.status==="resolved"&&o.afterPhoto
+        ?`<div class="before-after">
+            ${o.photo?`<figure><img src="${esc(o.photo)}" alt="Foto de antes, do problema"><figcaption>Antes</figcaption></figure>`
+              :`<figure class="before-after-empty"><span aria-hidden="true">${categoryIcon(o.category)}</span><figcaption>Antes</figcaption></figure>`}
+            <figure><img src="${esc(o.afterPhoto)}" alt="Foto do depois, já resolvido"><figcaption>Depois ✓</figcaption></figure>
+          </div>`
+        :o.photo?`<div class="card-media"><img src="${esc(o.photo)}" alt="Foto da demanda">${(o.photos||[]).length>1?`<span class="card-photo-count">📸 ${o.photos.length}</span>`:""}</div>`
+        :`<div class="card-art" aria-hidden="true">${categoryIcon(o.category)}</div>`}
       <p><span class="badge">${esc(o.category)}</span>
       ${o.example?`<span class="badge example">EXEMPLO</span>`:""}
       ${o.status==="open"&&prio.has(o.id)?`<span class="badge priority">⭐ Prioritária p/ lote</span>`:""}
@@ -1973,7 +2203,8 @@ function renderAll(){
       ${editedLabel(o)?`<span class="badge edited">${editedLabel(o)}</span>`:""}</p>
       <h3>${esc(o.title)}</h3>
       <p><strong>${esc(o.neighborhood)}</strong>${o.address?" — "+esc(o.address):""}</p>
-      <p class="days">${o.status==="resolved"?`Resolvida após ${daysOpen(o)} dia(s)`:`${daysOpen(o)} dia(s) em aberto`}</p>
+      <p class="days">${counterLabel(o)}</p>
+      ${o.status==="open"&&o.resolvedSignals?`<p class="signal-note">✅ ${o.resolvedSignals} morador(es) sinalizaram que já resolveu — aguardando confirmação do autor ou da moderação.</p>`:""}
       ${isOwnOccurrence(o)
         ?`<p class="own-demand">📌 Sua demanda · ${o.supports} morador(es) apoiaram</p>`
         :`<button class="support-btn" data-support="${o.id}">${user&&(o.supportedBy.includes(user.id)||o.supportedBy.includes(user.email))?"✓ Você apoiou":"👀 Eu também vi"} · ${o.supports} morador(es) apoiaram</button>
@@ -1987,6 +2218,7 @@ function renderAll(){
       </div>`:""}
       <p>${esc(o.description)}</p>
       <p class="hint">Registrado por ${esc(o.author)} · ${ago(o.createdAt)}</p>
+      ${existingForLabel(o)?`<p class="hint">🕰️ ${existingForLabel(o)}</p>`:""}
       ${cityStatusHtml(o)}
       ${o.status==="open"&&o.lastConfirmedAt?`<p class="hint">Morador confirmou que ainda está assim: ${ago(o.lastConfirmedAt)}</p>`:""}
       </details>
@@ -1996,6 +2228,15 @@ function renderAll(){
       ${canDeleteOwn(o)?`<button class="danger-btn" data-delete-own="${o.id}">🗑️ Excluir minha demanda</button>`:""}
       ${isOwnOccurrence(o)&&!canDeleteOwn(o)?`<p class="hint own-delete-note">Depois dos apoios e do contador andando, a demanda não some pela mão de uma pessoa só: para corrigir, use Editar; para tirar do ar, peça à moderação.</p>
       <button class="report-btn" data-report="${o.id}" data-report-reason="Sou o autor e peço ocultação/remoção">Pedir ocultação à moderação</button>`:""}
+      ${!o.example&&o.status==="open"&&!isOwnOccurrence(o)
+        ?`<button class="signal-btn" data-signal-resolved="${o.id}">${user&&(o.resolvedSignalBy.includes(user.id)||o.resolvedSignalBy.includes(user.email))?"✓ Você sinalizou que resolveu":"✅ Já está resolvido"}</button>`:""}
+      ${canAfterPhoto(o)&&!o.afterPhoto?`<span class="after-photo-actions">
+        <button class="primary" data-after-camera="${o.id}">📸 Adicionar foto do depois</button>
+        <button class="link-btn" data-after-gallery="${o.id}">🖼️ da galeria</button></span>`:""}
+      ${canAfterPhoto(o)&&o.afterPhoto?`<span class="after-photo-actions">
+        <button data-after-camera="${o.id}">📸 Trocar foto do depois</button>
+        <button class="link-btn" data-after-gallery="${o.id}">🖼️ da galeria</button>
+        <button class="report-btn" data-after-remove="${o.id}">Remover foto do depois</button></span>`:""}
       ${!o.example&&!isOwnOccurrence(o)?`<button class="report-btn" data-report="${o.id}">🚩 Denunciar</button>`:""}
     </article>`).join("")
     :dataLoading?`<p class="hint" role="status">Carregando demandas da cidade…</p>`
@@ -2007,6 +2248,16 @@ function renderAll(){
   document.querySelectorAll("[data-delete-own]").forEach(b=>b.onclick=()=>deleteOwnOccurrence(b.dataset.deleteOwn));
   document.querySelectorAll("[data-edit-own]").forEach(b=>b.onclick=()=>openEditOccurrence(b.dataset.editOwn));
   document.querySelectorAll("[data-report]").forEach(b=>b.onclick=()=>openReport(b.dataset.report,b.dataset.reportReason));
+  document.querySelectorAll("[data-signal-resolved]").forEach(b=>b.onclick=()=>signalResolved(b.dataset.signalResolved));
+  document.querySelectorAll("[data-after-camera]").forEach(b=>b.onclick=()=>{
+    afterPhotoTarget=b.dataset.afterCamera;
+    document.getElementById("after-photo-input-camera").click();
+  });
+  document.querySelectorAll("[data-after-gallery]").forEach(b=>b.onclick=()=>{
+    afterPhotoTarget=b.dataset.afterGallery;
+    document.getElementById("after-photo-input-gallery").click();
+  });
+  document.querySelectorAll("[data-after-remove]").forEach(b=>b.onclick=()=>removeAfterPhoto(b.dataset.afterRemove));
   document.querySelectorAll("[data-gallery]").forEach(g=>{
     const track=g.querySelector(".photo-gallery-track");
     const counter=g.querySelector(".gallery-counter");
@@ -2280,7 +2531,7 @@ function renderModeration(){
       <span class="badge city-${o.cityStatus}">${CITY_STATUS[o.cityStatus].label}</span></p>
       <h3>${esc(o.title)}</h3>
       <p><strong>${esc(o.neighborhood)}</strong>${o.address?" — "+esc(o.address):""}</p>
-      <p class="hint">Registrado por ${esc(o.author)} · ${ago(o.createdAt)} · ${o.supports} apoio(s) · ${daysOpen(o)} dia(s)</p>
+      <p class="hint">Registrado por ${esc(o.author)} · ${ago(o.createdAt)} · ${o.supports} apoio(s) · ${counterLabel(o)}${o.resolvedSignals&&o.status==="open"?` · ✅ ${o.resolvedSignals} sinalização(ões) de que já resolveu`:""}</p>
       ${o.hidden&&o.hiddenReason?`<p class="hint">Motivo da ocultação: ${esc(o.hiddenReason)}</p>`:""}
       <div class="mod-edit">
         <label>Categoria
