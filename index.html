@@ -20,7 +20,7 @@
 <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css">
 <link rel="stylesheet" href="https://unpkg.com/leaflet.markercluster@1.5.3/dist/MarkerCluster.css">
 <link rel="stylesheet" href="https://unpkg.com/leaflet.markercluster@1.5.3/dist/MarkerCluster.Default.css">
-<link rel="stylesheet" href="assets/style.css?v=20261214-0710">
+<link rel="stylesheet" href="assets/style.css?v=20261214-objetivo">
 </head>
 <body>
 <div class="tricolor" aria-hidden="true"><span></span><span></span><span></span></div>
@@ -61,6 +61,7 @@
     <button type="button" data-screen-nav="mapa">Mapa</button>
     <button type="button" data-screen-nav="ideias">Ideias <span class="badge example">Em breve</span></button>
     <button type="button" data-screen-nav="prefeitura">Prefeitura</button>
+    <button type="button" data-screen-nav="objetivo">Nosso objetivo</button>
   </nav>
 
   <div id="tab-demandas">
@@ -82,6 +83,14 @@
     <p class="hint">Gráfico dos bairros com mais demandas, separando em aberto e resolvidas. Respeita o filtro de categoria acima.</p>
     <div class="chart-legend"><span class="swatch open"></span> Em aberto <span class="swatch resolved"></span> Resolvidas</div>
     <div id="ranking"></div>
+  </section>
+
+
+  <section class="panel objective-teaser" data-screen="inicio">
+    <p class="objective-eyebrow">Nosso objetivo</p>
+    <h2>Não somos um muro de lamentações</h2>
+    <p>Somos um <strong>organizador de demandas da cidade</strong>: ajudamos a comunidade a registrar, acompanhar e celebrar o que foi resolvido — e facilitamos o trabalho de quem resolve.</p>
+    <button type="button" data-screen-nav="objetivo">Conhecer nosso objetivo</button>
   </section>
 
   <section class="panel" id="demandas" data-screen="demandas" hidden>
@@ -187,10 +196,39 @@
       <tr><td>🕳️ Buraco, limpeza, poda, calçada e demais</td><td>Ouvidoria WhatsApp <a href="https://wa.me/5527997805806">(27) 99780-5806</a> ou <a href="tel:+552731777022">(27) 3177-7022</a></td></tr>
     </table>
   </section>
+
+  <section class="panel objective" id="objetivo" data-screen="objetivo" hidden>
+    <p class="objective-eyebrow">De Olho Colatina</p>
+    <h2>Nosso objetivo</h2>
+    <p class="objective-lead"><strong>Não somos um muro de lamentações.</strong> Somos um organizador de demandas da cidade, feito para a comunidade cuidar melhor de Colatina — com leveza, transparência e espírito de colaboração.</p>
+    <p>Aqui, o morador registra um problema com foto e localização, acompanha há quantos dias ele está em aberto, apoia com “eu também vi” quando passa pelo mesmo lugar e também celebra quando a solução chega. Assim, uma reclamação solta vira informação organizada: por bairro, por categoria e pelo peso que a comunidade dá a cada demanda.</p>
+    <div class="objective-grid">
+      <div class="objective-card">
+        <h3>🤝 Para a comunidade</h3>
+        <p>É um jeito simples de participar da cidade, enxergar o que já foi pedido, evitar registros duplicados e acompanhar o caminho de cada demanda, sem precisar caçar informação em conversas soltas.</p>
+      </div>
+      <div class="objective-card">
+        <h3>🏛️ Para a gestão pública</h3>
+        <p>Dados organizados ajudam a entender prioridades, planejar o trabalho e mostrar resultado com clareza. A ideia não é pressionar nem apontar culpados: é facilitar a conversa entre quem vive o problema e quem pode resolvê-lo.</p>
+      </div>
+      <div class="objective-card">
+        <h3>👀 Com transparência</h3>
+        <p>O De Olho Colatina é gratuito e independente, criado por um cidadão de Colatina. Mostramos o que está em aberto e o que já foi resolvido, porque cuidar da cidade também é reconhecer quando ela avança.</p>
+      </div>
+    </div>
+    <p class="objective-note"><strong>Importante:</strong> o De Olho Colatina não substitui os canais oficiais da Prefeitura, e postar aqui não é protocolar uma solicitação. Para urgências e pedidos formais, use os canais oficiais; depois, se quiser, registre aqui para a comunidade acompanhar.</p>
+    <p class="objective-closing">No fim, é simples: <strong>a cidade cuidando da cidade</strong>, com demandas organizadas e todo mundo podendo acompanhar.</p>
+    <div class="objective-actions">
+      <button type="button" class="primary" data-screen-nav="registrar">Registrar uma demanda</button>
+      <button type="button" data-screen-nav="mapa">Ver o mapa</button>
+    </div>
+  </section>
 </main>
 
 <footer>
   <p><strong>De Olho Colatina</strong> — A cidade cuidando da cidade.</p>
+  <p class="footer-objective">Não somos um muro de lamentações: somos a cidade cuidando da cidade, com demandas organizadas.</p>
+  <p><button type="button" class="footer-link" data-screen-nav="objetivo">Conhecer nosso objetivo</button></p>
   <p class="hint">Projeto independente de transparência, gratuito para o cidadão. Dados compartilhados via Supabase: o que você registra aparece para toda a cidade.</p>
 </footer>
 
@@ -240,7 +278,7 @@
 <script src="https://unpkg.com/leaflet.markercluster@1.5.3/dist/leaflet.markercluster.js"></script>
 <script src="https://unpkg.com/leaflet.heat@0.2.0/dist/leaflet-heat.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
-<script src="assets/config.js?v=20261214-0710"></script>
-<script src="assets/app.js?v=20261214-0710"></script>
+<script src="assets/config.js?v=20261214-objetivo"></script>
+<script src="assets/app.js?v=20261214-objetivo"></script>
 </body>
 </html>

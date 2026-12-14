@@ -286,3 +286,20 @@ main{padding-top:.4rem}
 #pick-map{height:260px;border-radius:14px;overflow:hidden;margin:.5rem 0;z-index:0}
 #location-status{font-weight:600}
 @media(prefers-color-scheme:dark){.location-box{background:#10283d}}
+
+/* Objetivo (14/12/2026): texto leve para comunidade e gestão pública */
+.objective-teaser{border-left:6px solid var(--rosa)}
+.objective-eyebrow{margin:0 0 .35rem;color:var(--rosa);font-size:.78rem;font-weight:800;letter-spacing:.08em;text-transform:uppercase}
+.objective h2,.objective-teaser h2{margin-top:0}
+.objective-lead{font-size:1.08rem;line-height:1.65}
+.objective p{line-height:1.65}
+.objective-grid{display:grid;grid-template-columns:repeat(3,1fr);gap:1rem;margin:1.25rem 0}
+.objective-card{background:linear-gradient(160deg,#eef7fd,#fff);border:1px solid var(--border);border-radius:16px;padding:1rem}
+.objective-card h3{margin-top:0}
+.objective-card p{margin-bottom:0}
+.objective-note{background:#fff7e8;border:1px solid #f2d492;border-radius:14px;padding:1rem}
+.objective-closing{font-size:1.05rem}
+.objective-actions{display:flex;flex-wrap:wrap;gap:.7rem;margin-top:1.2rem}
+.footer-objective{max-width:680px;margin:.6rem auto;color:var(--ink);font-weight:650;line-height:1.55}
+.footer-link{border:none;background:transparent;color:var(--celeste-dark);font-weight:800;text-decoration:underline;text-underline-offset:3px;padding:.35rem .5rem;cursor:pointer}
+@media(max-width:720px){.objective-grid{grid-template-columns:1fr}.objective-actions button{flex:1 1 100%}}
