@@ -621,3 +621,13 @@ body.map-expanded-lock{overflow:hidden}
   .demand-popup .leaflet-popup-close-button{color:var(--ink)!important}
 }
 @media(prefers-reduced-motion:reduce){.map-popup-open:active{transform:none}}
+
+/* Números da home tocáveis: setinha discreta + reação ao toque, sem poluir */
+.city-stats button.stat{position:relative;font:inherit;cursor:pointer;-webkit-tap-highlight-color:transparent;transition:transform .12s ease,box-shadow .12s ease}
+.city-stats button.stat::after{content:"›";position:absolute;top:.3rem;right:.55rem;font-size:1rem;font-weight:800;color:var(--muted);opacity:.55;line-height:1}
+.city-stats button.stat:active{transform:scale(.97)}
+.city-stats button.stat:focus-visible{outline:3px solid var(--celeste);outline-offset:2px}
+.active-filter{display:flex;align-items:center;justify-content:space-between;gap:.6rem;background:#fff;border:1px solid var(--border);border-radius:999px;padding:.45rem .5rem .45rem .9rem;margin:.2rem 0 .7rem;font-size:.88rem;font-weight:700}
+.active-filter button{border:none;background:var(--rosa);color:#fff;border-radius:999px;padding:.35rem .8rem;font:inherit;font-size:.82rem;font-weight:800;cursor:pointer;white-space:nowrap}
+@media(prefers-color-scheme:dark){.active-filter{background:#14304a}}
+@media(prefers-reduced-motion:reduce){.city-stats button.stat{transition:none}.city-stats button.stat:active{transform:none}}

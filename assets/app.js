@@ -69,6 +69,7 @@ const sb = REMOTE ? window.supabase.createClient(CFG.SUPABASE_URL, CFG.SUPABASE_
 }) : null;
 
 let showingExamples=false;
+let supportedOnly=false; // filtro "👀 apoios" vindo dos números da home
 let occurrences = REMOTE ? EXAMPLES : load(LS_OCC, null);
 if(REMOTE) showingExamples=true;
 if (!REMOTE && !occurrences) { occurrences = EXAMPLES; save(); }
@@ -287,15 +288,40 @@ function renderStats(){
   const supports=vis.reduce((a,o)=>a+(o.supports||0),0);
   // Home enxuta (print do Andre 14/12/2026): rótulos curtos que cabem
   // sem cortar no celular e sem frase explicativa sobrecarregando a tela.
+  // Números tocáveis (Andre 14/12/2026): número que parece botão é botão —
+  // cai na aba Demandas já filtrada, sem encher a home de explicação.
   box.innerHTML=`
-    <div class="stat"><strong>${open}</strong><span>em aberto</span></div>
-    <div class="stat"><strong>${resolved}</strong><span>resolvidas</span></div>
-    <div class="stat"><strong>${supports}</strong><span>👀 apoios</span></div>
+    <button type="button" class="stat" data-stat-filter="open" aria-label="Ver demandas em aberto"><strong>${open}</strong><span>em aberto</span></button>
+    <button type="button" class="stat" data-stat-filter="resolved" aria-label="Ver demandas resolvidas"><strong>${resolved}</strong><span>resolvidas</span></button>
+    <button type="button" class="stat" data-stat-filter="supports" aria-label="Ver demandas com apoio, mais apoiadas primeiro"><strong>${supports}</strong><span>👀 apoios</span></button>
     ${showingExamples?`<p class="stats-note">👀 Números de exemplos fictícios</p>`:""}`;
+  box.querySelectorAll("[data-stat-filter]").forEach(b=>b.onclick=()=>openDemandsFiltered(b.dataset.statFilter));
   ["pending-badge","pending-badge-mobile"].forEach(id=>{
     const b=document.getElementById(id); if(!b) return;
     b.hidden=open===0; b.textContent=open;
   });
+}
+function openDemandsFiltered(kind){
+  $("#filter-category").value="";
+  $("#filter-mine").checked=false;
+  if(kind==="supports"){
+    supportedOnly=true;
+    $("#filter-status").value="";
+    $("#filter-sort").value="supports";
+  }else{
+    supportedOnly=false;
+    $("#filter-status").value=kind; // "open" | "resolved"
+  }
+  renderAll();
+  showScreen("demandas");
+}
+function clearDemandFilters(){
+  supportedOnly=false;
+  $("#filter-status").value="";
+  $("#filter-category").value="";
+  $("#filter-mine").checked=false;
+  $("#filter-sort").value="priority";
+  renderAll();
 }
 function activateTab(name){
   document.querySelectorAll("[data-tab]").forEach(b=>b.classList.toggle("active",b.dataset.tab===name));
@@ -1348,6 +1374,7 @@ function openOccurrenceFromMap(id){
   let card=findOccurrenceCard(id);
   if(!card){
     // Filtro atual escondendo a demanda não pode virar beco sem saída.
+    supportedOnly=false;
     $("#filter-status").value="";
     $("#filter-category").value="";
     $("#filter-mine").checked=false;
@@ -1516,7 +1543,19 @@ function renderAll(){
   const cats=[...new Set(visibleOccurrences().map(o=>o.category))];
   const sel=$("#filter-category"); const cur=sel.value;
   sel.innerHTML=`<option value="">Todas as categorias</option>`+cats.map(c=>`<option ${c===cur?"selected":""}>${esc(c)}</option>`).join("");
+  const chip=$("#active-filter");
+  if(chip){
+    const st=$("#filter-status").value;
+    const label=supportedOnly?"👀 Só demandas com apoio · mais apoiadas primeiro"
+      :st==="open"?"Mostrando só as em aberto"
+      :st==="resolved"?"Mostrando só as resolvidas":"";
+    chip.hidden=!label;
+    chip.innerHTML=label?`<span>${label}</span><button type="button" id="clear-filter">Limpar filtro ✕</button>`:"";
+    const clearBtn=$("#clear-filter");
+    if(clearBtn) clearBtn.onclick=clearDemandFilters;
+  }
   let list=visibleOccurrences().filter(o=>
+    (!supportedOnly||(o.supports||0)>=1)&&
     (!$("#filter-status").value||o.status===$("#filter-status").value)&&
     (!sel.value||o.category===sel.value)&&
     (!$("#filter-mine").checked||(user&&(o.authorEmail===user.email||o.authorId===user.id))));
