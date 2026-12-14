@@ -223,12 +223,13 @@ function renderStats(){
   const open=vis.filter(o=>o.status==="open").length;
   const resolved=vis.filter(o=>o.status==="resolved").length;
   const supports=vis.reduce((a,o)=>a+(o.supports||0),0);
+  // Home enxuta (print do Andre 14/12/2026): rótulos curtos que cabem
+  // sem cortar no celular e sem frase explicativa sobrecarregando a tela.
   box.innerHTML=`
-    <div class="stat"><strong>${open}</strong><span>demandas em aberto</span></div>
-    <div class="stat"><strong>${resolved}</strong><span>demandas resolvidas</span></div>
-    <div class="stat"><strong>${supports}</strong><span>“eu também vi”</span></div>
-    <p class="stats-note">“Eu também vi” = morador que viu o mesmo problema e apoiou a demanda, dando peso a ela.</p>
-    ${showingExamples?`<p class="stats-note">👀 Números dos exemplos fictícios — ainda não são demandas reais.</p>`:""}`;
+    <div class="stat"><strong>${open}</strong><span>em aberto</span></div>
+    <div class="stat"><strong>${resolved}</strong><span>resolvidas</span></div>
+    <div class="stat"><strong>${supports}</strong><span>👀 apoios</span></div>
+    ${showingExamples?`<p class="stats-note">👀 Números de exemplos fictícios</p>`:""}`;
   ["pending-badge","pending-badge-mobile"].forEach(id=>{
     const b=document.getElementById(id); if(!b) return;
     b.hidden=open===0; b.textContent=open;
@@ -818,6 +819,45 @@ function occurrenceCoords(o){
   return [center[0]+((seed%17)-8)*0.00035, center[1]+((seed%13)-6)*0.00035];
 }
 let map, pinLayer, clusterLayer, heatLayer, mapMode="cluster", lastMapList=[];
+// Estilo do pino escolhido pela pessoa (pedido do Andre 14/12/2026):
+// ícones por categoria (padrão) ou só o pontinho, como era antes.
+// A preferência fica lembrada no aparelho.
+const LS_PIN_STYLE="deolho-map-pin-style";
+let pinStyle="icons";
+try{ if(localStorage.getItem(LS_PIN_STYLE)==="dots") pinStyle="dots"; }catch(e){}
+function setPinStyle(style,rerender=true){
+  pinStyle=style==="dots"?"dots":"icons";
+  try{ localStorage.setItem(LS_PIN_STYLE,pinStyle); }catch(e){}
+  document.querySelectorAll("[data-pin-style]").forEach(b=>{
+    const active=b.dataset.pinStyle===pinStyle;
+    b.classList.toggle("active",active);
+    b.setAttribute("aria-pressed",active?"true":"false");
+  });
+  if(rerender) renderMap(lastMapList);
+}
+// Controle logo abaixo dos botões +/− do zoom (canto superior esquerdo):
+// a pessoa escolhe ícones por categoria ou só o pontinho da demanda.
+function addPinStyleControl(){
+  const PinStyleControl=L.Control.extend({
+    options:{position:"topleft"},
+    onAdd(){
+      const box=L.DomUtil.create("div","leaflet-bar pin-style-control");
+      box.setAttribute("role","group");
+      box.setAttribute("aria-label","Estilo dos pinos do mapa");
+      box.innerHTML=
+        `<button type="button" data-pin-style="icons" title="Ícones por tipo de demanda" aria-label="Ícones por tipo de demanda">💡</button>`+
+        `<button type="button" data-pin-style="dots" title="Só o pontinho da demanda" aria-label="Só o pontinho da demanda"><span class="pin-style-dot" aria-hidden="true"></span></button>`;
+      L.DomEvent.disableClickPropagation(box);
+      L.DomEvent.disableScrollPropagation(box);
+      box.querySelectorAll("[data-pin-style]").forEach(b=>{
+        b.onclick=()=>setPinStyle(b.dataset.pinStyle);
+      });
+      return box;
+    }
+  });
+  map.addControl(new PinStyleControl());
+  setPinStyle(pinStyle,false);
+}
 document.querySelectorAll("[data-map-mode]").forEach(btn=>{
   btn.onclick=()=>{
     mapMode=btn.dataset.mapMode;
@@ -835,6 +875,7 @@ function renderMap(list){
     pinLayer=L.layerGroup();
     clusterLayer=(typeof L.markerClusterGroup==="function")?L.markerClusterGroup():L.layerGroup();
     heatLayer=null;
+    addPinStyleControl();
   }
   pinLayer.clearLayers(); clusterLayer.clearLayers();
   if(heatLayer){ map.removeLayer(heatLayer); heatLayer=null; }
@@ -844,9 +885,14 @@ function renderMap(list){
     const coords=occurrenceCoords(o); if(!coords) return;
     points.push({o,coords});
     const popup=`${o.example?"<strong>EXEMPLO</strong><br>":""}<strong>${categoryIcon(o.category)} ${esc(o.title)}</strong><br>${esc(o.category)}<br>${o.locExact?"📍 Local exato do problema":"📍 Local aproximado (centro do bairro)"}<br>${esc(o.neighborhood)} — ${o.status==="resolved"?"resolvida":daysOpen(o)+" dia(s) em aberto"}<br>${o.status==="resolved"?"✅ Resolvida":CITY_STATUS[o.cityStatus].label}<br>${o.supports} morador(es) apoiaram (“eu também vi”)`;
-    const icon=L.divIcon({className:"cat-pin-wrap",
-      html:`<span class="cat-pin${o.status==="resolved"?" is-resolved":""}${o.example?" is-example":""}" title="${esc(o.category)}">${categoryIcon(o.category)}</span>`,
-      iconSize:[34,34],iconAnchor:[17,17],popupAnchor:[0,-16]});
+    const stateClass=`${o.status==="resolved"?" is-resolved":""}${o.example?" is-example":""}`;
+    const icon=pinStyle==="dots"
+      ? L.divIcon({className:"cat-pin-wrap",
+          html:`<span class="dot-pin${stateClass}" title="${esc(o.category)}"></span>`,
+          iconSize:[18,18],iconAnchor:[9,9],popupAnchor:[0,-8]})
+      : L.divIcon({className:"cat-pin-wrap",
+          html:`<span class="cat-pin${stateClass}" title="${esc(o.category)}">${categoryIcon(o.category)}</span>`,
+          iconSize:[34,34],iconAnchor:[17,17],popupAnchor:[0,-16]});
     L.marker(coords,{icon}).addTo(pinLayer).bindPopup(popup);
     L.marker(coords,{icon}).addTo(clusterLayer).bindPopup(popup);
   });

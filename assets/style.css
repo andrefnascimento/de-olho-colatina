@@ -438,9 +438,21 @@ body{background:linear-gradient(165deg,#fdf1f6 0%,#f8f3f8 30%,#f2f9fd 62%,#e9f5f
 .address-suggestion:active{background:#e8f5fd}
 .map-note{margin:.55rem .4rem 0;padding:.65rem .85rem;border-radius:12px;background:#fff4e5;border:1px solid #f0b35e;font-weight:600;line-height:1.5}
 .cat-pin-wrap{background:transparent;border:none}
-.cat-pin{display:grid;place-items:center;width:34px;height:34px;border-radius:50%;background:#fff;border:2px solid var(--rosa);box-shadow:0 3px 10px rgba(23,50,74,.30);font-size:18px;line-height:1}
+/* Fundo verde bem clarinho (pedido do Andre 14/12/2026): o branco ficava
+   apagado sobre o mapa; o verde claro destaca sem esconder o ícone. */
+.cat-pin{display:grid;place-items:center;width:34px;height:34px;border-radius:50%;background:#e2f6e4;border:2px solid var(--rosa);box-shadow:0 3px 10px rgba(23,50,74,.30);font-size:18px;line-height:1}
 .cat-pin.is-resolved{border-color:#2eab66}
 .cat-pin.is-example{border-style:dashed}
+/* Só o pontinho da demanda, como era antes dos ícones por categoria. */
+.dot-pin{display:block;width:16px;height:16px;border-radius:50%;background:var(--rosa);border:2.5px solid #fff;box-shadow:0 2px 8px rgba(23,50,74,.45)}
+.dot-pin.is-resolved{background:#2eab66}
+.dot-pin.is-example{border-style:dashed}
+/* Controle ícones/pontinho logo abaixo dos botões +/− do zoom. */
+.pin-style-control{display:grid;background:#fff}
+.pin-style-control button{width:34px;height:34px;margin:0;padding:0;border:none;border-radius:0;background:#fff;font-size:17px;line-height:1;display:grid;place-items:center;cursor:pointer}
+.pin-style-control button+button{border-top:1px solid #ccc}
+.pin-style-control button.active{background:#ffe3ee;box-shadow:inset 0 0 0 2px var(--rosa)}
+.pin-style-dot{display:block;width:12px;height:12px;border-radius:50%;background:var(--rosa);border:2px solid #fff;box-shadow:0 1px 4px rgba(23,50,74,.45)}
 .category-legend{margin-top:1rem;border-top:1px solid var(--border);padding-top:.7rem}
 .legend-title{margin:0 0 .5rem;font-weight:800}
 .legend-items{display:flex;flex-wrap:wrap;gap:.45rem .9rem}
@@ -454,3 +466,9 @@ body{background:linear-gradient(165deg,#fdf1f6 0%,#f8f3f8 30%,#f2f9fd 62%,#e9f5f
   .address-suggestion:active{background:#1d425f}
   .map-note{background:#3a2a12}
 }
+
+/* Home enxuta 14/12/2026 (print do Andre): rótulos curtos sem cortar,
+   aviso de exemplos discreto. */
+.city-stats .stat span{font-size:.8rem}
+.stats-note{font-size:.72rem;font-weight:600;opacity:.85}
+.examples-banner{font-size:.85rem;padding:.55rem .8rem}
