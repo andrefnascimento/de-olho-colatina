@@ -338,7 +338,12 @@ function activateTab(name){
 }
 // Telas separadas estilo aplicativo (Início, Demandas, Registrar, Mapa, Mais)
 let currentScreen="inicio";
+// Tela de sucesso é celebração de um momento, não moradia (14/12/2026):
+// ao sair do Registrar (ou tocar em Registrar de novo estando nela),
+// ela se despede e o fluxo volta limpo no passo 1, sem rascunho fantasma.
+let successPending=false;
 function showScreen(name,options={}){
+  if(successPending&&(name!=="registrar"||currentScreen==="registrar")) resetRegisterForm();
   currentScreen=name;
   const mapPanel=document.getElementById("mapa");
   const slot=document.getElementById("map-slot");
@@ -844,6 +849,7 @@ function resetRegisterForm(){
   renderPhotoPreview(); setCategory("");
   $("#duplicate-warning").hidden=true;
   clearPickedLocation(); clearDraft();
+  successPending=false;
   $("#register-success").hidden=true; form.hidden=false;
   goToStep(1);
 }
@@ -855,6 +861,7 @@ function cancelRegister(){
   showFormError("Registro cancelado e rascunho apagado. Quando quiser, é só começar de novo.","ok");
 }
 function showRegisterSuccess(o){
+  successPending=true;
   const form=$("#occurrence-form"); form.hidden=true;
   const box=$("#register-success"); box.hidden=false;
   const shareText=`Registrei um problema no meu bairro no De Olho Colatina: ${o.title} (${o.neighborhood}). Apoia aí com “Eu também vi”: ${canonicalSiteUrl()}`;
@@ -866,11 +873,11 @@ function showRegisterSuccess(o){
     <p class="hint">O contador de dias começou hoje (dia 0). Postar aqui não é protocolar na prefeitura — sua demanda entra no resumo semanal da comunidade.</p>
     <div id="success-map" aria-label="Sua demanda no mapa"></div>
     <div class="success-actions">
-      <a class="primary big whatsapp-btn" target="_blank" rel="noopener"
+      <button type="button" id="success-again" class="primary big success-again">＋ Registrar outro</button>
+      <a class="big whatsapp-btn" target="_blank" rel="noopener"
         href="https://wa.me/?text=${encodeURIComponent(shareText)}">💬 Compartilhar no WhatsApp</a>
       <button type="button" id="success-map-btn">🗺️ Ver no mapa</button>
       <button type="button" id="success-details">Adicionar detalhes</button>
-      <button type="button" id="success-again">Registrar outro</button>
     </div>`;
   box.scrollIntoView({behavior:"smooth",block:"start"});
   const center=(o.lat!=null&&o.lng!=null)?[o.lat,o.lng]

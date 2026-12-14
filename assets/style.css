@@ -568,6 +568,7 @@ body.map-expanded-lock{overflow:hidden}
 .success-actions{display:grid;gap:.55rem;width:100%}
 .success-actions button,.whatsapp-btn{min-height:50px;border-radius:14px;font-size:1rem;cursor:pointer;
   display:flex;align-items:center;justify-content:center;text-decoration:none;font-weight:700}
+.success-actions .success-again{min-height:58px;font-size:1.08rem;border-radius:16px}
 .whatsapp-btn{background:#25d366;color:#08351a}
 @media(prefers-color-scheme:dark){
   .steps-progress li{background:#16324a;color:#bcd7ea;border-color:#27506f}
