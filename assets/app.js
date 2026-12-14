@@ -1868,6 +1868,9 @@ let mapProgrammaticMove=false, lastMapSignature="";
 // palavras dele); ícones por categoria ficam como opção abaixo do pin.
 // Quem já escolheu mantém a preferência lembrada no aparelho.
 const LS_PIN_STYLE="deolho-map-pin-style";
+const LS_MAP_BASE="deolho-map-base";
+let mapBase="street", streetLayer=null, satelliteLayer=null;
+try{ if(localStorage.getItem(LS_MAP_BASE)==="satellite") mapBase="satellite"; }catch(e){}
 let pinStyle="dots";
 try{ if(localStorage.getItem(LS_PIN_STYLE)==="icons") pinStyle="icons"; }catch(e){}
 // Cor do pin pela situação/idade da demanda (Andre 14/12/2026): o
@@ -1956,15 +1959,55 @@ function setMapExpanded(on){
   if(map){ setTimeout(()=>map.invalidateSize(),60); setTimeout(()=>map.invalidateSize(),350); }
   if(on) setTimeout(shakeMap,120);
 }
+// Mapa/Satélite (Andre 14/12/2026): botão ao lado do expandir alterna
+// entre o mapa padrão (OpenStreetMap) e imagem de satélite gratuita
+// (Esri World Imagery, com atribuição), sem custo e sem Google. O
+// satélite só é criado/carregado quando escolhido, pra não pesar nos
+// dados de quem não usa; a escolha fica lembrada no aparelho. Alternar
+// troca só a camada de fundo: zoom, centro, pinos, agrupado, calor e
+// balão ficam exatamente onde estavam.
+function applyMapBase(){
+  if(!map||!streetLayer) return;
+  if(mapBase==="satellite"){
+    if(!satelliteLayer){
+      satelliteLayer=L.tileLayer(
+        "https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}",
+        {attribution:"Tiles © Esri — Source: Esri, Maxar, Earthstar Geographics, and the GIS User Community",
+         maxZoom:18,maxNativeZoom:18});
+    }
+    if(map.hasLayer(streetLayer)) map.removeLayer(streetLayer);
+    if(!map.hasLayer(satelliteLayer)) satelliteLayer.addTo(map);
+  } else {
+    if(satelliteLayer&&map.hasLayer(satelliteLayer)) map.removeLayer(satelliteLayer);
+    if(!map.hasLayer(streetLayer)) streetLayer.addTo(map);
+  }
+  const btn=$("#map-base-btn");
+  if(btn){
+    const sat=mapBase==="satellite";
+    btn.textContent=sat?"🗺️ Mapa":"🛰️ Satélite";
+    btn.title=sat?"Ver mapa padrão":"Ver imagem de satélite";
+    btn.setAttribute("aria-label",btn.title);
+    btn.setAttribute("aria-pressed",sat?"true":"false");
+  }
+}
+function setMapBase(base){
+  mapBase=base==="satellite"?"satellite":"street";
+  try{ localStorage.setItem(LS_MAP_BASE,mapBase); }catch(e){}
+  applyMapBase();
+}
 function addExpandControl(){
   const ExpandControl=L.Control.extend({
     options:{position:"topright"},
     onAdd(){
       const box=L.DomUtil.create("div","leaflet-bar map-expand-control");
-      box.innerHTML=`<button type="button" id="map-expand-btn" title="Expandir mapa" aria-label="Expandir mapa" aria-pressed="false">⛶</button>`;
+      box.innerHTML=
+        `<button type="button" id="map-base-btn" class="map-base-btn" title="Ver imagem de satélite" aria-label="Ver imagem de satélite" aria-pressed="false">🛰️ Satélite</button>`+
+        `<button type="button" id="map-expand-btn" title="Expandir mapa" aria-label="Expandir mapa" aria-pressed="false">⛶</button>`;
       L.DomEvent.disableClickPropagation(box);
       L.DomEvent.disableScrollPropagation(box);
-      box.querySelector("button").onclick=()=>setMapExpanded(!mapExpanded);
+      box.querySelector("#map-expand-btn").onclick=()=>setMapExpanded(!mapExpanded);
+      box.querySelector("#map-base-btn").onclick=()=>
+        setMapBase(mapBase==="satellite"?"street":"satellite");
       return box;
     }
   });
@@ -2052,7 +2095,7 @@ function renderMap(list){
     // sem aproximação infinita; sem "quicar" ao bater no limite.
     map=L.map("map",{maxZoom:18,bounceAtZoomLimits:false})
       .setView([-19.529,-40.636],12);
-    L.tileLayer("https://tile.openstreetmap.org/{z}/{x}/{y}.png",
+    streetLayer=L.tileLayer("https://tile.openstreetmap.org/{z}/{x}/{y}.png",
       {attribution:"© OpenStreetMap",maxZoom:19}).addTo(map);
     pinLayer=L.layerGroup();
     // Agrupado (CQ Andre 14/12/2026): o padrão da biblioteca (raio de
@@ -2095,6 +2138,7 @@ function renderMap(list){
     map.on("zoomstart",()=>{ if(!mapProgrammaticMove) mapUserMoved=true; });
     addPinStyleControl();
     addExpandControl();
+    applyMapBase(); // respeita a escolha lembrada (satélite só carrega se foi escolhido)
   }
   const points=[];
   list.forEach(o=>{
