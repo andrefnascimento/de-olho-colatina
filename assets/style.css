@@ -438,26 +438,42 @@ body{background:linear-gradient(165deg,#fdf1f6 0%,#f8f3f8 30%,#f2f9fd 62%,#e9f5f
 .address-suggestion:active{background:#e8f5fd}
 .map-note{margin:.55rem .4rem 0;padding:.65rem .85rem;border-radius:12px;background:#fff4e5;border:1px solid #f0b35e;font-weight:600;line-height:1.5}
 .cat-pin-wrap{background:transparent;border:none}
-/* Fundo verde bem clarinho (pedido do Andre 14/12/2026): o branco ficava
-   apagado sobre o mapa; o verde claro destaca sem esconder o ícone. */
-.cat-pin{display:grid;place-items:center;width:34px;height:34px;border-radius:50%;background:#e2f6e4;border:2px solid var(--rosa);box-shadow:0 3px 10px rgba(23,50,74,.30);font-size:18px;line-height:1}
-.cat-pin.is-resolved{border-color:#2eab66}
-.cat-pin.is-example{border-style:dashed}
-/* Só o pontinho da demanda, como era antes dos ícones por categoria. */
-.dot-pin{display:block;width:16px;height:16px;border-radius:50%;background:var(--rosa);border:2.5px solid #fff;box-shadow:0 2px 8px rgba(23,50,74,.45)}
-.dot-pin.is-resolved{background:#2eab66}
-.dot-pin.is-example{border-style:dashed}
-/* Controle ícones/pontinho logo abaixo dos botões +/− do zoom. */
+/* Ícone da categoria SEM fundo (pedido do Andre 14/12/2026): o círculo
+   verde clarinho quase não mudava nada sobre o mapa claro. Agora o ícone
+   é maior e se descola do mapa só com sombra + contorno branco fino
+   atrás do glifo, sem virar fundo. */
+.cat-pin{position:relative;display:grid;place-items:center;width:38px;height:38px;background:transparent;border:none;font-size:27px;line-height:1;
+  filter:drop-shadow(0 2px 3px rgba(23,50,74,.55)) drop-shadow(0 0 2px rgba(255,255,255,.95)) drop-shadow(0 0 2px rgba(255,255,255,.95))}
+.cat-pin.is-resolved::after{content:"✓";position:absolute;right:0;bottom:0;width:15px;height:15px;border-radius:50%;background:#1d9e57;color:#fff;font-size:10px;font-weight:900;display:grid;place-items:center;border:1.5px solid #fff;box-shadow:0 1px 4px rgba(23,50,74,.45)}
+.cat-pin.is-example{opacity:.72}
+/* Pin de localização azul, igual ao que o mascote segura: gota com furo,
+   ponta no local da demanda. Resolvida: ✓ verde no furo. Exemplo: clarinho. */
+.blue-pin{display:block;width:30px;height:38px;filter:drop-shadow(0 3px 4px rgba(23,50,74,.45))}
+.blue-pin svg{display:block}
+.blue-pin-body{fill:#1e88e5;stroke:#fff;stroke-width:2}
+.blue-pin.is-example{opacity:.68}
+.blue-pin.is-example .blue-pin-body{stroke-dasharray:4 3}
+/* Controle ícones/pin azul logo abaixo dos botões +/− do zoom. */
 .pin-style-control{display:grid;background:#fff}
-.pin-style-control button{width:34px;height:34px;margin:0;padding:0;border:none;border-radius:0;background:#fff;font-size:17px;line-height:1;display:grid;place-items:center;cursor:pointer}
+.pin-style-control button{width:36px;height:36px;margin:0;padding:0;border:none;border-radius:0;background:#fff;font-size:17px;line-height:1;display:grid;place-items:center;cursor:pointer}
 .pin-style-control button+button{border-top:1px solid #ccc}
-.pin-style-control button.active{background:#ffe3ee;box-shadow:inset 0 0 0 2px var(--rosa)}
-.pin-style-dot{display:block;width:12px;height:12px;border-radius:50%;background:var(--rosa);border:2px solid #fff;box-shadow:0 1px 4px rgba(23,50,74,.45)}
+.pin-style-control button.active{background:#e3f1fc;box-shadow:inset 0 0 0 2px #1e88e5}
+.pin-style-pin{display:block;line-height:0}
+/* Botão de expandir o mapa (canto superior direito), toque confortável. */
+.map-expand-control{background:#fff}
+.map-expand-control button{width:42px;height:42px;margin:0;padding:0;border:none;border-radius:0;background:#fff;color:var(--ink);font-size:20px;font-weight:800;line-height:1;display:grid;place-items:center;cursor:pointer}
+/* Mapa expandido em tela cheia: painel fixo cobrindo a tela (fallback
+   do Safari iOS, que não expande elemento). Modos e controles seguem. */
+body.map-expanded-lock{overflow:hidden}
+.map-panel.map-expanded{position:fixed;inset:0;z-index:3000;margin:0;border:none;border-radius:0;padding:.6rem;display:flex;flex-direction:column;background:var(--card)}
+.map-panel.map-expanded h2,.map-panel.map-expanded .hint{display:none}
+.map-panel.map-expanded #map{flex:1;height:auto;min-height:0;border-radius:12px}
+.map-panel.map-expanded .map-note{flex:none}
 .category-legend{margin-top:1rem;border-top:1px solid var(--border);padding-top:.7rem}
 .legend-title{margin:0 0 .5rem;font-weight:800}
 .legend-items{display:flex;flex-wrap:wrap;gap:.45rem .9rem}
 .legend-item{display:inline-flex;align-items:center;gap:.4rem;font-size:.92rem;font-weight:600}
-.legend-pin{width:28px;height:28px;font-size:15px;border-width:2px}
+.legend-pin{width:30px;height:30px;font-size:21px}
 .chart-toggle{margin-top:.6rem;width:100%;min-height:46px;border-radius:999px;font-weight:800}
 @media(prefers-color-scheme:dark){
   .register-login{background:linear-gradient(160deg,#10283d,#2a1b2c)}

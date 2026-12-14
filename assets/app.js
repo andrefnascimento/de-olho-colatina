@@ -835,8 +835,15 @@ function setPinStyle(style,rerender=true){
   });
   if(rerender) renderMap(lastMapList);
 }
+// Pin de localização azul, igual ao que o mascote segura (pedido do
+// Andre 14/12/2026): gota com furo, ponta no local exato da demanda.
+// Resolvida ganha um ✓ verde no furo; exemplo fica mais clarinho.
+function bluePinHtml(stateClass){
+  const resolved=stateClass.includes("is-resolved");
+  return `<span class="blue-pin${stateClass}" aria-hidden="true"><svg viewBox="0 0 30 38" width="30" height="38" focusable="false"><path class="blue-pin-body" d="M15 37C15 37 2.5 24.6 2.5 14.8A12.5 12.5 0 1 1 27.5 14.8C27.5 24.6 15 37 15 37Z"/><circle cx="15" cy="14.8" r="5.2" fill="#fff"/>${resolved?'<path d="M11.8 14.9l2.2 2.2 4.2-4.4" fill="none" stroke="#1d9e57" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/>':""}</svg></span>`;
+}
 // Controle logo abaixo dos botões +/− do zoom (canto superior esquerdo):
-// a pessoa escolhe ícones por categoria ou só o pontinho da demanda.
+// a pessoa escolhe ícones por categoria ou o pin azul de localização.
 function addPinStyleControl(){
   const PinStyleControl=L.Control.extend({
     options:{position:"topleft"},
@@ -846,7 +853,7 @@ function addPinStyleControl(){
       box.setAttribute("aria-label","Estilo dos pinos do mapa");
       box.innerHTML=
         `<button type="button" data-pin-style="icons" title="Ícones por tipo de demanda" aria-label="Ícones por tipo de demanda">💡</button>`+
-        `<button type="button" data-pin-style="dots" title="Só o pontinho da demanda" aria-label="Só o pontinho da demanda"><span class="pin-style-dot" aria-hidden="true"></span></button>`;
+        `<button type="button" data-pin-style="dots" title="Pin azul de localização" aria-label="Pin azul de localização"><span class="pin-style-pin" aria-hidden="true"><svg viewBox="0 0 30 38" width="15" height="19" focusable="false"><path class="blue-pin-body" d="M15 37C15 37 2.5 24.6 2.5 14.8A12.5 12.5 0 1 1 27.5 14.8C27.5 24.6 15 37 15 37Z"/><circle cx="15" cy="14.8" r="5.2" fill="#fff"/></svg></span></button>`;
       L.DomEvent.disableClickPropagation(box);
       L.DomEvent.disableScrollPropagation(box);
       box.querySelectorAll("[data-pin-style]").forEach(b=>{
@@ -857,6 +864,53 @@ function addPinStyleControl(){
   });
   map.addControl(new PinStyleControl());
   setPinStyle(pinStyle,false);
+}
+// Mapa expansível (pedido do Andre 14/12/2026): botão no canto do mapa
+// abre o painel em tela cheia pra focar no celular. Tenta a Fullscreen
+// API e cai pro CSS fixo (Safari do iPhone não expande elemento).
+// Expandido, os modos Pinos/Agrupado/Calor e os controles continuam.
+let mapExpanded=false;
+function setMapExpanded(on){
+  const panel=$("#mapa"); if(!panel) return;
+  mapExpanded=on;
+  panel.classList.toggle("map-expanded",on);
+  document.body.classList.toggle("map-expanded-lock",on);
+  const btn=$("#map-expand-btn");
+  if(btn){
+    btn.textContent=on?"✕":"⛶";
+    btn.title=on?"Fechar mapa expandido":"Expandir mapa";
+    btn.setAttribute("aria-label",btn.title);
+    btn.setAttribute("aria-pressed",on?"true":"false");
+  }
+  if(on){
+    if(panel.requestFullscreen&&!document.fullscreenElement){
+      panel.requestFullscreen().catch(()=>{});
+    }
+  } else if(document.fullscreenElement&&document.exitFullscreen){
+    document.exitFullscreen().catch(()=>{});
+  }
+  if(map){ setTimeout(()=>map.invalidateSize(),60); setTimeout(()=>map.invalidateSize(),350); }
+}
+function addExpandControl(){
+  const ExpandControl=L.Control.extend({
+    options:{position:"topright"},
+    onAdd(){
+      const box=L.DomUtil.create("div","leaflet-bar map-expand-control");
+      box.innerHTML=`<button type="button" id="map-expand-btn" title="Expandir mapa" aria-label="Expandir mapa" aria-pressed="false">⛶</button>`;
+      L.DomEvent.disableClickPropagation(box);
+      L.DomEvent.disableScrollPropagation(box);
+      box.querySelector("button").onclick=()=>setMapExpanded(!mapExpanded);
+      return box;
+    }
+  });
+  map.addControl(new ExpandControl());
+  document.addEventListener("fullscreenchange",()=>{
+    // Saiu do fullscreen pelo sistema (Esc/gesto): volta a página junto.
+    if(!document.fullscreenElement&&mapExpanded) setMapExpanded(false);
+  });
+  document.addEventListener("keydown",e=>{
+    if(e.key==="Escape"&&mapExpanded&&!document.fullscreenElement) setMapExpanded(false);
+  });
 }
 document.querySelectorAll("[data-map-mode]").forEach(btn=>{
   btn.onclick=()=>{
@@ -876,6 +930,7 @@ function renderMap(list){
     clusterLayer=(typeof L.markerClusterGroup==="function")?L.markerClusterGroup():L.layerGroup();
     heatLayer=null;
     addPinStyleControl();
+    addExpandControl();
   }
   pinLayer.clearLayers(); clusterLayer.clearLayers();
   if(heatLayer){ map.removeLayer(heatLayer); heatLayer=null; }
@@ -888,11 +943,11 @@ function renderMap(list){
     const stateClass=`${o.status==="resolved"?" is-resolved":""}${o.example?" is-example":""}`;
     const icon=pinStyle==="dots"
       ? L.divIcon({className:"cat-pin-wrap",
-          html:`<span class="dot-pin${stateClass}" title="${esc(o.category)}"></span>`,
-          iconSize:[18,18],iconAnchor:[9,9],popupAnchor:[0,-8]})
+          html:`<span title="${esc(o.category)}">${bluePinHtml(stateClass)}</span>`,
+          iconSize:[30,38],iconAnchor:[15,36],popupAnchor:[0,-34]})
       : L.divIcon({className:"cat-pin-wrap",
           html:`<span class="cat-pin${stateClass}" title="${esc(o.category)}">${categoryIcon(o.category)}</span>`,
-          iconSize:[34,34],iconAnchor:[17,17],popupAnchor:[0,-16]});
+          iconSize:[38,38],iconAnchor:[19,19],popupAnchor:[0,-18]});
     L.marker(coords,{icon}).addTo(pinLayer).bindPopup(popup);
     L.marker(coords,{icon}).addTo(clusterLayer).bindPopup(popup);
   });
