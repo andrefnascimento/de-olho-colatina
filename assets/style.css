@@ -264,3 +264,16 @@ main{padding-top:.4rem}
 .bottom-nav button{overflow:visible}
 .bottom-nav .soon-dot{position:absolute;top:-7px;left:50%;transform:translateX(-50%);width:auto;height:auto;display:block;font-size:8px;line-height:1.4;font-weight:800;letter-spacing:.03em;text-transform:uppercase;white-space:nowrap;background:var(--rosa);color:#fff;padding:1px 6px;border-radius:999px;z-index:3;pointer-events:none}
 .stats-note{grid-column:1/-1;text-align:center;font-size:.78rem;color:var(--muted);font-weight:600;margin:0}
+
+/* Correção 14/12/2026 01:04 — menu inferior "sem resposta" (relato do Andre).
+   Causa: regras de display do autor (.hero{display:block}) venciam o atributo
+   hidden, então a tela inicial nunca saía da frente e a troca de tela
+   acontecia escondida embaixo. E #tab-ideias tinha display:none!important
+   antigo que a mantinha invisível mesmo ativa. */
+[hidden]{display:none!important}
+#tab-ideias:not([hidden]){display:block!important}
+.bottom-nav button{touch-action:manipulation;-webkit-tap-highlight-color:transparent;cursor:pointer}
+.bottom-nav button:active{background:#e8f5fd;transform:scale(.96)}
+.bottom-nav button.register:active{background:var(--rosa)}
+.bottom-nav button.active{background:#e8f5fd}
+.bottom-nav button.register.active{background:linear-gradient(145deg,#f06a95,var(--rosa))}
