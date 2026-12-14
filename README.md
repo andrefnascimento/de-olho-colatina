@@ -4,6 +4,10 @@
 
 Site gratuito e independente para moradores de Colatina/ES registrarem demandas de manutenção urbana — buraco, iluminação, limpeza, esgoto, poda, calçada — com foto, bairro, endereço/localização e **contador de dias em aberto**. A comunidade confirma com o botão **“Eu também vi”** (e, em demandas abertas há 7 dias ou mais, responde se “ainda está assim”), o registro pergunta se a prefeitura já foi comunicada (protocolo opcional) e a solução fica registrada quando resolve.
 
+**Comunicação honesta com a prefeitura:** postar no De Olho não é protocolar. Cada demanda mostra sua situação — *Só no De Olho → Encaminhada no lote semanal → Protocolada na prefeitura → Respondida → Resolvida*. Para não gerar caos de registros soltos, o site avisa quando já existe demanda parecida (sugerindo apoiar com “Eu também vi” em vez de duplicar), prioriza pelo peso (apoios + dias em aberto) e gera um **resumo semanal** das prioritárias, agrupado por bairro/categoria, pronto para copiar/imprimir e enviar em lote à Ouvidoria. Urgências têm canal direto por categoria nos contatos oficiais.
+
+**Ideias pra cidade:** aba para a comunidade propor melhorias, votar e acompanhar o ranking das mais votadas, com status transparente (em votação → encaminhada → em análise → aprovada/não viável). As mais votadas são passadas à prefeitura, que também pode analisar direto na plataforma.
+
 Transparência independente: qualquer pessoa vê as demandas, o mapa e o ranking por bairro sem login. O login (e-mail ou Google) só é pedido para registrar, apoiar e confirmar — convite leve, sem obrigação: *faça seu login e ajude a ter uma cidade melhor*.
 
 ## Estado atual
@@ -28,7 +32,7 @@ python3 -m http.server 8000
 ## Como ligar o Supabase (dados compartilhados + login Google)
 
 1. Crie uma conta gratuita em <https://supabase.com> e um projeto novo.
-2. No projeto, abra **SQL Editor**, cole todo o conteúdo de [`supabase/schema.sql`](supabase/schema.sql) e execute. Isso cria as tabelas (`profiles`, `occurrences`, `occurrence_photos`, `supports`), as regras de segurança (leitura pública, escrita só autenticado, autor só mexe no seu) e o bucket de fotos.
+2. No projeto, abra **SQL Editor**, cole todo o conteúdo de [`supabase/schema.sql`](supabase/schema.sql) e execute. Isso cria as tabelas (`profiles`, `occurrences` — incluindo `city_status`/`forwarded_at`/`responded_at` do encaminhamento à prefeitura —, `occurrence_photos`, `supports`, `ideas`, `idea_votes`), as regras de segurança (leitura pública, escrita só autenticado, autor só mexe no seu) e o bucket de fotos.
 3. Em **Settings → API**, copie a **Project URL** e a **anon public key** e preencha `assets/config.js`. A anon key é pública por desenho; **nunca** coloque a `service_role` key no site.
 4. Para o login Google de 1 clique: em **Authentication → Providers → Google**, ative e siga as instruções para criar as credenciais no Google Cloud (gratuito), informando a URL de retorno que o Supabase mostrar.
 5. Atenção: o plano gratuito do Supabase pausa o projeto após cerca de uma semana sem uso; com moradores usando toda semana isso não acontece, e dá para reativar no painel.

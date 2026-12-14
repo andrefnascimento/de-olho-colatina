@@ -99,3 +99,69 @@ create policy "logado envia foto" on storage.objects for insert
   with check (bucket_id = 'occurrence-photos' and auth.role() = 'authenticated');
 create policy "dono apaga foto" on storage.objects for delete
   using (bucket_id = 'occurrence-photos' and owner = auth.uid());
+
+-- ============================================================
+-- Ajustes de 13/12/2026: comunicação honesta com a prefeitura
+-- + ideias de melhoria votadas pela comunidade.
+-- (Se o banco já existir, rode só este bloco; ele é idempotente
+-- onde possível. Em banco novo, o arquivo inteiro roda de uma vez.)
+-- ============================================================
+
+-- Situação da demanda junto à prefeitura, separada do status
+-- aberto/resolvido: postar no De Olho NÃO é protocolar.
+--   deolho      = só no De Olho, ainda não encaminhada
+--   lote        = encaminhada no resumo semanal à Ouvidoria
+--   protocolada = protocolada oficialmente (com protocol)
+--   respondida  = prefeitura respondeu, aguardando solução
+alter table public.occurrences
+  add column if not exists city_status text not null default 'deolho'
+    check (city_status in ('deolho','lote','protocolada','respondida')),
+  add column if not exists forwarded_at timestamptz,  -- entrou no lote semanal
+  add column if not exists responded_at timestamptz;  -- prefeitura respondeu
+
+-- reported_to_city_hall vira legado: manter sincronizado na aplicação
+-- (true quando city_status in ('protocolada','respondida')).
+
+-- Ideias de melhoria para a cidade, propostas e votadas pela comunidade.
+-- As mais votadas são encaminhadas à prefeitura, que pode analisar
+-- direto na plataforma. Status: votacao -> encaminhada -> analise
+-- -> aprovada / inviavel.
+create table if not exists public.ideas (
+  id uuid primary key default gen_random_uuid(),
+  author_id uuid not null references public.profiles (id) on delete cascade,
+  title text not null check (char_length(title) <= 90),
+  description text not null check (char_length(description) <= 600),
+  neighborhood text not null,
+  photo_path text, -- arquivo no bucket occurrence-photos (pasta ideas/)
+  status text not null default 'votacao'
+    check (status in ('votacao','encaminhada','analise','aprovada','inviavel')),
+  forwarded_at timestamptz,
+  created_at timestamptz not null default now()
+);
+
+-- Um voto por morador por ideia.
+create table if not exists public.idea_votes (
+  idea_id uuid not null references public.ideas (id) on delete cascade,
+  user_id uuid not null references public.profiles (id) on delete cascade,
+  created_at timestamptz not null default now(),
+  primary key (idea_id, user_id)
+);
+
+alter table public.ideas enable row level security;
+alter table public.idea_votes enable row level security;
+
+create policy "ideias publicas" on public.ideas for select using (true);
+create policy "logado propoe ideia" on public.ideas for insert
+  with check (auth.uid() = author_id);
+-- Autor edita a própria ideia; mudança de status pela curadoria/prefeitura
+-- entra depois, com papel próprio (não liberar update geral).
+create policy "autor edita a ideia" on public.ideas for update
+  using (auth.uid() = author_id);
+create policy "autor apaga a ideia" on public.ideas for delete
+  using (auth.uid() = author_id);
+
+create policy "votos publicos" on public.idea_votes for select using (true);
+create policy "logado vota" on public.idea_votes for insert
+  with check (auth.uid() = user_id);
+create policy "remove o proprio voto" on public.idea_votes for delete
+  using (auth.uid() = user_id);

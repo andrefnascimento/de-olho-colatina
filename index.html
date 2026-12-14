@@ -20,6 +20,7 @@
       <li><strong>2. A comunidade confirma</strong> — “Eu também vi” dá peso à demanda.</li>
       <li><strong>3. Acompanhe</strong> — dias em aberto e registro da solução.</li>
     </ol>
+    <p class="invite"><strong>Importante:</strong> postar aqui não é protocolar na prefeitura. O De Olho organiza a demanda da comunidade, encaminha as prioritárias em lote semanal à Ouvidoria e mostra com honestidade em que pé cada uma está.</p>
     <p class="invite">Você pode ver tudo sem login. Para registrar ou apoiar, faça seu login e ajude a ter uma cidade melhor — sem obrigação, é só fazer parte.</p>
     <div id="auth-area"></div>
   </div>
@@ -45,6 +46,13 @@
 </header>
 
 <main>
+  <nav class="tabs" aria-label="Seções do site">
+    <button type="button" data-tab="demandas" class="active">Demandas</button>
+    <button type="button" data-tab="ideias">💡 Ideias pra cidade</button>
+    <button type="button" data-tab="resumo">Resumo semanal p/ prefeitura</button>
+  </nav>
+
+  <div id="tab-demandas">
   <section class="panel" id="register-panel">
     <h2>Registrar uma demanda</h2>
     <p id="register-hint" class="hint"></p>
@@ -63,7 +71,8 @@
       <label>Foto <input type="file" name="photo" accept="image/*"></label>
       <label class="check"><input type="checkbox" name="reported"> Já comuniquei a prefeitura</label>
       <label>Número do protocolo (opcional) <input name="protocol" placeholder="Se tiver"></label>
-      <button type="submit" class="primary">Registrar demanda</button>
+      <div id="duplicate-warning" class="warning" hidden></div>
+      <button type="submit" class="primary" id="occurrence-submit">Registrar demanda</button>
     </form>
   </section>
 
@@ -72,7 +81,7 @@
     <div class="filters">
       <select id="filter-status"><option value="">Todas</option><option value="open">Em aberto</option><option value="resolved">Resolvidas</option></select>
       <select id="filter-category"><option value="">Todas as categorias</option></select>
-      <select id="filter-sort"><option value="days">Mais dias em aberto</option><option value="supports">Mais “eu também vi”</option><option value="new">Mais recentes</option></select>
+      <select id="filter-sort"><option value="priority" selected>Prioridade (apoios + dias)</option><option value="days">Mais dias em aberto</option><option value="supports">Mais “eu também vi”</option><option value="new">Mais recentes</option></select>
       <label class="check"><input type="checkbox" id="filter-mine"> Minhas ocorrências</label>
     </div>
     <div id="occurrences" class="cards"></div>
@@ -88,6 +97,41 @@
     <div id="ranking"></div>
   </section>
 
+  </div>
+
+  <div id="tab-ideias" hidden>
+  <section class="panel">
+    <h2>💡 Ideias pra cidade</h2>
+    <p>Não é só reclamar: proponha uma melhoria, a comunidade vota e as ideias mais votadas são encaminhadas à prefeitura, que pode analisar direto por aqui. Status transparente: em votação → encaminhada → em análise → aprovada ou não viável.</p>
+    <form id="idea-form">
+      <label>Título da ideia <input name="title" required maxlength="90" placeholder="Ex.: Praça iluminada no bairro"></label>
+      <label>Descrição <textarea name="description" rows="3" maxlength="600" required placeholder="O que você propõe e por que ajuda a cidade?"></textarea></label>
+      <label>Bairro <input name="neighborhood" required placeholder="Ex.: Centro"></label>
+      <label>Foto (opcional) <input type="file" name="photo" accept="image/*"></label>
+      <button type="submit" class="primary">Propor ideia</button>
+    </form>
+  </section>
+  <section class="panel">
+    <h2>Ranking das ideias mais votadas</h2>
+    <div id="ideas" class="cards"></div>
+  </section>
+  </div>
+
+  <div id="tab-resumo" hidden>
+  <section class="panel" id="summary-panel">
+    <h2>Resumo semanal para a prefeitura</h2>
+    <p>Em vez de cada morador gerar um registro solto, o De Olho agrupa as demandas <strong>prioritárias</strong> (peso = apoios da comunidade + dias em aberto), organizadas por bairro e categoria, para encaminhar <strong>em lote</strong> à Ouvidoria uma vez por semana. Prefeitura recebe pauta organizada, não enxurrada.</p>
+    <div id="summary-list"></div>
+    <label>Texto pronto para copiar e enviar
+      <textarea id="weekly-summary" rows="14" readonly></textarea>
+    </label>
+    <button type="button" class="primary" id="copy-summary">Copiar resumo</button>
+    <button type="button" id="print-summary">Imprimir</button>
+    <button type="button" id="mark-forwarded">Marcar incluídas como encaminhadas no lote</button>
+    <p class="hint">Depois de enviar à Ouvidoria, use o botão acima: os cards passam a mostrar “Encaminhada no lote semanal”. Quando sair o número de protocolo, avance a situação no card da demanda.</p>
+  </section>
+  </div>
+
   <section class="panel">
     <h2>Contatos oficiais — Prefeitura de Colatina</h2>
     <p class="hint">Canais reunidos em dezembro de 2026. Confirme por telefone antes de divulgar amplamente.</p>
@@ -98,6 +142,15 @@
       <li>SANEAR (água e esgoto): <a href="tel:+5527998144341">(27) 99814-4341</a></li>
       <li>Iluminação pública (WhatsApp): <a href="https://wa.me/5527999031798">(27) 99903-1798</a></li>
     </ul>
+    <h3>Urgência? Vá direto ao canal certo</h3>
+    <p class="hint">Para problema urgente, não espere o lote semanal: fale direto com o canal responsável e depois registre aqui com o protocolo, para a comunidade acompanhar.</p>
+    <table>
+      <tr><th>Situação</th><th>Canal direto</th></tr>
+      <tr><td>💡 Lâmpada queimada / iluminação pública</td><td>WhatsApp <a href="https://wa.me/5527999031798">(27) 99903-1798</a></td></tr>
+      <tr><td>🚰 Vazamento de água / esgoto</td><td>SANEAR <a href="tel:+5527998144341">(27) 99814-4341</a></td></tr>
+      <tr><td>⚡ Fio caído / falta de energia na rede</td><td>Santa Maria <a href="tel:08009709196">0800 970 9196</a> (rede elétrica; lâmpada da rua é com a prefeitura)</td></tr>
+      <tr><td>🕳️ Buraco, limpeza, poda, calçada e demais</td><td>Ouvidoria WhatsApp <a href="https://wa.me/5527997805806">(27) 99780-5806</a> ou <a href="tel:+552731777022">(27) 3177-7022</a></td></tr>
+    </table>
   </section>
 </main>
 

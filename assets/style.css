@@ -28,3 +28,18 @@ footer{text-align:center;padding:2rem 1rem;color:var(--muted)}
 dialog{border:1px solid var(--border);border-radius:16px;max-width:min(92vw,420px);padding:1.25rem}
 dialog::backdrop{background:rgba(23,50,74,.45)}
 @media(prefers-color-scheme:dark){:root{--bg:#0d2233;--card:#14304a;--ink:#eaf6fe;--muted:#a9c6da;--border:#27506e}.card{background:#14304a}button{background:#14304a;color:var(--ink)}input,select,textarea{background:#0d2233;color:var(--ink)}}
+
+.tabs{display:flex;gap:.5rem;flex-wrap:wrap}
+.tabs button{font-weight:700}
+.tabs button.active{background:var(--celeste-dark);border-color:var(--celeste-dark);color:#fff}
+.warning{background:#fff4e0;border:1px solid #f0c36d;border-radius:12px;padding:.8rem 1rem;margin:.8rem 0}
+.badge.priority{background:#ffe3ee;color:#b02a57}
+.badge.city-deolho{background:#eef2f5;color:#5b7183}
+.badge.city-lote{background:#fff4e0;color:#9a6a00}
+.badge.city-protocolada{background:#e8f5fd;color:var(--celeste-dark)}
+.badge.city-respondida{background:#e2f6e9;color:#1d7a43}
+.badge.idea-aprovada{background:#e2f6e9;color:#1d7a43}
+.badge.idea-inviavel{background:#fde8e8;color:#a33}
+.city-status{margin:.4rem 0}
+#weekly-summary{font-family:ui-monospace,Menlo,monospace;font-size:.9rem}
+@media print{body>*{display:none}main{display:block}main>*{display:none}#tab-resumo{display:block!important}}
