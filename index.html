@@ -68,6 +68,7 @@
     <button type="button" data-screen-nav="demandas">Demandas <span class="nav-badge" id="pending-badge" hidden></span></button>
     <button type="button" data-screen-nav="registrar">Registrar</button>
     <button type="button" data-screen-nav="mapa">Mapa</button>
+    <button type="button" data-screen-nav="ideias">💡 Ideias <span class="badge example">Em breve</span></button>
     <button type="button" data-screen-nav="mais">Mais</button>
   </nav>
 
@@ -128,21 +129,22 @@
 
   </div>
 
-  <!-- Ideias pra cidade: recurso futuro, oculto por decisão do Andre em 13/12/2026. Código e tabelas dormentes. -->
-  <div id="tab-ideias" hidden aria-hidden="true">
+  <!-- Ideias pra cidade: vitrine "Em breve" com exemplos (decisão do Andre em 13/12/2026). Propor/votar abre em breve. -->
+  <div id="tab-ideias" data-screen="ideias" hidden>
   <section class="panel">
-    <h2>💡 Ideias pra cidade</h2>
+    <h2>💡 Ideias pra cidade <span class="badge example">Em breve</span></h2>
+    <p class="soon-banner">🚀 <strong>Em breve!</strong> Estamos preparando este espaço para a comunidade propor melhorias e votar nas favoritas. Por enquanto, veja os exemplos abaixo e já vai pensando na sua ideia!</p>
     <p>Não é só reclamar: proponha uma melhoria, a comunidade vota e as ideias mais votadas são encaminhadas à prefeitura, que pode analisar direto por aqui. Status transparente: em votação → encaminhada → em análise → aprovada ou não viável.</p>
-    <form id="idea-form">
+    <form id="idea-form"><fieldset disabled aria-disabled="true">
       <label>Título da ideia <input name="title" required maxlength="90" placeholder="Ex.: Praça iluminada no bairro"></label>
       <label>Descrição <textarea name="description" rows="3" maxlength="600" required placeholder="O que você propõe e por que ajuda a cidade?"></textarea></label>
       <label>Bairro <input name="neighborhood" required placeholder="Ex.: Centro"></label>
       <label>Foto (opcional) <input type="file" name="photo" accept="image/*"></label>
-      <button type="submit" class="primary">Propor ideia</button>
+      <button type="submit" class="primary">Propor ideia — em breve</button></fieldset>
     </form>
   </section>
   <section class="panel">
-    <h2>Ranking das ideias mais votadas</h2>
+    <h2>Exemplos de ideias da comunidade</h2>
     <div id="ideas" class="cards"></div>
   </section>
   </div>
@@ -194,6 +196,7 @@
   <button type="button" data-screen-nav="demandas"><span>📋</span>Demandas<span class="nav-badge" id="pending-badge-mobile" hidden></span></button>
   <button type="button" data-screen-nav="registrar" class="register"><span>＋</span>Registrar</button>
   <button type="button" data-screen-nav="mapa"><span>🗺️</span>Mapa</button>
+  <button type="button" data-screen-nav="ideias"><span>💡</span>Ideias</button>
   <button type="button" data-screen-nav="mais"><span>☰</span>Mais</button>
 </nav>
 

@@ -443,7 +443,8 @@ async function setIdeaStatus(id,status){
   idea.status=status; saveIdeas(); renderAll();
 }
 function renderIdeas(){
-  const list=[...ideas].sort((a,b)=>b.votes-a.votes||a.createdAt-b.createdAt);
+  const source=ideas.length?ideas:IDEA_EXAMPLES;
+  const list=[...source].sort((a,b)=>b.votes-a.votes||a.createdAt-b.createdAt);
   $("#ideas").innerHTML=list.length?list.map((idea,i)=>`
     <article class="card">
       ${idea.photo?`<img src="${idea.photo}" alt="Foto da ideia">`:""}
@@ -454,7 +455,7 @@ function renderIdeas(){
       <p>${esc(idea.description)}</p>
       <p><strong>${esc(idea.neighborhood)}</strong></p>
       <p class="hint">Proposta por ${esc(idea.author)} · ${ago(idea.createdAt)}</p>
-      <button data-vote="${idea.id}">${user&&(idea.votedBy.includes(user.email)||idea.votedBy.includes(user.id))?"✓ Você votou":"Votar nesta ideia"} (${idea.votes})</button>
+      <button type="button" disabled title="Votação em breve">💡 Votar — em breve (${idea.votes})</button>
       <label class="hint">Status (curadoria)
         <select data-idea-status="${idea.id}">
           ${Object.entries(IDEA_STATUS).map(([v,l])=>`<option value="${v}" ${v===idea.status?"selected":""}>${l}</option>`).join("")}

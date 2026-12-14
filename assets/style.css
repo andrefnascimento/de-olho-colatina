@@ -164,3 +164,11 @@ dialog{border:none;border-radius:24px;box-shadow:var(--shadow);padding:1.6rem}
   input,select,textarea{background:#0d2233}
   .filters select{background:#14304a}
 }
+
+/* Ideias "Em breve" visível com exemplos (13/12/2026) */
+#tab-ideias{display:block}
+#tab-ideias[hidden]{display:none!important}
+.soon-banner{background:linear-gradient(90deg,#ffe3ee,#e8f5fd);border-radius:16px;padding:1rem 1.1rem;font-size:1.02rem}
+#idea-form fieldset{border:none;margin:0;padding:0;opacity:.55}
+button[disabled]{opacity:.65;cursor:not-allowed}
+@media(max-width:720px){.bottom-nav{grid-template-columns:repeat(6,1fr)}.bottom-nav button{font-size:.66rem}}
