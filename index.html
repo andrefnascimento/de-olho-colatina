@@ -20,7 +20,7 @@
 <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css">
 <link rel="stylesheet" href="https://unpkg.com/leaflet.markercluster@1.5.3/dist/MarkerCluster.css">
 <link rel="stylesheet" href="https://unpkg.com/leaflet.markercluster@1.5.3/dist/MarkerCluster.Default.css">
-<link rel="stylesheet" href="assets/style.css?v=20261214-0104">
+<link rel="stylesheet" href="assets/style.css?v=20261214-0710">
 </head>
 <body>
 <div class="tricolor" aria-hidden="true"><span></span><span></span><span></span></div>
@@ -43,7 +43,7 @@
   </div>
   <details class="how"><summary>Como funciona</summary>
     <ol class="steps">
-      <li><strong>1. Registre</strong> — foto, bairro e endereço.</li>
+      <li><strong>1. Registre</strong> — foto e localização pelo GPS, direto do local do problema.</li>
       <li><strong>2. A comunidade confirma</strong> — “Eu também vi” dá peso à demanda.</li>
       <li><strong>3. Acompanhe</strong> — dias em aberto e registro da solução.</li>
     </ol>
@@ -108,8 +108,20 @@
       </label>
       <label>Título <input name="title" required maxlength="90" placeholder="Ex.: Buraco grande em frente à padaria"></label>
       <label>Descrição <textarea name="description" rows="3" maxlength="600"></textarea></label>
+      <fieldset class="location-box">
+        <legend>📍 Local do problema</legend>
+        <p class="hint">Se você está no local, o GPS marca o ponto exato e agiliza o cadastro. A localização é só do problema, pedida apenas quando você toca no botão — nada é rastreado em segundo plano.</p>
+        <div class="location-actions">
+          <button type="button" id="use-gps" class="primary">📡 Usar minha localização (GPS)</button>
+          <button type="button" id="pick-on-map">🗺️ Escolher no mapa</button>
+          <button type="button" id="clear-location" hidden>Limpar local</button>
+        </div>
+        <div id="pick-map" aria-label="Mapa para marcar o local exato do problema" hidden></div>
+        <p id="location-status" class="hint" role="status" aria-live="polite"></p>
+      </fieldset>
       <label>Bairro <input name="neighborhood" required placeholder="Ex.: Centro"></label>
       <label>Endereço / referência <input name="address" placeholder="Rua, número, ponto de referência"></label>
+      <p class="hint">Sem GPS e sem marcar no mapa, tudo bem: preencha bairro e endereço e o pino aparece aproximado, no centro do bairro.</p>
       <label>Foto <input type="file" name="photo" accept="image/*"></label>
       <label class="check"><input type="checkbox" name="reported"> Já comuniquei a prefeitura</label>
       <label>Número do protocolo (opcional) <input name="protocol" placeholder="Se tiver"></label>
@@ -228,7 +240,7 @@
 <script src="https://unpkg.com/leaflet.markercluster@1.5.3/dist/leaflet.markercluster.js"></script>
 <script src="https://unpkg.com/leaflet.heat@0.2.0/dist/leaflet-heat.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
-<script src="assets/config.js?v=20261214-0104"></script>
-<script src="assets/app.js?v=20261214-0104"></script>
+<script src="assets/config.js?v=20261214-0710"></script>
+<script src="assets/app.js?v=20261214-0710"></script>
 </body>
 </html>

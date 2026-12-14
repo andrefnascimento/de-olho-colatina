@@ -25,20 +25,22 @@ const IDEA_STATUS = {
   inviavel:    "Não viável"
 };
 
+// Coordenadas dos exemplos: pontos reais em terra firme (ruas/bairros de
+// Colatina conferidos em 14/12/2026) — nada de pino dentro do rio Doce.
 const EXAMPLES = [
-  ["Buraco na via","Buraco grande perto da ponte","Centro","Av. Getúlio Vargas",31,14,"lote",""],
-  ["Iluminação pública","Lâmpada queimada há semanas","São Silvano","Av. Silvio Avidos",18,9,"protocolada","2026/1842"],
-  ["Limpeza / lixo","Entulho acumulado na esquina","Vila Nova","Rua principal",12,7,"deolho",""],
-  ["Mato alto / poda","Mato tomando a calçada","Maria das Graças","Perto da escola",45,21,"respondida","2026/1507"],
-  ["Esgoto / água","Vazamento de esgoto na rua","Honório Fraga","Rua de baixo",8,5,"deolho",""],
-  ["Calçada","Calçada quebrada, risco de queda","Centro","Perto do mercado",60,3,"protocolada","2026/1201"]
+  ["Buraco na via","Buraco grande perto da ponte","Centro","Av. Getúlio Vargas",31,14,"lote","",-19.53633,-40.63001],
+  ["Iluminação pública","Lâmpada queimada há semanas","São Silvano","Av. Sílvio Ávidos",18,9,"protocolada","2026/1842",-19.51957,-40.63972],
+  ["Limpeza / lixo","Entulho acumulado na esquina","Vila Nova","Rua principal",12,7,"deolho","",-19.54023,-40.63471],
+  ["Mato alto / poda","Mato tomando a calçada","Maria das Graças","Av. Brasil, perto da escola",45,21,"respondida","2026/1507",-19.51897,-40.62228],
+  ["Esgoto / água","Vazamento de esgoto na rua","Honório Fraga","Av. Nossa Senhora da Penha",8,5,"deolho","",-19.52917,-40.66717],
+  ["Calçada","Calçada quebrada, risco de queda","Centro","Praça Frei José",60,3,"protocolada","2026/1201",-19.53717,-40.63069]
 ].map((e,i)=>({id:"ex"+i,example:true,category:e[0],title:e[1],description:"Registro de exemplo para demonstrar o contador de dias.",
   neighborhood:e[2],address:e[3],photo:null,createdAt:now-e[4]*DAY,supports:e[5],supportedBy:[],
   cityStatus:e[6],protocol:e[7],forwardedAt:e[6]==="lote"?now-2*DAY:null,
   respondedAt:e[6]==="respondida"?now-3*DAY:null,
   status:i===5?"resolved":"open",resolvedAt:i===5?now-5*DAY:null,
   author:"Equipe De Olho (exemplo)",authorEmail:"",lastConfirmedAt:now-DAY,
-  lat:-19.538+(i-2.5)*0.006,lng:-40.630+(i%3-1)*0.008}));
+  lat:e[8],lng:e[9],locExact:true}));
 
 const IDEA_EXAMPLES = [
   ["Praça com iluminação e bancos no bairro","Transformar o terreno vazio em praça com iluminação, bancos e lixeiras.","Vila Nova",42,"votacao",20],
@@ -91,7 +93,8 @@ async function fetchRemote(){
       status:o.status, resolvedAt:o.resolved_at?Date.parse(o.resolved_at):null,
       author:o.profiles?.display_name||"Morador", authorEmail:"", authorId:o.author_id,
       lastConfirmedAt:o.last_confirmed_at?Date.parse(o.last_confirmed_at):Date.parse(o.created_at),
-      lat:o.latitude, lng:o.longitude };
+      lat:o.latitude, lng:o.longitude,
+      locExact:o.latitude!=null&&o.longitude!=null };
   });
   showingExamples = occurrences.length===0;
   if(showingExamples) occurrences = EXAMPLES;
@@ -278,6 +281,87 @@ function checkDuplicates(){
   el.addEventListener("change",checkDuplicates);
 });
 
+
+// ---------- Localização do problema (GPS ou pino no mapa) ----------
+// A localização é pedida SÓ quando a pessoa toca no botão, é a do problema
+// (não rastreia ninguém) e fica salva como latitude/longitude exatas, para
+// o pino do mapa cair no local certo — não sorteado, não no rio.
+let pickedLocation=null; // {lat,lng,source:"gps"|"mapa",accuracy}
+let pickMap=null, pickMarker=null;
+function setLocationStatus(msg){ const el=$("#location-status"); if(el) el.textContent=msg; }
+function clearPickedLocation(){
+  pickedLocation=null;
+  if(pickMarker&&pickMap){ pickMap.removeLayer(pickMarker); pickMarker=null; }
+  const box=$("#pick-map"); if(box) box.hidden=true;
+  const clear=$("#clear-location"); if(clear) clear.hidden=true;
+  setLocationStatus("");
+}
+function ensurePickMap(center){
+  const box=$("#pick-map"); if(!box||typeof L==="undefined") return false;
+  box.hidden=false;
+  if(!pickMap){
+    pickMap=L.map("pick-map").setView(center,16);
+    L.tileLayer("https://tile.openstreetmap.org/{z}/{x}/{y}.png",{attribution:"© OpenStreetMap"}).addTo(pickMap);
+    pickMap.on("click",e=>setPickedLocation(e.latlng.lat,e.latlng.lng,"mapa",null,false));
+  } else pickMap.setView(center,Math.max(pickMap.getZoom(),16));
+  setTimeout(()=>pickMap.invalidateSize(),60);
+  return true;
+}
+async function fillAddressFromCoords(lat,lng){
+  // Reverse geocoding gratuito (OpenStreetMap/Nominatim). Se falhar, a
+  // pessoa preenche bairro/endereço na mão — o pino exato já está salvo.
+  try{
+    const r=await fetch(`https://nominatim.openstreetmap.org/reverse?format=jsonv2&lat=${lat}&lon=${lng}&zoom=18&addressdetails=1`,
+      {headers:{"Accept-Language":"pt-BR"}});
+    if(!r.ok) return;
+    const a=(await r.json()).address||{};
+    const form=$("#occurrence-form");
+    const bairro=a.suburb||a.neighbourhood||a.city_district||"";
+    const rua=[a.road,a.house_number].filter(Boolean).join(", ");
+    if(bairro&&!form.elements.neighborhood.value.trim()){ form.elements.neighborhood.value=bairro; checkDuplicates(); }
+    if(rua&&!form.elements.address.value.trim()) form.elements.address.value=rua;
+    if(bairro||rua) setLocationStatus(`📍 Local marcado${pickedLocation&&pickedLocation.accuracy?` (precisão ~${Math.round(pickedLocation.accuracy)} m)`:""}: ${[rua,bairro].filter(Boolean).join(" — ")}. Arraste o pino se precisar corrigir.`);
+  }catch{ /* sem internet p/ geocodificar: segue manual */ }
+}
+function setPickedLocation(lat,lng,source,accuracy,fillAddress=true){
+  pickedLocation={lat,lng,source,accuracy};
+  if(ensurePickMap([lat,lng])){
+    if(!pickMarker){
+      pickMarker=L.marker([lat,lng],{draggable:true}).addTo(pickMap)
+        .bindPopup("Local do problema — arraste para corrigir");
+      pickMarker.on("dragend",()=>{ const p=pickMarker.getLatLng();
+        setPickedLocation(p.lat,p.lng,"mapa",null,false); });
+    } else pickMarker.setLatLng([lat,lng]);
+  }
+  const clear=$("#clear-location"); if(clear) clear.hidden=false;
+  setLocationStatus(source==="gps"
+    ? `📍 Localização capturada pelo GPS${accuracy?` (precisão ~${Math.round(accuracy)} m)`:""}. Confira o pino e arraste se precisar corrigir.`
+    : "📍 Local marcado no mapa. Arraste o pino para ajustar no ponto exato.");
+  if(fillAddress) fillAddressFromCoords(lat,lng);
+}
+$("#use-gps").onclick=()=>{
+  if(!("geolocation" in navigator)){
+    setLocationStatus("Este aparelho/navegador não tem GPS disponível. Toque em “Escolher no mapa” ou preencha bairro e endereço.");
+    return;
+  }
+  setLocationStatus("📡 Procurando sua localização… autorize o GPS se o celular perguntar.");
+  navigator.geolocation.getCurrentPosition(
+    pos=>setPickedLocation(pos.coords.latitude,pos.coords.longitude,"gps",pos.coords.accuracy),
+    err=>{
+      setLocationStatus(err.code===err.PERMISSION_DENIED
+        ? "GPS não autorizado — sem problema: toque em “Escolher no mapa” e marque o local, ou preencha bairro e endereço (o pino fica aproximado)."
+        : "Não consegui pegar o GPS agora. Toque em “Escolher no mapa” e marque o local, ou preencha bairro e endereço.");
+    },
+    {enableHighAccuracy:true,timeout:15000,maximumAge:0});
+};
+$("#pick-on-map").onclick=()=>{
+  const center=pickedLocation?[pickedLocation.lat,pickedLocation.lng]:[-19.529,-40.636];
+  if(ensurePickMap(center))
+    setLocationStatus("🗺️ Toque no mapa bem no local do problema para marcar o pino. Depois dá para arrastar e corrigir.");
+  else setLocationStatus("Mapa não carregou agora. Preencha bairro e endereço — o pino fica aproximado no centro do bairro.");
+};
+$("#clear-location").onclick=clearPickedLocation;
+
 $("#occurrence-form").addEventListener("submit",(ev)=>{
   ev.preventDefault(); if(!requireLogin()) return;
   const f=new FormData(ev.target);
@@ -298,12 +382,13 @@ $("#occurrence-form").addEventListener("submit",(ev)=>{
         address:f.get("address"),
         city_status:reported?"protocolada":"deolho",
         reported_to_city_hall:reported, protocol:f.get("protocol")||null,
-        latitude:-19.538+(Math.random()-.5)*.02, longitude:-40.630+(Math.random()-.5)*.02
+        latitude:pickedLocation?pickedLocation.lat:null, longitude:pickedLocation?pickedLocation.lng:null
       }).select().single();
       if(remoteError(error,"Não consegui registrar")) return;
       const path=await uploadPhoto(file,"occurrences");
       if(path) await sb.from("occurrence_photos").insert({occurrence_id:data.id,storage_path:path});
       ev.target.reset(); duplicateAcknowledged=false; $("#duplicate-warning").hidden=true;
+      clearPickedLocation();
       await fetchRemote();
       alert(reported?"Demanda registrada e marcada como protocolada na prefeitura."
         :"Demanda registrada no De Olho. Atenção: postar aqui não é protocolar na prefeitura — ela entra no resumo semanal ou você pode comunicar pelo canal oficial.");
@@ -315,11 +400,11 @@ $("#occurrence-form").addEventListener("submit",(ev)=>{
       description:f.get("description"),neighborhood:f.get("neighborhood"),address:f.get("address"),
       photo,createdAt:Date.now(),supports:0,supportedBy:[],
       cityStatus:reported?"protocolada":"deolho",protocol:f.get("protocol")||"",
-      forwardedAt:null,respondedAt:null,status:i===5?"resolved":"open",resolvedAt:i===5?now-5*DAY:null,
+      forwardedAt:null,respondedAt:null,status:"open",resolvedAt:null,
       author:user.name,authorEmail:user.email,
-      lastConfirmedAt:Date.now(),lat:-19.538+(Math.random()-.5)*.02,lng:-40.630+(Math.random()-.5)*.02});
+      lastConfirmedAt:Date.now(),lat:pickedLocation?pickedLocation.lat:null,lng:pickedLocation?pickedLocation.lng:null,locExact:!!pickedLocation});
     save(); ev.target.reset(); duplicateAcknowledged=false;
-    $("#duplicate-warning").hidden=true; renderAll();
+    $("#duplicate-warning").hidden=true; clearPickedLocation(); renderAll();
     alert(reported
       ? "Demanda registrada e marcada como protocolada na prefeitura."
       : "Demanda registrada no De Olho. Atenção: postar aqui não é protocolar na prefeitura — ela entra no resumo semanal ou você pode comunicar pelo canal oficial.");
@@ -536,9 +621,9 @@ $("#mark-forwarded").onclick=async()=>{
 // Centros aproximados de bairros conhecidos, usados só quando a
 // ocorrência não tem coordenada própria.
 const NEIGHBORHOOD_CENTERS = {
-  "centro":[-19.536,-40.629], "sao silvano":[-19.524,-40.643],
-  "maria das gracas":[-19.546,-40.641], "honorio fraga":[-19.549,-40.624],
-  "vila nova":[-19.530,-40.618], "sao vicente":[-19.541,-40.636],
+  "centro":[-19.53633,-40.63001], "sao silvano":[-19.51957,-40.63972],
+  "maria das gracas":[-19.51897,-40.62228], "honorio fraga":[-19.52917,-40.66717],
+  "vila nova":[-19.54023,-40.63471], "sao vicente":[-19.541,-40.636],
   "operario":[-19.533,-40.638], "columbia":[-19.518,-40.626],
   "bela vista":[-19.543,-40.618], "santa helena":[-19.527,-40.633],
   "luiz iglesias":[-19.551,-40.633], "ayrton senna":[-19.557,-40.645]
@@ -550,7 +635,7 @@ function occurrenceCoords(o){
   if(!center) return null;
   // Pequeno espalhamento determinístico p/ não empilhar tudo no mesmo ponto.
   const seed=[...String(o.id)].reduce((a,c)=>a+c.charCodeAt(0),0);
-  return [center[0]+((seed%17)-8)*0.0006, center[1]+((seed%13)-6)*0.0006];
+  return [center[0]+((seed%17)-8)*0.00035, center[1]+((seed%13)-6)*0.00035];
 }
 let map, pinLayer, clusterLayer, heatLayer, mapMode="cluster", lastMapList=[];
 document.querySelectorAll("[data-map-mode]").forEach(btn=>{
@@ -565,7 +650,7 @@ function renderMap(list){
   const empty=$("#map-empty");
   if(typeof L==="undefined"){ if(empty) empty.hidden=false; return; }
   if(!map){
-    map=L.map("map").setView([-19.538,-40.630],13);
+    map=L.map("map").setView([-19.529,-40.636],12);
     L.tileLayer("https://tile.openstreetmap.org/{z}/{x}/{y}.png",{attribution:"© OpenStreetMap"}).addTo(map);
     pinLayer=L.layerGroup();
     clusterLayer=(typeof L.markerClusterGroup==="function")?L.markerClusterGroup():L.layerGroup();
@@ -578,7 +663,7 @@ function renderMap(list){
   list.forEach(o=>{
     const coords=occurrenceCoords(o); if(!coords) return;
     points.push({o,coords});
-    const popup=`${o.example?"<strong>EXEMPLO</strong><br>":""}<strong>${esc(o.title)}</strong><br>${esc(o.neighborhood)} — ${o.status==="resolved"?"resolvida":daysOpen(o)+" dia(s) em aberto"}<br>${o.status==="resolved"?"✅ Resolvida":CITY_STATUS[o.cityStatus].label}<br>${o.supports} morador(es) confirmaram`;
+    const popup=`${o.example?"<strong>EXEMPLO</strong><br>":""}<strong>${esc(o.title)}</strong><br>${o.locExact?"📍 Local exato do problema":"📍 Local aproximado (centro do bairro)"}<br>${esc(o.neighborhood)} — ${o.status==="resolved"?"resolvida":daysOpen(o)+" dia(s) em aberto"}<br>${o.status==="resolved"?"✅ Resolvida":CITY_STATUS[o.cityStatus].label}<br>${o.supports} morador(es) confirmaram`;
     L.marker(coords).addTo(pinLayer).bindPopup(popup);
     L.marker(coords).addTo(clusterLayer).bindPopup(popup);
   });

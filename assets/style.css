@@ -277,3 +277,12 @@ main{padding-top:.4rem}
 .bottom-nav button.register:active{background:var(--rosa)}
 .bottom-nav button.active{background:#e8f5fd}
 .bottom-nav button.register.active{background:linear-gradient(145deg,#f06a95,var(--rosa))}
+
+/* Localização GPS/mapa no cadastro — 14/12/2026 */
+.location-box{border:2px dashed #7ec3e8;border-radius:16px;padding:.8rem 1rem 1rem;margin:.4rem 0 .8rem;background:#f2faff}
+.location-box legend{font-weight:800;padding:0 .4rem}
+.location-actions{display:flex;flex-wrap:wrap;gap:.5rem;margin:.5rem 0}
+.location-actions button{flex:1 1 160px;min-height:48px}
+#pick-map{height:260px;border-radius:14px;overflow:hidden;margin:.5rem 0;z-index:0}
+#location-status{font-weight:600}
+@media(prefers-color-scheme:dark){.location-box{background:#10283d}}
