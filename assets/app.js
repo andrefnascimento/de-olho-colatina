@@ -947,7 +947,7 @@ function renderMap(list){
           iconSize:[30,38],iconAnchor:[15,36],popupAnchor:[0,-34]})
       : L.divIcon({className:"cat-pin-wrap",
           html:`<span class="cat-pin${stateClass}" title="${esc(o.category)}">${categoryIcon(o.category)}</span>`,
-          iconSize:[38,38],iconAnchor:[19,19],popupAnchor:[0,-18]});
+          iconSize:[40,40],iconAnchor:[20,20],popupAnchor:[0,-18]});
     L.marker(coords,{icon}).addTo(pinLayer).bindPopup(popup);
     L.marker(coords,{icon}).addTo(clusterLayer).bindPopup(popup);
   });

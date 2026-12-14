@@ -438,14 +438,17 @@ body{background:linear-gradient(165deg,#fdf1f6 0%,#f8f3f8 30%,#f2f9fd 62%,#e9f5f
 .address-suggestion:active{background:#e8f5fd}
 .map-note{margin:.55rem .4rem 0;padding:.65rem .85rem;border-radius:12px;background:#fff4e5;border:1px solid #f0b35e;font-weight:600;line-height:1.5}
 .cat-pin-wrap{background:transparent;border:none}
-/* Ícone da categoria SEM fundo (pedido do Andre 14/12/2026): o círculo
-   verde clarinho quase não mudava nada sobre o mapa claro. Agora o ícone
-   é maior e se descola do mapa só com sombra + contorno branco fino
-   atrás do glifo, sem virar fundo. */
-.cat-pin{position:relative;display:grid;place-items:center;width:38px;height:38px;background:transparent;border:none;font-size:27px;line-height:1;
-  filter:drop-shadow(0 2px 3px rgba(23,50,74,.55)) drop-shadow(0 0 2px rgba(255,255,255,.95)) drop-shadow(0 0 2px rgba(255,255,255,.95))}
-.cat-pin.is-resolved::after{content:"✓";position:absolute;right:0;bottom:0;width:15px;height:15px;border-radius:50%;background:#1d9e57;color:#fff;font-size:10px;font-weight:900;display:grid;place-items:center;border:1.5px solid #fff;box-shadow:0 1px 4px rgba(23,50,74,.45)}
-.cat-pin.is-example{opacity:.72}
+/* Ícone da categoria com halo em volta (Andre 14/12/2026: sem fundo
+   "quase sumiu" no mapa; o verde clarinho também era apagado). Agora:
+   círculo branco com borda rosa forte, anel externo e sombra — o
+   "pontinho em volta do ícone" que ele pediu, legível em rua clara
+   ou escura. Resolvida: borda verde + selinho ✓. Exemplo: tracejado. */
+.cat-pin{position:relative;display:grid;place-items:center;width:40px;height:40px;border-radius:50%;
+  background:#fff;border:3px solid var(--rosa);font-size:24px;line-height:1;
+  box-shadow:0 0 0 3px rgba(231,84,128,.35),0 3px 8px rgba(23,50,74,.55)}
+.cat-pin.is-resolved{border-color:#1d9e57;box-shadow:0 0 0 3px rgba(29,158,87,.32),0 3px 8px rgba(23,50,74,.55)}
+.cat-pin.is-resolved::after{content:"✓";position:absolute;right:-4px;bottom:-4px;width:16px;height:16px;border-radius:50%;background:#1d9e57;color:#fff;font-size:10px;font-weight:900;display:grid;place-items:center;border:1.5px solid #fff;box-shadow:0 1px 4px rgba(23,50,74,.45)}
+.cat-pin.is-example{border-style:dashed;opacity:.88}
 /* Pin de localização azul, igual ao que o mascote segura: gota com furo,
    ponta no local da demanda. Resolvida: ✓ verde no furo. Exemplo: clarinho. */
 .blue-pin{display:block;width:30px;height:38px;filter:drop-shadow(0 3px 4px rgba(23,50,74,.45))}
@@ -473,7 +476,7 @@ body.map-expanded-lock{overflow:hidden}
 .legend-title{margin:0 0 .5rem;font-weight:800}
 .legend-items{display:flex;flex-wrap:wrap;gap:.45rem .9rem}
 .legend-item{display:inline-flex;align-items:center;gap:.4rem;font-size:.92rem;font-weight:600}
-.legend-pin{width:30px;height:30px;font-size:21px}
+.legend-pin{width:32px;height:32px;font-size:19px;border-width:2.5px;box-shadow:0 0 0 2px rgba(231,84,128,.3),0 2px 5px rgba(23,50,74,.4)}
 .chart-toggle{margin-top:.6rem;width:100%;min-height:46px;border-radius:999px;font-weight:800}
 @media(prefers-color-scheme:dark){
   .register-login{background:linear-gradient(160deg,#10283d,#2a1b2c)}
