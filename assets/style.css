@@ -644,9 +644,13 @@ body.map-expanded-lock{overflow:hidden}
   border-radius:50%;background:rgba(20,40,60,.72);color:#fff;font-size:.95rem;font-weight:800;
   cursor:pointer;display:flex;align-items:center;justify-content:center;padding:0}
 .photo-thumb-remove:active{transform:scale(.94)}
-.photo-add{justify-self:start;border:2px dashed #f2b8cc;background:none;color:var(--rosa);
+.photo-add-row{display:flex;align-items:center;gap:.6rem;flex-wrap:wrap}
+.photo-add{border:2px dashed #f2b8cc;background:none;color:var(--rosa);
   border-radius:999px;padding:.55rem 1rem;font:inherit;font-weight:800;cursor:pointer;min-height:44px}
 .photo-add:active{transform:scale(.98)}
+.photo-add-gallery{border:none;background:none;box-shadow:none;color:var(--muted);
+  font:inherit;font-size:.92rem;font-weight:700;text-decoration:underline;
+  text-underline-offset:3px;cursor:pointer;min-height:44px;padding:.55rem .3rem}
 .card-media{position:relative}
 .card-photo-count{position:absolute;right:.55rem;bottom:.55rem;background:rgba(20,40,60,.72);color:#fff;
   font-size:.8rem;font-weight:800;padding:.18rem .6rem;border-radius:999px}

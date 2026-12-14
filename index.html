@@ -21,7 +21,7 @@
 <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css">
 <link rel="stylesheet" href="https://unpkg.com/leaflet.markercluster@1.5.3/dist/MarkerCluster.css">
 <link rel="stylesheet" href="https://unpkg.com/leaflet.markercluster@1.5.3/dist/MarkerCluster.Default.css">
-<link rel="stylesheet" href="assets/style.css?v=20261214-tres-fotos">
+<link rel="stylesheet" href="assets/style.css?v=20261214-camera-direto">
 </head>
 <body>
 <div class="tricolor" aria-hidden="true"><span></span><span></span><span></span></div>
@@ -133,7 +133,10 @@
         <div id="photo-preview" class="photo-preview" hidden>
           <div id="photo-thumbs" class="photo-thumbs"></div>
           <p id="photo-info" class="hint" role="status"></p>
-          <button type="button" id="photo-add" class="photo-add" hidden>+ adicionar outra foto</button>
+          <div class="photo-add-row" id="photo-add-row" hidden>
+            <button type="button" id="photo-add" class="photo-add">📸 + adicionar outra foto</button>
+            <button type="button" id="photo-add-gallery" class="photo-add-gallery">🖼️ da galeria</button>
+          </div>
         </div>
         <p class="step-label" id="category-label">O que é? Toque em um:</p>
         <div class="category-grid" id="category-grid" role="group" aria-labelledby="category-label"></div>
@@ -376,7 +379,7 @@
 <script src="https://unpkg.com/leaflet.markercluster@1.5.3/dist/leaflet.markercluster.js"></script>
 <script src="https://unpkg.com/leaflet.heat@0.2.0/dist/leaflet-heat.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
-<script src="assets/config.js?v=20261214-tres-fotos"></script>
-<script src="assets/app.js?v=20261214-tres-fotos"></script>
+<script src="assets/config.js?v=20261214-camera-direto"></script>
+<script src="assets/app.js?v=20261214-camera-direto"></script>
 </body>
 </html>

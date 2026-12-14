@@ -789,10 +789,12 @@ function renderPhotoPreview(info){
   $("#photo-info").textContent=info||(n
     ?`${n} de ${MAX_PHOTOS} foto(s) pronta(s) ✓${totalKb?` (${Math.max(1,Math.round(totalKb/1024))} KB no total, leve para enviar)`:""}${n>=MAX_PHOTOS?" — limite atingido":""}`
     :"");
-  // Fluxo rápido: sem foto, botões grandes; com foto, só o
-  // "+ adicionar outra foto" discreto (some no limite de 3).
-  $("#photo-actions").hidden=!(photoActionsOpen&&n<MAX_PHOTOS);
-  $("#photo-add").hidden=!(n>0&&n<MAX_PHOTOS&&!photoActionsOpen);
+  // Fluxo rápido: sem foto, botões grandes; com foto, "+ adicionar
+  // outra foto" abre a câmera direto no toque (pedido do Andre
+  // 14/12/2026), com a galeria discreta ao lado — sem voltar às
+  // opções lá em cima. Some no limite de 3.
+  $("#photo-actions").hidden=n>0;
+  $("#photo-add-row").hidden=!(n>0&&n<MAX_PHOTOS);
   $("#photo-camera").textContent=n?"📸 Tirar outra foto":"📸 Tirar foto do problema";
 }
 async function compressPhoto(file){
@@ -937,7 +939,8 @@ function restoreDraft(silent){
       handlePhotoFile(ev.target.files&&ev.target.files[0]); ev.target.value="";
     });
   });
-  $("#photo-add").onclick=()=>{ photoActionsOpen=true; renderPhotoPreview(); };
+  $("#photo-add").onclick=()=>$("#photo-input-camera").click();
+  $("#photo-add-gallery").onclick=()=>$("#photo-input-gallery").click();
   renderPhotoPreview();
   document.querySelectorAll("[data-next-step]").forEach(b=>b.onclick=()=>{
     const target=Number(b.dataset.nextStep);
