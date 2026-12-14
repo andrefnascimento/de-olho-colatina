@@ -67,10 +67,10 @@ function photoUrl(path){
 }
 async function fetchRemote(){
   const [occ, sup, photos, id, votes] = await Promise.all([
-    sb.from("occurrences").select("*, profiles(display_name)").order("created_at",{ascending:false}),
+    sb.from("occurrences").select("*, profiles!occurrences_author_id_fkey(display_name)").order("created_at",{ascending:false}),
     sb.from("supports").select("occurrence_id,user_id,still_there"),
     sb.from("occurrence_photos").select("occurrence_id,storage_path,is_after_photo"),
-    sb.from("ideas").select("*, profiles(display_name)").order("created_at",{ascending:false}),
+    sb.from("ideas").select("*, profiles!ideas_author_id_fkey(display_name)").order("created_at",{ascending:false}),
     sb.from("idea_votes").select("idea_id,user_id")
   ]);
   const err = occ.error || sup.error || photos.error || id.error || votes.error;
