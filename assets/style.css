@@ -248,3 +248,7 @@ main{padding-top:.4rem}
 .mascot img{width:120px!important;height:150px!important;max-width:120px;object-fit:cover;object-position:top;border-radius:20px}
 @media(min-width:760px){.hero-cover img{height:360px}.hero-cover figcaption strong{font-size:2.4rem}.mascot{flex-basis:140px}.mascot img{width:140px!important;height:175px!important;max-width:140px}}
 @media(prefers-color-scheme:dark){.hero-top{background:#14304a}}
+
+.examples-banner{margin:12px auto;max-width:980px;background:#fff3d6;border:2px dashed #e8a13a;color:#5b4300;border-radius:16px;padding:12px 16px;font-size:15px}
+.card-art{font-size:54px;text-align:center;padding:18px 0 6px;background:linear-gradient(180deg,#dff2fd,#ffe3ee);border-radius:14px;margin-bottom:10px}
+.soon-dot{display:block;font-size:9px;font-weight:800;color:#e75480;text-transform:uppercase;letter-spacing:.04em}

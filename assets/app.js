@@ -36,7 +36,7 @@ const EXAMPLES = [
   neighborhood:e[2],address:e[3],photo:null,createdAt:now-e[4]*DAY,supports:e[5],supportedBy:[],
   cityStatus:e[6],protocol:e[7],forwardedAt:e[6]==="lote"?now-2*DAY:null,
   respondedAt:e[6]==="respondida"?now-3*DAY:null,
-  status:"open",resolvedAt:null,
+  status:i===5?"resolved":"open",resolvedAt:i===5?now-5*DAY:null,
   author:"Equipe De Olho (exemplo)",authorEmail:"",lastConfirmedAt:now-DAY,
   lat:-19.538+(i-2.5)*0.006,lng:-40.630+(i%3-1)*0.008}));
 
@@ -54,7 +54,9 @@ const REMOTE = !!(CFG.SUPABASE_URL && CFG.SUPABASE_ANON_KEY &&
   !CFG.SUPABASE_URL.includes("SEU-PROJETO") && window.supabase);
 const sb = REMOTE ? window.supabase.createClient(CFG.SUPABASE_URL, CFG.SUPABASE_ANON_KEY) : null;
 
-let occurrences = REMOTE ? [] : load(LS_OCC, null);
+let showingExamples=false;
+let occurrences = REMOTE ? EXAMPLES : load(LS_OCC, null);
+if(REMOTE) showingExamples=true;
 if (!REMOTE && !occurrences) { occurrences = EXAMPLES; save(); }
 occurrences.forEach(migrateOccurrence);
 let ideas = REMOTE ? [] : load(LS_IDEAS, null);
@@ -91,6 +93,8 @@ async function fetchRemote(){
       lastConfirmedAt:o.last_confirmed_at?Date.parse(o.last_confirmed_at):Date.parse(o.created_at),
       lat:o.latitude, lng:o.longitude };
   });
+  showingExamples = occurrences.length===0;
+  if(showingExamples) occurrences = EXAMPLES;
   ideas = id.data.map(i=>{
     const myVotes = votes.data.filter(x=>x.idea_id===i.id);
     return { id:i.id, example:false, title:i.title, description:i.description,
@@ -142,7 +146,7 @@ function ago(ts){ const d=Math.floor((Date.now()-ts)/DAY); return d<=0?"hoje":d=
 // Peso da demanda: apoio da comunidade + tempo esperando.
 function priorityScore(o){ return o.supports*2 + daysOpen(o); }
 function priorityIds(){
-  return new Set(occurrences.filter(o=>o.status==="open")
+  return new Set(occurrences.filter(o=>!o.example&&o.status==="open")
     .sort((a,b)=>priorityScore(b)-priorityScore(a)).slice(0,5).map(o=>o.id));
 }
 
@@ -190,6 +194,7 @@ function showScreen(name){
   document.querySelectorAll("[data-screen]").forEach(el=>{
     el.hidden=!el.dataset.screen.split(" ").includes(name);
   });
+  const eb=document.getElementById("examples-banner"); if(eb&&!showingExamples) eb.hidden=true;
   document.querySelectorAll("[data-screen-nav]").forEach(b=>
     b.classList.toggle("active",b.dataset.screenNav===name));
   window.scrollTo({top:0,behavior:"smooth"});
@@ -309,7 +314,7 @@ $("#occurrence-form").addEventListener("submit",(ev)=>{
       description:f.get("description"),neighborhood:f.get("neighborhood"),address:f.get("address"),
       photo,createdAt:Date.now(),supports:0,supportedBy:[],
       cityStatus:reported?"protocolada":"deolho",protocol:f.get("protocol")||"",
-      forwardedAt:null,respondedAt:null,status:"open",resolvedAt:null,
+      forwardedAt:null,respondedAt:null,status:i===5?"resolved":"open",resolvedAt:i===5?now-5*DAY:null,
       author:user.name,authorEmail:user.email,
       lastConfirmedAt:Date.now(),lat:-19.538+(Math.random()-.5)*.02,lng:-40.630+(Math.random()-.5)*.02});
     save(); ev.target.reset(); duplicateAcknowledged=false;
@@ -325,6 +330,7 @@ $("#occurrence-form").addEventListener("submit",(ev)=>{
 async function support(id){
   if(!requireLogin()) return;
   const o=occurrences.find(x=>x.id===id); if(!o) return;
+  if(o.example){ alert("Este é um exemplo fictício para mostrar como funciona. Registre uma demanda real para participar!"); return; }
   if(REMOTE){
     let still=false;
     if(o.status==="open"&&daysOpen(o)>=7)
@@ -346,6 +352,7 @@ async function support(id){
 async function resolveOcc(id){
   if(!requireLogin()) return;
   const o=occurrences.find(x=>x.id===id); if(!o) return;
+  if(o.example){ alert("Este é um exemplo fictício para mostrar como funciona. Registre uma demanda real para participar!"); return; }
   if(!confirm("Marcar esta demanda como resolvida?")) return;
   if(REMOTE){
     const {error}=await sb.from("occurrences")
@@ -358,6 +365,7 @@ async function resolveOcc(id){
 async function advanceCityStatus(id){
   if(!requireLogin()) return;
   const o=occurrences.find(x=>x.id===id); if(!o) return;
+  if(o.example){ alert("Este é um exemplo fictício para mostrar como funciona. Registre uma demanda real para participar!"); return; }
   const order=["deolho","lote","protocolada","respondida"];
   const next=order[order.indexOf(o.cityStatus)+1];
   if(!next) return;
@@ -468,7 +476,7 @@ function renderIdeas(){
 
 // ---------- Resumo semanal para a prefeitura ----------
 function weeklyPriorities(){
-  return occurrences.filter(o=>o.status==="open"&&o.cityStatus!=="respondida")
+  return occurrences.filter(o=>!o.example&&o.status==="open"&&o.cityStatus!=="respondida")
     .sort((a,b)=>priorityScore(b)-priorityScore(a)).slice(0,10);
 }
 function weeklySummaryText(){
@@ -569,7 +577,7 @@ function renderMap(list){
   list.forEach(o=>{
     const coords=occurrenceCoords(o); if(!coords) return;
     points.push({o,coords});
-    const popup=`<strong>${esc(o.title)}</strong><br>${esc(o.neighborhood)} — ${o.status==="resolved"?"resolvida":daysOpen(o)+" dia(s) em aberto"}<br>${o.status==="resolved"?"✅ Resolvida":CITY_STATUS[o.cityStatus].label}<br>${o.supports} morador(es) confirmaram`;
+    const popup=`${o.example?"<strong>EXEMPLO</strong><br>":""}<strong>${esc(o.title)}</strong><br>${esc(o.neighborhood)} — ${o.status==="resolved"?"resolvida":daysOpen(o)+" dia(s) em aberto"}<br>${o.status==="resolved"?"✅ Resolvida":CITY_STATUS[o.cityStatus].label}<br>${o.supports} morador(es) confirmaram`;
     L.marker(coords).addTo(pinLayer).bindPopup(popup);
     L.marker(coords).addTo(clusterLayer).bindPopup(popup);
   });
@@ -617,6 +625,7 @@ function renderNeighborhoodChart(){
 }
 
 function renderAll(){
+  const eb=$("#examples-banner"); if(eb) eb.hidden=!(showingExamples && ["inicio","demandas","mapa"].includes(currentScreen));
   renderAuth();
   renderStats();
   const cats=[...new Set(occurrences.map(o=>o.category))];
@@ -634,7 +643,7 @@ function renderAll(){
   const prio=priorityIds();
   $("#occurrences").innerHTML=list.length?list.map(o=>`
     <article class="card">
-      ${o.photo?`<img src="${o.photo}" alt="Foto da demanda">`:""}
+      ${o.photo?`<img src="${o.photo}" alt="Foto da demanda">`:`<div class="card-art" aria-hidden="true">${{"Buraco na via":"🕳️","Iluminação pública":"💡","Limpeza / lixo":"🧹","Esgoto / água":"🚰","Mato alto / poda":"🌿","Calçada":"🚶"}[o.category]||"📍"}</div>`}
       <p><span class="badge">${esc(o.category)}</span>
       ${o.example?`<span class="badge example">EXEMPLO</span>`:""}
       ${o.status==="open"&&prio.has(o.id)?`<span class="badge priority">⭐ Prioritária p/ lote</span>`:""}
