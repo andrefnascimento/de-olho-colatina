@@ -303,3 +303,34 @@ main{padding-top:.4rem}
 .footer-objective{max-width:680px;margin:.6rem auto;color:var(--ink);font-weight:650;line-height:1.55}
 .footer-link{border:none;background:transparent;color:var(--celeste-dark);font-weight:800;text-decoration:underline;text-underline-offset:3px;padding:.35rem .5rem;cursor:pointer}
 @media(max-width:720px){.objective-grid{grid-template-columns:1fr}.objective-actions button{flex:1 1 100%}}
+
+/* Mascote animado (14/12/2026): entrada suave + flutuação com balanço de lupa.
+   Só transform/opacity (GPU), sem vídeo, sem travar a página. */
+@keyframes mascot-in{
+  0%{opacity:0;transform:translateY(26px) scale(.92)}
+  55%{opacity:1;transform:translateY(-6px) scale(1.02)}
+  75%{transform:translateY(3px) scale(.995)}
+  100%{opacity:1;transform:translateY(0) scale(1)}
+}
+@keyframes mascot-float{
+  0%,100%{transform:translateY(0) rotate(-1.6deg)}
+  30%{transform:translateY(-6px) rotate(1.8deg)}
+  55%{transform:translateY(-8px) rotate(2.6deg)}
+  80%{transform:translateY(-3px) rotate(-.6deg)}
+}
+@keyframes mascot-shadow{
+  0%,100%{transform:scaleX(1);opacity:.20}
+  55%{transform:scaleX(.78);opacity:.12}
+}
+@keyframes hero-fade-up{
+  from{opacity:0;transform:translateY(14px)}
+  to{opacity:1;transform:translateY(0)}
+}
+.mascot{position:relative;animation:mascot-in .9s cubic-bezier(.22,1.2,.36,1) both;will-change:transform}
+.mascot img{animation:mascot-float 4.6s ease-in-out 1s infinite;transform-origin:50% 85%;will-change:transform}
+.mascot::after{content:"";position:absolute;left:14%;right:14%;bottom:-7px;height:10px;border-radius:50%;background:radial-gradient(ellipse at center,rgba(23,50,74,.55),transparent 70%);animation:mascot-shadow 4.6s ease-in-out 1s infinite;pointer-events:none}
+.hero-cover figcaption{animation:hero-fade-up .8s ease-out .15s both}
+.hero-top{animation:hero-fade-up .7s ease-out .25s both}
+@media(prefers-reduced-motion:reduce){
+  .mascot,.mascot img,.mascot::after,.hero-cover figcaption,.hero-top{animation:none!important}
+}
