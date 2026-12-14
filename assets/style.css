@@ -606,19 +606,32 @@ body.map-expanded-lock{overflow:hidden}
 @media(prefers-reduced-motion:reduce){#gps-dialog[open]{animation:none}}
 
 /* Balão do pin com foto e atalho para a demanda (Andre 14/12/2026):
-   compacto e legível no celular; sem foto, sem buraco visual. */
-.demand-popup .leaflet-popup-content{margin:0;line-height:1.4}
+   compacto e legível no celular; sem foto, sem buraco visual.
+   CQ 14/12/2026: balão alto demais pro mapa do celular cortava nas
+   bordas e sumia ao arrastar — foto menor, texto enxuto, título em
+   no máximo 2 linhas e botão fixo no rodapé se rolar por dentro. */
+.demand-popup .leaflet-popup-content{margin:0;line-height:1.35;overscroll-behavior:contain}
 .demand-popup .leaflet-popup-content-wrapper{padding:0;overflow:hidden;border-radius:16px}
-.map-popup{width:min(240px,72vw);color:var(--ink)}
-.map-popup-photo{display:block;width:100%;height:128px;object-fit:cover;background:#e8f3fb}
-.map-popup-body{display:grid;gap:.35rem;padding:.75rem .8rem .8rem}
+.demand-popup .leaflet-popup-close-button{width:32px!important;height:32px!important;
+  top:6px!important;right:6px!important;border-radius:50%;font-size:20px!important;
+  line-height:30px!important;color:var(--ink)!important;
+  background:rgba(255,255,255,.92);box-shadow:0 2px 8px rgba(0,0,0,.18);z-index:2}
+.map-popup{width:min(230px,70vw);color:var(--ink)}
+.map-popup-photo{display:block;width:100%;height:92px;object-fit:cover;background:#e8f3fb}
+.map-popup-body{display:grid;gap:.28rem;padding:.6rem .75rem .7rem}
 .map-popup-body .badge{justify-self:start}
-.map-popup-title{font-size:1rem;line-height:1.3}
-.map-popup-body p{margin:0;font-size:.92rem}
-.map-popup-meta{color:var(--muted);font-size:.82rem!important}
-.map-popup-open{width:100%;min-height:44px;margin-top:.35rem;border:none;border-radius:999px;
+.map-popup-title{font-size:.95rem;line-height:1.25;display:-webkit-box;
+  -webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
+.map-popup-body p{margin:0;font-size:.88rem}
+.map-popup-meta{color:var(--muted);font-size:.8rem!important}
+.map-popup-open{position:sticky;bottom:0;width:100%;min-height:42px;margin-top:.3rem;
+  border:none;border-radius:999px;
   background:var(--rosa);color:#fff;font:inherit;font-weight:800;cursor:pointer;
   box-shadow:0 4px 12px rgba(231,84,128,.35)}
+@media(max-width:480px){
+  .map-popup{width:min(220px,72vw)}
+  .map-popup-photo{height:84px}
+}
 .map-popup-open:active{transform:scale(.98)}
 .card.is-highlighted{outline:3px solid var(--rosa);outline-offset:2px;
   box-shadow:0 0 0 6px rgba(231,84,128,.18),var(--shadow)}

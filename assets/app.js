@@ -1956,7 +1956,14 @@ function setMapExpanded(on){
   } else if(document.fullscreenElement&&document.exitFullscreen){
     document.exitFullscreen().catch(()=>{});
   }
-  if(map){ setTimeout(()=>map.invalidateSize(),60); setTimeout(()=>map.invalidateSize(),350); }
+  if(map){ setTimeout(()=>map.invalidateSize(),60);
+    setTimeout(()=>{ map.invalidateSize();
+      // Balão aberto ao expandir/fechar: reajusta à nova altura pra
+      // não ficar cortado nem sumir da vista.
+      const popup=map._popup;
+      if(popup&&map.hasLayer(popup)&&popup.options&&
+         popup.options.className==="demand-popup") fitDemandPopup(popup);
+    },350); }
   if(on) setTimeout(shakeMap,120);
 }
 // Mapa/Satélite (Andre 14/12/2026): botão ao lado do expandir alterna
@@ -2085,6 +2092,32 @@ function mapPopupHtml(o){
     </div>
   </div>`;
 }
+// Ajusta o balão ao tamanho real do mapa na hora de abrir (mapa da
+// página é bem mais baixo que o expandido em tela cheia): altura
+// máxima com rolagem interna só se indispensável — o botão
+// "Ver demanda" fica fixo no rodapé do balão — e, fora do expandido,
+// rola a página o mínimo necessário se o balão abrir cortado pela
+// tela do celular (mapa parcialmente fora da vista).
+function fitDemandPopup(popup){
+  if(!map||!popup||!popup.options) return;
+  const size=map.getSize();
+  popup.options.maxWidth=Math.min(250,Math.max(200,size.x-40));
+  popup.options.maxHeight=Math.max(180,size.y-96);
+  popup.update();
+  if(mapExpanded) return;
+  setTimeout(()=>{
+    if(!map.hasLayer(popup)) return;
+    const el=popup.getElement(); if(!el) return;
+    const rect=el.getBoundingClientRect();
+    const bottomLimit=window.innerHeight-84; // menu inferior fixo
+    let delta=0;
+    if(rect.top<8) delta=rect.top-12;
+    else if(rect.bottom>bottomLimit) delta=rect.bottom-bottomLimit;
+    if(delta) window.scrollBy({top:delta,
+      behavior:window.matchMedia("(prefers-reduced-motion: reduce)").matches
+        ?"auto":"smooth"});
+  },380); // depois da animação do autoPan
+}
 function renderMap(list){
   lastMapList=list;
   const empty=$("#map-empty");
@@ -2134,6 +2167,11 @@ function renderMap(list){
     heatLayer=null;
     // Quem mexeu no mapa (arrastar/pinça/botões) é dono da câmera:
     // nenhuma renderização posterior puxa o enquadramento de volta.
+    map.on("popupopen",ev=>{
+      if(ev.popup&&ev.popup.options&&
+         ev.popup.options.className==="demand-popup")
+        fitDemandPopup(ev.popup);
+    });
     map.on("dragstart",()=>{ mapUserMoved=true; });
     map.on("zoomstart",()=>{ if(!mapProgrammaticMove) mapUserMoved=true; });
     addPinStyleControl();
@@ -2166,7 +2204,16 @@ function renderMap(list){
         : L.divIcon({className:"cat-pin-wrap",
             html:`<span class="cat-pin${stateClass}" title="${esc(o.category)}">${categoryIcon(o.category)}</span>`,
             iconSize:[40,40],iconAnchor:[20,20],popupAnchor:[0,-18]});
-      const popupOptions={maxWidth:280,minWidth:220,className:"demand-popup"};
+      // Balão no celular (CQ Andre 14/12/2026): o padrão do Leaflet
+      // (autoPan com respiro de 5px, sem keepInView) deixava o balão
+      // cortado perto das bordas e ele sumia da tela ao arrastar o
+      // mapa pra procurar. Respiro generoso (topo livre dos controles
+      // Satélite/expandir) + keepInView: arrastar/zoom leve não esconde
+      // nem fecha o que a pessoa está lendo; fecha no X, tocando fora
+      // do balão ou abrindo outro pino.
+      const popupOptions={maxWidth:250,minWidth:200,className:"demand-popup",
+        autoPan:true,autoPanPaddingTopLeft:[20,64],
+        autoPanPaddingBottomRight:[20,20],keepInView:true};
       L.marker(coords,{icon}).addTo(pinLayer).bindPopup(popup,popupOptions);
       L.marker(coords,{icon}).addTo(clusterLayer).bindPopup(popup,popupOptions);
     });
