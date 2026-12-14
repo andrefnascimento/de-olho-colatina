@@ -1,0 +1,15 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" role="img" aria-label="De Olho Colatina">
+  <rect width="512" height="512" fill="#ffffff"/>
+  <!-- Anel nas cores do Espírito Santo: celeste em cima, branco e rosa embaixo -->
+  <path d="M16 256 A240 240 0 0 1 496 256 Z" fill="#57b6ea"/>
+  <path d="M256 256 L496 256 A240 240 0 0 1 256 496 Z" fill="#f7547f"/>
+  <path d="M256 256 L256 496 A240 240 0 0 1 16 256 Z" fill="#ffffff"/>
+  <!-- Disco azul-marinho -->
+  <circle cx="256" cy="256" r="168" fill="#0a3f92"/>
+  <!-- Olho -->
+  <path d="M106 256 Q256 146 406 256 Q256 366 106 256 Z" fill="#eef8fd"/>
+  <!-- Íris celeste -->
+  <circle cx="256" cy="256" r="80" fill="#57b6ea" stroke="#0a3f92" stroke-width="16"/>
+  <!-- Pupila em pin rosa -->
+  <path d="M256 312 C232 282 212 258 212 228 a44 44 0 1 1 88 0 C300 258 280 282 256 312 Z" fill="#f7547f" stroke="#0a3f92" stroke-width="12" stroke-linejoin="round"/>
+</svg>
