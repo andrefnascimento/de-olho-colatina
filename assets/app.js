@@ -19,7 +19,8 @@ const CITY_STATUS = {
 };
 // Ícone de cada tipo de demanda: pino do mapa, card e legenda (lote CQ 14/12/2026).
 const CATEGORY_ICONS = {"Buraco na via":"🕳️","Iluminação pública":"💡","Limpeza / lixo":"🧹",
-  "Esgoto / água":"🚰","Mato alto / poda":"🌿","Calçada":"🚶","Outro":"📍"};
+  "Esgoto / água":"🚰","Mato alto / poda":"🌿","Calçada":"🚶",
+  "Manutenção / reparo":"🛠️","Outro":"📍"};
 const categoryIcon = c => CATEGORY_ICONS[c] || "📍";
 // Bairros conhecidos para o autopreenchimento (a pessoa pode escrever livre).
 const KNOWN_NEIGHBORHOODS = ["Centro","São Silvano","Maria das Graças","Honório Fraga",
@@ -1596,7 +1597,7 @@ function renderAll(){
   const eb=$("#examples-banner"); if(eb) eb.hidden=!(showingExamples && ["inicio","demandas","mapa"].includes(currentScreen));
   renderAuth();
   renderStats();
-  const cats=[...new Set(visibleOccurrences().map(o=>o.category))];
+  const cats=[...new Set([...Object.keys(CATEGORY_ICONS),...visibleOccurrences().map(o=>o.category)])];
   const sel=$("#filter-category"); const cur=sel.value;
   sel.innerHTML=`<option value="">Todas as categorias</option>`+cats.map(c=>`<option ${c===cur?"selected":""}>${esc(c)}</option>`).join("");
   const chip=$("#active-filter");
@@ -1679,7 +1680,7 @@ function renderAll(){
 // aqui só mostramos a interface para quem tem papel. Sem o SQL
 // rodado, userRole fica null e o painel nem aparece.
 const CATEGORIES = ["Buraco na via","Iluminação pública","Limpeza / lixo",
-  "Esgoto / água","Mato alto / poda","Calçada","Outro"];
+  "Esgoto / água","Mato alto / poda","Calçada","Manutenção / reparo","Outro"];
 let modUsers = [];   // só master: lista de usuários e papéis
 let modLog = [];     // histórico de moderação
 let modLoading = false;

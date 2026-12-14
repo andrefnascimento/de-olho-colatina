@@ -21,7 +21,7 @@
 <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css">
 <link rel="stylesheet" href="https://unpkg.com/leaflet.markercluster@1.5.3/dist/MarkerCluster.css">
 <link rel="stylesheet" href="https://unpkg.com/leaflet.markercluster@1.5.3/dist/MarkerCluster.Default.css">
-<link rel="stylesheet" href="assets/style.css?v=20261214-sucesso-livre">
+<link rel="stylesheet" href="assets/style.css?v=20261214-manutencao-titulo">
 </head>
 <body>
 <div class="tricolor" aria-hidden="true"><span></span><span></span><span></span></div>
@@ -177,8 +177,9 @@
       <fieldset class="form-step" data-step="3" hidden>
         <legend>✅ Revisar e registrar</legend>
         <p id="review-summary" class="review-summary"></p>
-        <label>Título <span class="optional">(já sugerimos um — pode editar)</span>
-          <input name="title" maxlength="90" placeholder="Ex.: Buraco grande em frente à padaria"></label>
+        <label class="title-field">✏️ Título da demanda
+          <input name="title" maxlength="90" autocomplete="off" placeholder="Ex.: Colocar areia no parquinho da praça">
+          <span class="title-hint">Já sugerimos um título — toque para ajustar do seu jeito, ex.: “Colocar areia no parquinho da praça”. Se não mexer, vai o sugerido mesmo.</span></label>
         <details class="details-box">
           <summary>Adicionar detalhes (opcional)</summary>
           <label>Descrição <textarea name="description" rows="3" maxlength="600"></textarea></label>
@@ -379,7 +380,7 @@
 <script src="https://unpkg.com/leaflet.markercluster@1.5.3/dist/leaflet.markercluster.js"></script>
 <script src="https://unpkg.com/leaflet.heat@0.2.0/dist/leaflet-heat.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
-<script src="assets/config.js?v=20261214-sucesso-livre"></script>
-<script src="assets/app.js?v=20261214-sucesso-livre"></script>
+<script src="assets/config.js?v=20261214-manutencao-titulo"></script>
+<script src="assets/app.js?v=20261214-manutencao-titulo"></script>
 </body>
 </html>

@@ -555,6 +555,10 @@ body.map-expanded-lock{overflow:hidden}
   padding:.7rem .9rem;font-weight:600}
 .form-error.is-ok{background:#e6f7ec;border-color:#a9dfb8;color:#14532d}
 .review-summary{background:#f2faff;border:1px solid #cfe6f5;border-radius:12px;padding:.7rem .9rem;margin:0}
+.title-field{font-weight:700}
+.title-field input{font-size:1.05rem;padding:.85rem .9rem;border:2px solid #e75480;border-radius:14px;background:#fff7fa}
+.title-field input:focus{outline:3px solid rgba(231,84,128,.3);outline-offset:1px}
+.title-hint{display:block;font-weight:400;font-size:.85rem;color:#5b6b7a;margin-top:.35rem}
 .details-box{border:1px solid #dbe7f1;border-radius:14px;padding:.6rem .9rem;display:grid;gap:.6rem}
 .details-box summary{font-weight:700;cursor:pointer;padding:.3rem 0}
 .draft-banner{background:#fff8e6;border:1px solid #f0d48a;border-radius:14px;padding:.8rem 1rem;
@@ -575,6 +579,8 @@ body.map-expanded-lock{overflow:hidden}
   .category-btn{background:#14293d;border-color:#27506f;color:#e8f2f9}
   .category-btn.selected{background:#3a1f2d}
   .review-summary{background:#10283d;border-color:#27506f}
+  .title-field input{background:#2a1a24;color:#f6e8ef}
+  .title-hint{color:#a9bfd1}
   .details-box{border-color:#27506f}
   .draft-banner{background:#3a3115;border-color:#8a742a}
   .form-error{background:#3d1a1a;color:#f6c9c9;border-color:#7a3434}
