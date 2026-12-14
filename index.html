@@ -6,6 +6,8 @@
 <title>De Olho Colatina — A cidade cuidando da cidade</title>
 <meta name="description" content="Moradores de Colatina/ES registram demandas de manutenção urbana com foto, localização e contador de dias em aberto.">
 <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css">
+<link rel="stylesheet" href="https://unpkg.com/leaflet.markercluster@1.5.3/dist/MarkerCluster.css">
+<link rel="stylesheet" href="https://unpkg.com/leaflet.markercluster@1.5.3/dist/MarkerCluster.Default.css">
 <link rel="stylesheet" href="assets/style.css">
 </head>
 <body>
@@ -88,12 +90,21 @@
   </section>
 
   <section class="panel">
-    <h2>Mapa</h2>
-    <div id="map" aria-label="Mapa de Colatina com pinos das demandas"></div>
+    <h2>Mapa das demandas</h2>
+    <p class="hint">Veja onde as demandas se concentram: pinos individuais, agrupados com a quantidade, ou mapa de calor das demandas em aberto.</p>
+    <div class="map-controls" role="group" aria-label="Modo de visualização do mapa">
+      <button type="button" data-map-mode="pins">📍 Pinos</button>
+      <button type="button" data-map-mode="cluster" class="active">🔢 Agrupado</button>
+      <button type="button" data-map-mode="heat">🔥 Calor</button>
+    </div>
+    <div id="map" aria-label="Mapa de Colatina com as demandas"></div>
+    <p id="map-empty" class="hint" hidden>Ainda não há demandas no mapa. Conforme os moradores registrarem, os pinos e o calor vão acender aqui — o bairro que mais precisa aparece de relance.</p>
   </section>
 
   <section class="panel">
-    <h2>Ranking por bairro</h2>
+    <h2>Demandas por bairro</h2>
+    <p class="hint">Gráfico dos bairros com mais demandas, separando em aberto e resolvidas. Respeita o filtro de categoria acima.</p>
+    <div class="chart-legend"><span class="swatch open"></span> Em aberto <span class="swatch resolved"></span> Resolvidas</div>
     <div id="ranking"></div>
   </section>
 
@@ -174,6 +185,8 @@
 </dialog>
 
 <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+<script src="https://unpkg.com/leaflet.markercluster@1.5.3/dist/leaflet.markercluster.js"></script>
+<script src="https://unpkg.com/leaflet.heat@0.2.0/dist/leaflet-heat.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
 <script src="assets/config.js"></script>
 <script src="assets/app.js"></script>

@@ -484,16 +484,97 @@ $("#mark-forwarded").onclick=async()=>{
   alert("Pronto: demandas marcadas como encaminhadas no lote semanal.");
 };
 
-// ---------- Mapa e lista principal ----------
-let map,markers;
+// ---------- Mapa (pinos / agrupado / calor) e gráfico por bairro ----------
+// Centros aproximados de bairros conhecidos, usados só quando a
+// ocorrência não tem coordenada própria.
+const NEIGHBORHOOD_CENTERS = {
+  "centro":[-19.536,-40.629], "sao silvano":[-19.524,-40.643],
+  "maria das gracas":[-19.546,-40.641], "honorio fraga":[-19.549,-40.624],
+  "vila nova":[-19.530,-40.618], "sao vicente":[-19.541,-40.636],
+  "operario":[-19.533,-40.638], "columbia":[-19.518,-40.626],
+  "bela vista":[-19.543,-40.618], "santa helena":[-19.527,-40.633],
+  "luiz iglesias":[-19.551,-40.633], "ayrton senna":[-19.557,-40.645]
+};
+function occurrenceCoords(o){
+  const lat=Number(o.lat), lng=Number(o.lng);
+  if(Number.isFinite(lat)&&Number.isFinite(lng)&&lat&&lng) return [lat,lng];
+  const center=NEIGHBORHOOD_CENTERS[norm(o.neighborhood)];
+  if(!center) return null;
+  // Pequeno espalhamento determinístico p/ não empilhar tudo no mesmo ponto.
+  const seed=[...String(o.id)].reduce((a,c)=>a+c.charCodeAt(0),0);
+  return [center[0]+((seed%17)-8)*0.0006, center[1]+((seed%13)-6)*0.0006];
+}
+let map, pinLayer, clusterLayer, heatLayer, mapMode="cluster", lastMapList=[];
+document.querySelectorAll("[data-map-mode]").forEach(btn=>{
+  btn.onclick=()=>{
+    mapMode=btn.dataset.mapMode;
+    document.querySelectorAll("[data-map-mode]").forEach(b=>b.classList.toggle("active",b===btn));
+    renderMap(lastMapList);
+  };
+});
 function renderMap(list){
-  if(typeof L==="undefined") return;
-  if(!map){ map=L.map("map").setView([-19.538,-40.630],13);
+  lastMapList=list;
+  const empty=$("#map-empty");
+  if(typeof L==="undefined"){ if(empty) empty.hidden=false; return; }
+  if(!map){
+    map=L.map("map").setView([-19.538,-40.630],13);
     L.tileLayer("https://tile.openstreetmap.org/{z}/{x}/{y}.png",{attribution:"© OpenStreetMap"}).addTo(map);
-    markers=L.layerGroup().addTo(map); }
-  markers.clearLayers();
-  list.forEach(o=>{ if(o.lat&&o.lng) L.marker([o.lat,o.lng]).addTo(markers)
-    .bindPopup(`<strong>${esc(o.title)}</strong><br>${esc(o.neighborhood)} — ${daysOpen(o)} dia(s) em aberto<br>${CITY_STATUS[o.cityStatus].label}`); });
+    pinLayer=L.layerGroup();
+    clusterLayer=(typeof L.markerClusterGroup==="function")?L.markerClusterGroup():L.layerGroup();
+    heatLayer=null;
+  }
+  pinLayer.clearLayers(); clusterLayer.clearLayers();
+  if(heatLayer){ map.removeLayer(heatLayer); heatLayer=null; }
+  [pinLayer,clusterLayer].forEach(l=>{ if(map.hasLayer(l)) map.removeLayer(l); });
+  const points=[];
+  list.forEach(o=>{
+    const coords=occurrenceCoords(o); if(!coords) return;
+    points.push({o,coords});
+    const popup=`<strong>${esc(o.title)}</strong><br>${esc(o.neighborhood)} — ${o.status==="resolved"?"resolvida":daysOpen(o)+" dia(s) em aberto"}<br>${o.status==="resolved"?"✅ Resolvida":CITY_STATUS[o.cityStatus].label}<br>${o.supports} morador(es) confirmaram`;
+    L.marker(coords).addTo(pinLayer).bindPopup(popup);
+    L.marker(coords).addTo(clusterLayer).bindPopup(popup);
+  });
+  if(empty) empty.hidden=points.length>0;
+  if(mapMode==="heat"){
+    const heatPoints=points.filter(p=>p.o.status==="open")
+      .map(p=>[p.coords[0],p.coords[1],Math.min(1,0.35+p.o.supports*0.08)]);
+    if(typeof L.heatLayer==="function"&&heatPoints.length){
+      heatLayer=L.heatLayer(heatPoints,{radius:32,blur:22,maxZoom:16,
+        gradient:{0.2:"#7ec3e8",0.45:"#ffd166",0.7:"#ff8c42",1:"#e75480"}}).addTo(map);
+    } else if(empty){ empty.hidden=false;
+      empty.textContent="Nenhuma demanda em aberto para acender o mapa de calor ainda. Conforme os moradores registrarem, as áreas que mais precisam vão aparecer aqui."; }
+  } else if(mapMode==="pins"){ pinLayer.addTo(map); }
+  else { clusterLayer.addTo(map); }
+  if(points.length){
+    const bounds=L.latLngBounds(points.map(p=>p.coords));
+    map.fitBounds(bounds.pad(0.15),{maxZoom:15});
+  }
+  setTimeout(()=>map.invalidateSize(),50);
+}
+function renderNeighborhoodChart(){
+  const category=$("#filter-category").value;
+  const by={};
+  occurrences.filter(o=>!category||o.category===category).forEach(o=>{
+    by[o.neighborhood]=by[o.neighborhood]||{open:0,resolved:0,total:0};
+    by[o.neighborhood].total++;
+    by[o.neighborhood][o.status==="resolved"?"resolved":"open"]++;
+  });
+  const rows=Object.entries(by).sort((a,b)=>b[1].total-a[1].total||b[1].open-a[1].open);
+  const box=$("#ranking");
+  if(!rows.length){
+    box.innerHTML=`<p class="hint">Ainda não há demandas registradas${category?" nesta categoria":""}. Conforme a cidade for registrando, o gráfico mostra de relance quais bairros mais precisam de atenção — e quais já estão sendo resolvidos.</p>`;
+    return;
+  }
+  const max=Math.max(...rows.map(([,v])=>v.total));
+  box.innerHTML=rows.map(([name,v])=>`
+    <div class="chart-row">
+      <div class="chart-label">${esc(name)}</div>
+      <div class="chart-bar" role="img" aria-label="${esc(name)}: ${v.open} em aberto, ${v.resolved} resolvidas, ${v.total} no total">
+        <div class="seg-open" style="width:${(v.open/max)*100}%"></div>
+        <div class="seg-resolved" style="width:${(v.resolved/max)*100}%"></div>
+      </div>
+      <div class="chart-total">${v.open} aberta(s) · ${v.resolved} resolvida(s) · <strong>${v.total}</strong></div>
+    </div>`).join("");
 }
 
 function renderAll(){
@@ -533,12 +614,7 @@ function renderAll(){
   document.querySelectorAll("[data-resolve]").forEach(b=>b.onclick=()=>resolveOcc(b.dataset.resolve));
   document.querySelectorAll("[data-advance]").forEach(b=>b.onclick=()=>advanceCityStatus(b.dataset.advance));
   renderMap(list);
-  const by={};
-  occurrences.forEach(o=>{ by[o.neighborhood]=by[o.neighborhood]||{open:0,resolved:0,total:0};
-    by[o.neighborhood].total++; by[o.neighborhood][o.status==="resolved"?"resolved":"open"]++; });
-  $("#ranking").innerHTML=`<table><tr><th>Bairro</th><th>Em aberto</th><th>Resolvidas</th><th>Total</th></tr>`+
-    Object.entries(by).sort((a,b)=>b[1].open-a[1].open)
-      .map(([n,v])=>`<tr><td>${esc(n)}</td><td>${v.open}</td><td>${v.resolved}</td><td>${v.total}</td></tr>`).join("")+"</table>";
+  renderNeighborhoodChart();
   renderIdeas();
   renderSummary();
 }
