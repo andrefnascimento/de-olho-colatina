@@ -21,7 +21,7 @@
 <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css">
 <link rel="stylesheet" href="https://unpkg.com/leaflet.markercluster@1.5.3/dist/MarkerCluster.css">
 <link rel="stylesheet" href="https://unpkg.com/leaflet.markercluster@1.5.3/dist/MarkerCluster.Default.css">
-<link rel="stylesheet" href="assets/style.css?v=20261214-manutencao-titulo">
+<link rel="stylesheet" href="assets/style.css?v=20261214-editar-denunciar">
 </head>
 <body>
 <div class="tricolor" aria-hidden="true"><span></span><span></span><span></span></div>
@@ -291,6 +291,8 @@
       <p class="hint">Promova um morador cadastrado a moderador ou rebaixe quem não modera mais. Cada pessoa entra com o próprio login — nada de senha compartilhada.</p>
       <div id="mod-users-list"></div>
     </div>
+    <h3>🚩 Denúncias da comunidade</h3>
+    <div id="mod-reports"><p class="hint">Carregando denúncias…</p></div>
     <h3>Demandas (incluindo ocultas)</h3>
     <div class="filters">
       <select id="mod-filter">
@@ -376,11 +378,69 @@
   </div>
 </dialog>
 
+
+<dialog id="edit-dialog" aria-labelledby="edit-dialog-title">
+  <form id="edit-form" novalidate>
+    <h3 id="edit-dialog-title">✏️ Editar minha demanda</h3>
+    <p class="hint">Corrigir é livre: contador de dias, apoios e situação na prefeitura continuam os mesmos. O card mostra o selo “editada” com a data.</p>
+    <p id="edit-error" class="form-error" role="alert" hidden></p>
+    <label class="title-field">✏️ Título da demanda
+      <input name="title" maxlength="90" autocomplete="off" required></label>
+    <label>Categoria
+      <select name="category" id="edit-category"></select></label>
+    <label>Descrição <textarea name="description" rows="3" maxlength="600"></textarea></label>
+    <label>Bairro <input name="neighborhood" list="bairros-list" autocomplete="off" required></label>
+    <label>Endereço / referência <input name="address" autocomplete="off"></label>
+    <p class="step-label">📍 Local no mapa <span class="optional">(toque ou arraste o pino para corrigir)</span></p>
+    <div id="edit-map" aria-label="Mapa para corrigir o local da demanda"></div>
+    <p class="hint" id="edit-location-note"></p>
+    <button type="button" id="edit-clear-location" class="location-alt">Remover pino exato</button>
+    <p class="step-label">📸 Fotos <span class="optional">(até 3 — a primeira é a capa)</span></p>
+    <div id="edit-photo-thumbs" class="photo-thumbs"></div>
+    <p id="edit-photo-info" class="hint" role="status"></p>
+    <div class="photo-add-row" id="edit-photo-add-row">
+      <button type="button" id="edit-photo-add" class="photo-add">📸 + adicionar foto</button>
+      <button type="button" id="edit-photo-gallery" class="photo-add-gallery">🖼️ da galeria</button>
+    </div>
+    <input type="file" id="edit-photo-input-camera" accept="image/*" capture="environment" hidden>
+    <input type="file" id="edit-photo-input-gallery" accept="image/*" hidden>
+    <div class="dialog-actions">
+      <button type="submit" class="primary big" id="edit-save">Salvar alterações</button>
+      <button type="button" id="edit-cancel">Cancelar</button>
+    </div>
+  </form>
+</dialog>
+
+<dialog id="report-dialog" aria-labelledby="report-dialog-title">
+  <form id="report-form" novalidate>
+    <h3 id="report-dialog-title">🚩 Denunciar demanda</h3>
+    <p class="hint" id="report-target"></p>
+    <p class="hint">A denúncia vai para a moderação, sem expor quem denunciou. Conteúdo ofensivo, acusação a pessoa, foto com rosto/placa ou spam é ocultado com motivo registrado.</p>
+    <p id="report-error" class="form-error" role="alert" hidden></p>
+    <label>Motivo
+      <select name="reason" id="report-reason" required>
+        <option value="">Escolha o motivo…</option>
+        <option>Conteúdo ofensivo ou obsceno</option>
+        <option>Acusação a pessoa ou exposição de dados</option>
+        <option>Foto com rosto ou placa</option>
+        <option>Spam ou propaganda</option>
+        <option>Informação falsa ou fora do projeto</option>
+        <option>Sou o autor e peço ocultação/remoção</option>
+        <option>Outro motivo</option>
+      </select></label>
+    <label>Detalhes (opcional) <textarea name="details" rows="3" maxlength="500" placeholder="Conte rapidinho o que está errado"></textarea></label>
+    <div class="dialog-actions">
+      <button type="submit" class="primary big" id="report-submit">Enviar denúncia</button>
+      <button type="button" id="report-cancel">Cancelar</button>
+    </div>
+  </form>
+</dialog>
+
 <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
 <script src="https://unpkg.com/leaflet.markercluster@1.5.3/dist/leaflet.markercluster.js"></script>
 <script src="https://unpkg.com/leaflet.heat@0.2.0/dist/leaflet-heat.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
-<script src="assets/config.js?v=20261214-manutencao-titulo"></script>
-<script src="assets/app.js?v=20261214-manutencao-titulo"></script>
+<script src="assets/config.js?v=20261214-editar-denunciar"></script>
+<script src="assets/app.js?v=20261214-editar-denunciar"></script>
 </body>
 </html>

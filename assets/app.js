@@ -84,6 +84,17 @@ const isModerator = () => userRole==="master" || userRole==="moderador";
 // demanda e pode excluir a própria. No modo local, o autor é o e-mail.
 const isOwnOccurrence = o => !!user && !o.example &&
   (o.authorId===user.id || (!!o.authorEmail && o.authorEmail===user.email));
+// Excluir pelo autor só no começo (14/12/2026): menos de 24h E zero
+// apoios. Depois a demanda é patrimônio da comunidade: corrigir é
+// editar (livre); sair do ar é pela moderação, com motivo registrado.
+const canDeleteOwn = o => isOwnOccurrence(o) &&
+  (Date.now()-o.createdAt) < DAY && (o.supports||0)===0;
+function editedLabel(o){
+  if(!o.editedAt || o.editedAt<=o.createdAt+60000) return "";
+  const d=new Date(o.editedAt);
+  const dd=String(d.getDate()).padStart(2,"0"), mm=String(d.getMonth()+1).padStart(2,"0");
+  return `✏️ editada em ${dd}/${mm}`;
+}
 // Demanda oculta pela moderação não aparece em lista, mapa, gráfico
 // nem estatística — só no painel de moderação.
 function visibleOccurrences(){ return occurrences.filter(o=>!o.hidden); }
@@ -96,7 +107,7 @@ async function fetchRemote(){
   const [occ, sup, photos, id, votes] = await Promise.all([
     sb.from("occurrences").select("*, profiles!occurrences_author_id_fkey(display_name)").order("created_at",{ascending:false}),
     sb.from("supports").select("occurrence_id,user_id,still_there"),
-    sb.from("occurrence_photos").select("occurrence_id,storage_path,is_after_photo,created_at")
+    sb.from("occurrence_photos").select("*")
       .order("created_at",{ascending:true}),
     sb.from("ideas").select("*, profiles!ideas_author_id_fkey(display_name)").order("created_at",{ascending:false}),
     sb.from("idea_votes").select("idea_id,user_id")
@@ -109,14 +120,18 @@ async function fetchRemote(){
     // Até 3 fotos (14/12/2026): ordem de envio = ordem da galeria;
     // a primeira é a capa do card e do balão do mapa.
     const mine = photos.data.filter(x=>x.occurrence_id===o.id)
-      .sort((a,b)=>String(a.created_at).localeCompare(String(b.created_at))
+      .sort((a,b)=>((a.sort_order??999)-(b.sort_order??999))
+        || String(a.created_at).localeCompare(String(b.created_at))
         || a.storage_path.localeCompare(b.storage_path));
     const gallery = mine.filter(x=>!x.is_after_photo).map(x=>photoUrl(x.storage_path));
+    const photoItems = mine.filter(x=>!x.is_after_photo)
+      .map(x=>({path:x.storage_path,url:photoUrl(x.storage_path)}));
     const ph = gallery[0]||null;
     const photoPaths = mine.map(x=>x.storage_path);
     return { id:o.id, example:false, category:o.category, title:o.title,
       description:o.description||"", neighborhood:o.neighborhood, address:o.address||"",
-      photo:ph, photos:gallery, createdAt:Date.parse(o.created_at),
+      photo:ph, photos:gallery, photoItems, createdAt:Date.parse(o.created_at),
+      editedAt:o.edited_at?Date.parse(o.edited_at):null,
       supports:mySup.length, supportedBy:mySup.map(x=>x.user_id),
       cityStatus:o.city_status||"deolho", protocol:o.protocol||"",
       forwardedAt:o.forwarded_at?Date.parse(o.forwarded_at):null,
@@ -239,6 +254,10 @@ function restoreAfterLogin(){
     return;
   }
   if(dest && dest!=="inicio" && user) showScreen(dest);
+  let pendingReport=null;
+  try{ pendingReport=sessionStorage.getItem("deolho.pendingReport");
+    sessionStorage.removeItem("deolho.pendingReport"); }catch(e){}
+  if(pendingReport && user) setTimeout(()=>openReport(pendingReport),350);
 }
 function showAuthErrorFromUrl(){
   const q=new URLSearchParams(location.search);
@@ -280,7 +299,7 @@ function renderAuth(){
     const modBtn=$("#open-moderation");
     if(modBtn) modBtn.onclick=()=>showScreen("moderacao");
     $("#logout").onclick=async()=>{ if(REMOTE) await sb.auth.signOut();
-      user=null;userRole=null;modUsers=[];modLog=[];localStorage.removeItem(LS_USER);
+      user=null;userRole=null;modUsers=[];modLog=[];modReports=[];localStorage.removeItem(LS_USER);
       if(currentScreen==="moderacao") showScreen("inicio"); renderAll(); };
     $("#register-hint").textContent="Você está logado: pode registrar, apoiar e confirmar demandas.";
   } else {
@@ -1010,12 +1029,15 @@ $("#occurrence-form").addEventListener("submit",(ev)=>{
         showFormError("Não consegui registrar agora ("+error.message+"). Seu rascunho continua salvo — tente de novo.");
         saveDraft(); return; }
       let photosFailed=0;
-      for(const p of regPhotos){
+      for(let i=0;i<regPhotos.length;i++){
+        const p=regPhotos[i];
         if(!p.blob){ photosFailed++; continue; }
         const path=await uploadPhoto(p.blob,"occurrences",true);
         if(!path){ photosFailed++; continue; }
-        const {error:phErr}=await sb.from("occurrence_photos")
-          .insert({occurrence_id:data.id,storage_path:path});
+        let {error:phErr}=await sb.from("occurrence_photos")
+          .insert({occurrence_id:data.id,storage_path:path,sort_order:i});
+        if(phErr) ({error:phErr}=await sb.from("occurrence_photos")
+          .insert({occurrence_id:data.id,storage_path:path}));
         if(phErr) photosFailed++;
       }
       if(photosFailed) alert(photosFailed+" foto(s) não subiram, mas a demanda foi registrada. Dá para excluir e registrar de novo se a foto for essencial.");
@@ -1108,6 +1130,10 @@ async function advanceCityStatus(id){
 async function deleteOwnOccurrence(id){
   if(!requireLogin()) return;
   const o=occurrences.find(x=>x.id===id); if(!o||!isOwnOccurrence(o)) return;
+  if(!canDeleteOwn(o)){
+    alert("Esta demanda já passou do começo (24h ou já tem apoios), então não pode ser excluída direto. Para corrigir, use “Editar minha demanda”; para tirar do ar, peça ocultação à moderação no card.");
+    return;
+  }
   if(!confirm(`Excluir a sua demanda "${o.title}"?\n\nEla sai do mapa e da lista, junto com os apoios e as fotos. Não tem desfazer — mas você pode registrar de novo.`)) return;
   if(REMOTE){
     if(o.photoPaths&&o.photoPaths.length){
@@ -1126,6 +1152,283 @@ async function deleteOwnOccurrence(id){
   occurrences=occurrences.filter(x=>x.id!==id);
   save(); renderAll();
 }
+// ---------- Editar a própria demanda (14/12/2026) ----------
+// Corrigir é livre e não perde contador, apoios nem status. O selo
+// "editada em DD/MM" deixa a correção visível para a comunidade.
+let editState=null; // {id, photos:[{path,url,blob,dataUrl}], originalPaths, lat, lng, map, marker}
+function editError(msg){
+  const el=$("#edit-error"); if(!el) return;
+  el.textContent=msg||""; el.hidden=!msg;
+}
+function renderEditPhotos(){
+  const box=$("#edit-photo-thumbs"); if(!box||!editState) return;
+  box.innerHTML=editState.photos.map((p,i)=>`
+    <figure class="photo-thumb">
+      <img src="${esc(p.url||p.dataUrl)}" alt="Foto ${i+1} da demanda">
+      ${i===0?`<span class="photo-cover-badge">capa</span>`:""}
+      <button type="button" class="photo-thumb-remove" data-edit-remove-photo="${i}"
+        aria-label="Remover foto ${i+1}">✕</button>
+      ${i>0?`<button type="button" class="photo-cover-btn" data-edit-cover-photo="${i}">Tornar capa</button>`:""}
+    </figure>`).join("");
+  box.querySelectorAll("[data-edit-remove-photo]").forEach(b=>b.onclick=()=>{
+    editState.photos.splice(Number(b.dataset.editRemovePhoto),1); renderEditPhotos(); });
+  box.querySelectorAll("[data-edit-cover-photo]").forEach(b=>b.onclick=()=>{
+    const [ph]=editState.photos.splice(Number(b.dataset.editCoverPhoto),1);
+    editState.photos.unshift(ph); renderEditPhotos(); });
+  const n=editState.photos.length;
+  $("#edit-photo-info").textContent=n
+    ?`${n} de ${MAX_PHOTOS} foto(s) — a primeira é a capa do card e do mapa.${n>=MAX_PHOTOS?" Limite atingido.":""}`
+    :"Sem foto por enquanto — dá para adicionar até 3.";
+  $("#edit-photo-add-row").hidden=n>=MAX_PHOTOS;
+}
+function setEditLocation(lat,lng){
+  if(!editState) return;
+  editState.lat=lat; editState.lng=lng;
+  const note=$("#edit-location-note");
+  if(lat==null||lng==null){
+    if(editState.marker&&editState.map){ editState.map.removeLayer(editState.marker); editState.marker=null; }
+    if(note) note.textContent="Sem pino exato: o mapa usa o centro aproximado do bairro. Toque no mapa para marcar o ponto certo.";
+    return;
+  }
+  if(note) note.textContent="✅ Pino exato marcado. Arraste ou toque em outro ponto para corrigir.";
+  if(editState.map){
+    if(!editState.marker){
+      editState.marker=L.marker([lat,lng],{draggable:true}).addTo(editState.map)
+        .bindPopup("Local do problema — arraste para corrigir");
+      editState.marker.on("dragend",()=>{ const p=editState.marker.getLatLng();
+        setEditLocation(p.lat,p.lng); });
+    } else editState.marker.setLatLng([lat,lng]);
+  }
+}
+function openEditOccurrence(id){
+  if(!requireLogin()) return;
+  const o=occurrences.find(x=>x.id===id);
+  if(!o||!isOwnOccurrence(o)) return;
+  const form=$("#edit-form"); if(!form) return;
+  const catSel=$("#edit-category");
+  const cats=[...new Set([...Object.keys(CATEGORY_ICONS),o.category])];
+  catSel.innerHTML=cats.map(c=>`<option ${c===o.category?"selected":""}>${esc(c)}</option>`).join("");
+  form.elements.title.value=o.title||"";
+  form.elements.description.value=o.description||"";
+  form.elements.neighborhood.value=o.neighborhood||"";
+  form.elements.address.value=o.address||"";
+  const items=(o.photoItems&&o.photoItems.length?o.photoItems
+    :(o.photos||[]).map(url=>({path:null,url}))).slice(0,MAX_PHOTOS);
+  editState={id:o.id,
+    photos:items.map(p=>({path:p.path||null,url:p.url,blob:null,dataUrl:null})),
+    originalPaths:(o.photoPaths||[]).slice(),
+    lat:(o.lat!=null?o.lat:null), lng:(o.lng!=null?o.lng:null),
+    map:null, marker:null};
+  editError("");
+  renderEditPhotos();
+  const dlg=$("#edit-dialog");
+  if(typeof dlg.showModal==="function"){ if(!dlg.open) dlg.showModal(); }
+  else dlg.setAttribute("open","");
+  // Mapa dentro do diálogo: inicializa depois de abrir e corrige o tamanho.
+  setTimeout(()=>{
+    if(typeof L==="undefined"){ setEditLocation(editState.lat,editState.lng); return; }
+    const center=(editState.lat!=null&&editState.lng!=null)
+      ?[editState.lat,editState.lng]
+      :(occurrenceCoords(o)||[-19.529,-40.636]);
+    if(!editState.map){
+      editState.map=L.map("edit-map").setView(center,16);
+      L.tileLayer("https://tile.openstreetmap.org/{z}/{x}/{y}.png",{attribution:"© OpenStreetMap"}).addTo(editState.map);
+      editState.map.on("click",e=>setEditLocation(e.latlng.lat,e.latlng.lng));
+    } else editState.map.setView(center,Math.max(editState.map.getZoom(),16));
+    editState.map.invalidateSize();
+    setEditLocation(editState.lat,editState.lng);
+  },80);
+}
+function closeEditDialog(){
+  const dlg=$("#edit-dialog"); if(!dlg) return;
+  if(typeof dlg.close==="function"&&dlg.open) dlg.close();
+  else dlg.removeAttribute("open");
+}
+async function handleEditPhotoFile(file){
+  if(!file||!file.size||!editState||editState.photos.length>=MAX_PHOTOS) return;
+  $("#edit-photo-info").textContent="Preparando a foto…";
+  try{
+    const {blob,dataUrl}=await compressPhoto(file);
+    editState.photos.push({path:null,url:null,blob,dataUrl});
+  }catch(e){
+    const dataUrl=await new Promise(r=>{ const fr=new FileReader();
+      fr.onload=()=>r(fr.result); fr.onerror=()=>r(null);
+      fr.readAsDataURL(file); });
+    if(dataUrl) editState.photos.push({path:null,url:null,blob:file,dataUrl});
+  }
+  renderEditPhotos();
+}
+async function saveEditOccurrence(ev){
+  ev.preventDefault();
+  if(!editState) return;
+  const o=occurrences.find(x=>x.id===editState.id);
+  if(!o||!isOwnOccurrence(o)){ closeEditDialog(); return; }
+  const form=ev.target; const f=new FormData(form);
+  const title=String(f.get("title")||"").trim();
+  const category=String(f.get("category")||"").trim();
+  const neighborhood=String(f.get("neighborhood")||"").trim();
+  if(!title){ editError("O título não pode ficar vazio — é como o vizinho reconhece a demanda."); form.elements.title.focus(); return; }
+  if(!category){ editError("Escolha a categoria da demanda."); return; }
+  if(!neighborhood){ editError("O bairro não pode ficar vazio."); form.elements.neighborhood.focus(); return; }
+  const patch={title,category,
+    description:String(f.get("description")||"").trim(),
+    neighborhood,address:String(f.get("address")||"").trim(),
+    latitude:editState.lat,longitude:editState.lng};
+  const btn=$("#edit-save");
+  btn.disabled=true; btn.textContent="Salvando…";
+  const done=()=>{ btn.disabled=false; btn.textContent="Salvar alterações"; };
+  try{
+    if(REMOTE){
+      // Sobe as fotos novas primeiro: se falhar, nada muda na demanda.
+      for(const p of editState.photos){
+        if(p.path||!p.blob) continue;
+        const path=await uploadPhoto(p.blob,"occurrences",true);
+        if(!path) throw new Error("uma foto nova não subiu. Tente de novo — nada foi alterado ainda.");
+        p.path=path; p.url=photoUrl(path);
+      }
+      // edited_at marca o selo; sem a coluna (SQL pendente), salva sem ela.
+      let res=await sb.from("occurrences")
+        .update({...patch,edited_at:new Date().toISOString()})
+        .eq("id",o.id).select("id");
+      if(res.error && /edited_at/i.test(res.error.message||""))
+        res=await sb.from("occurrences").update(patch).eq("id",o.id).select("id");
+      if(res.error) throw new Error(res.error.message);
+      if(!res.data||!res.data.length)
+        throw new Error("o banco não confirmou a edição. Recarregue a página e tente de novo.");
+      // Fotos: apaga as removidas, grava as novas e a ordem (capa = 1ª).
+      const finalPaths=editState.photos.map(p=>p.path).filter(Boolean);
+      const removedPaths=editState.originalPaths.filter(path=>
+        finalPaths.indexOf(path)===-1 &&
+        (o.photoItems||[]).some(p=>p.path===path));
+      let photoWarning="";
+      if(removedPaths.length){
+        await sb.from("occurrence_photos").delete()
+          .eq("occurrence_id",o.id).in("storage_path",removedPaths);
+        const {error:stErr}=await sb.storage.from("occurrence-photos").remove(removedPaths);
+        if(stErr) console.error("Foto removida não apagou do Storage:",stErr.message);
+      }
+      for(let i=0;i<editState.photos.length;i++){
+        const p=editState.photos[i]; if(!p.path) continue;
+        const isNew=editState.originalPaths.indexOf(p.path)===-1;
+        if(isNew){
+          let {error}=await sb.from("occurrence_photos")
+            .insert({occurrence_id:o.id,storage_path:p.path,sort_order:i});
+          if(error) ({error}=await sb.from("occurrence_photos")
+            .insert({occurrence_id:o.id,storage_path:p.path}));
+          if(error) photoWarning="A demanda foi salva, mas uma foto não entrou na galeria ("+error.message+").";
+        }else{
+          // Sem sort_order/policy (SQL pendente), a ordem antiga fica —
+          // degrada sem quebrar a edição.
+          const {error}=await sb.from("occurrence_photos")
+            .update({sort_order:i})
+            .eq("occurrence_id",o.id).eq("storage_path",p.path);
+          if(error) console.warn("Ordem da foto não gravou (SQL pendente?):",error.message);
+        }
+      }
+      closeEditDialog(); editState=null; done();
+      await fetchRemote();
+      alert(photoWarning||"Demanda atualizada ✓ Contador, apoios e situação continuam os mesmos.");
+      return;
+    }
+    // Modo local (demonstração): atualiza no aparelho.
+    Object.assign(o,patch,{lat:patch.latitude,lng:patch.longitude,
+      locExact:patch.latitude!=null,editedAt:Date.now(),
+      photos:editState.photos.map(p=>p.dataUrl||p.url),
+      photo:editState.photos.length?(editState.photos[0].dataUrl||editState.photos[0].url):null});
+    save(); closeEditDialog(); editState=null; done(); renderAll();
+    alert("Demanda atualizada ✓");
+  }catch(e){
+    done();
+    editError("Não consegui salvar: "+(e.message||e));
+  }
+}
+(function initEditDialog(){
+  const form=$("#edit-form"); if(!form) return;
+  form.addEventListener("submit",saveEditOccurrence);
+  $("#edit-cancel").onclick=()=>{ closeEditDialog(); editState=null; };
+  $("#edit-photo-add").onclick=()=>$("#edit-photo-input-camera").click();
+  $("#edit-photo-gallery").onclick=()=>$("#edit-photo-input-gallery").click();
+  ["edit-photo-input-camera","edit-photo-input-gallery"].forEach(id=>{
+    document.getElementById(id).addEventListener("change",ev=>{
+      handleEditPhotoFile(ev.target.files&&ev.target.files[0]); ev.target.value="";
+    });
+  });
+  $("#edit-clear-location").onclick=()=>setEditLocation(null,null);
+})();
+
+// ---------- Denunciar demanda (14/12/2026) ----------
+// Filtro em camadas: termos de uso na entrada, denúncia de qualquer
+// morador no meio, moderação oculta com motivo registrado.
+let reportState=null; // {id}
+function reportError(msg){
+  const el=$("#report-error"); if(!el) return;
+  el.textContent=msg||""; el.hidden=!msg;
+}
+function openReport(id,presetReason){
+  const o=occurrences.find(x=>x.id===id);
+  if(!o||o.example) return;
+  if(!user){
+    try{ sessionStorage.setItem("deolho.pendingReport",id); }catch(e){}
+    requireLogin();
+    return;
+  }
+  reportState={id};
+  const form=$("#report-form"); form.reset();
+  if(presetReason) form.elements.reason.value=presetReason;
+  $("#report-target").textContent=`Demanda: “${o.title}” — ${o.neighborhood}`;
+  reportError("");
+  const dlg=$("#report-dialog");
+  if(typeof dlg.showModal==="function"){ if(!dlg.open) dlg.showModal(); }
+  else dlg.setAttribute("open","");
+}
+function closeReportDialog(){
+  const dlg=$("#report-dialog"); if(!dlg) return;
+  if(typeof dlg.close==="function"&&dlg.open) dlg.close();
+  else dlg.removeAttribute("open");
+}
+async function submitReport(ev){
+  ev.preventDefault();
+  if(!reportState||!user) return;
+  const f=new FormData(ev.target);
+  const reason=String(f.get("reason")||"").trim();
+  const details=String(f.get("details")||"").trim();
+  if(!reason){ reportError("Escolha o motivo da denúncia."); return; }
+  const btn=$("#report-submit");
+  btn.disabled=true; btn.textContent="Enviando…";
+  const done=()=>{ btn.disabled=false; btn.textContent="Enviar denúncia"; };
+  if(REMOTE){
+    const {error}=await sb.from("reports").insert({
+      occurrence_id:reportState.id,reporter_id:user.id,
+      reason,details:details||null});
+    done();
+    if(error){
+      const msg=error.message||"";
+      if(/reports|relation|does not exist|schema cache/i.test(msg))
+        reportError("A denúncia ainda não foi ativada no banco (falta rodar o script supabase/editar-denuncias.sql). Avise a equipe pelo Instagram @deolhocolatina, por favor.");
+      else if(/duplicate|unique/i.test(msg))
+        reportError("Você já denunciou esta demanda e ela está na fila da moderação. Obrigado por avisar!");
+      else reportError("Não consegui enviar a denúncia: "+msg);
+      return;
+    }
+    closeReportDialog(); reportState=null;
+    alert("Denúncia enviada para a moderação ✓ Obrigado por cuidar da cidade.");
+    if(isModerator()) fetchModerationData();
+    return;
+  }
+  // Modo local: guarda no aparelho.
+  const reports=load("deolho.reports.v1",[]);
+  reports.push({occurrence_id:reportState.id,reason,details,
+    status:"pendente",created_at:new Date().toISOString()});
+  localStorage.setItem("deolho.reports.v1",JSON.stringify(reports));
+  done(); closeReportDialog(); reportState=null;
+  alert("Denúncia registrada ✓ Obrigado por cuidar da cidade.");
+}
+(function initReportDialog(){
+  const form=$("#report-form"); if(!form) return;
+  form.addEventListener("submit",submitReport);
+  $("#report-cancel").onclick=()=>{ closeReportDialog(); reportState=null; };
+})();
+
 function cityStatusHtml(o){
   if(o.status==="resolved") return `<p class="hint">✅ Resolvida${o.protocol?" · protocolo "+esc(o.protocol):""}</p>`;
   const st=CITY_STATUS[o.cityStatus]||CITY_STATUS.deolho;
@@ -1628,7 +1931,8 @@ function renderAll(){
       <p><span class="badge">${esc(o.category)}</span>
       ${o.example?`<span class="badge example">EXEMPLO</span>`:""}
       ${o.status==="open"&&prio.has(o.id)?`<span class="badge priority">⭐ Prioritária p/ lote</span>`:""}
-      ${o.status==="resolved"?`<span class="badge resolved">Resolvida</span>`:""}</p>
+      ${o.status==="resolved"?`<span class="badge resolved">Resolvida</span>`:""}
+      ${editedLabel(o)?`<span class="badge edited">${editedLabel(o)}</span>`:""}</p>
       <h3>${esc(o.title)}</h3>
       <p><strong>${esc(o.neighborhood)}</strong>${o.address?" — "+esc(o.address):""}</p>
       <p class="days">${o.status==="resolved"?`Resolvida após ${daysOpen(o)} dia(s)`:`${daysOpen(o)} dia(s) em aberto`}</p>
@@ -1650,12 +1954,18 @@ function renderAll(){
       </details>
       ${(user&&(o.authorId===user.id||o.authorEmail===user.email||isModerator()))&&o.status==="open"?`<button data-resolve="${o.id}">Marcar resolvida</button>`:""}
       ${(user&&(o.authorId===user.id||o.authorEmail===user.email||isModerator()))&&o.status==="open"&&o.cityStatus!=="respondida"?`<button data-advance="${o.id}">Avançar situação na prefeitura</button>`:""}
-      ${isOwnOccurrence(o)?`<button class="danger-btn" data-delete-own="${o.id}">🗑️ Excluir minha demanda</button>`:""}
+      ${isOwnOccurrence(o)?`<button data-edit-own="${o.id}">✏️ Editar minha demanda</button>`:""}
+      ${canDeleteOwn(o)?`<button class="danger-btn" data-delete-own="${o.id}">🗑️ Excluir minha demanda</button>`:""}
+      ${isOwnOccurrence(o)&&!canDeleteOwn(o)?`<p class="hint own-delete-note">Depois dos apoios e do contador andando, a demanda não some pela mão de uma pessoa só: para corrigir, use Editar; para tirar do ar, peça à moderação.</p>
+      <button class="report-btn" data-report="${o.id}" data-report-reason="Sou o autor e peço ocultação/remoção">Pedir ocultação à moderação</button>`:""}
+      ${!o.example&&!isOwnOccurrence(o)?`<button class="report-btn" data-report="${o.id}">🚩 Denunciar</button>`:""}
     </article>`).join(""):`<p class="hint">Nenhuma demanda neste filtro.</p>`;
   document.querySelectorAll("#occurrences [data-support]").forEach(b=>b.onclick=()=>support(b.dataset.support));
   document.querySelectorAll("[data-resolve]").forEach(b=>b.onclick=()=>resolveOcc(b.dataset.resolve));
   document.querySelectorAll("[data-advance]").forEach(b=>b.onclick=()=>advanceCityStatus(b.dataset.advance));
   document.querySelectorAll("[data-delete-own]").forEach(b=>b.onclick=()=>deleteOwnOccurrence(b.dataset.deleteOwn));
+  document.querySelectorAll("[data-edit-own]").forEach(b=>b.onclick=()=>openEditOccurrence(b.dataset.editOwn));
+  document.querySelectorAll("[data-report]").forEach(b=>b.onclick=()=>openReport(b.dataset.report,b.dataset.reportReason));
   document.querySelectorAll("[data-gallery]").forEach(g=>{
     const track=g.querySelector(".photo-gallery-track");
     const counter=g.querySelector(".gallery-counter");
@@ -1683,6 +1993,8 @@ const CATEGORIES = ["Buraco na via","Iluminação pública","Limpeza / lixo",
   "Esgoto / água","Mato alto / poda","Calçada","Manutenção / reparo","Outro"];
 let modUsers = [];   // só master: lista de usuários e papéis
 let modLog = [];     // histórico de moderação
+let modReports = []; // fila de denúncias (tabela reports)
+let modReportsUnavailable = false; // SQL de denúncias ainda não rodado
 let modLoading = false;
 
 async function logModeration(action, o, reason, details, targetUserId){
@@ -1703,6 +2015,11 @@ async function fetchModerationData(){
       .select("*, profiles!moderation_log_actor_id_fkey(display_name)")
       .order("created_at",{ascending:false}).limit(50);
     if(!logErr && log) modLog = log;
+    const {data:reports, error:repErr} = await sb.from("reports")
+      .select("*, profiles!reports_reporter_id_fkey(display_name)")
+      .order("created_at",{ascending:false}).limit(100);
+    if(repErr){ modReportsUnavailable=true; modReports=[]; }
+    else { modReportsUnavailable=false; modReports=reports||[]; }
     if(userRole==="master"){
       const {data:users, error:usersErr} = await sb.rpc("list_users_for_master");
       if(!usersErr && users) modUsers = users;
@@ -1813,6 +2130,29 @@ const MOD_ACTION_LABEL = {
   rebaixar_moderador:"↩️ Rebaixou a morador"
 };
 
+async function resolveReport(reportId,status){
+  if(!isModerator()) return;
+  const r=modReports.find(x=>x.id===reportId); if(!r) return;
+  const {error}=await sb.from("reports")
+    .update({status,resolved_at:new Date().toISOString(),resolved_by:user.id})
+    .eq("id",reportId);
+  if(remoteError(error,"Não consegui atualizar a denúncia")) return;
+  const o=occurrences.find(x=>x.id===r.occurrence_id);
+  await logModeration("editar",o||null,
+    status==="resolvida"?"Denúncia resolvida":"Denúncia ignorada",
+    {denuncia:reportId,motivo_denuncia:r.reason,status_denuncia:status});
+  await fetchModerationData();
+}
+async function hideFromReport(reportId){
+  const r=modReports.find(x=>x.id===reportId); if(!r||!isModerator()) return;
+  const o=occurrences.find(x=>x.id===r.occurrence_id);
+  if(!o){ alert("Esta demanda não está mais na lista (pode já ter sido removida). Marque a denúncia como resolvida."); return; }
+  if(o.hidden){ await resolveReport(reportId,"resolvida"); return; }
+  await toggleHidden(o.id); // pede motivo e registra no histórico
+  const after=occurrences.find(x=>x.id===r.occurrence_id);
+  if(after&&after.hidden) await resolveReport(reportId,"resolvida");
+}
+
 function renderModeration(){
   const nav=document.getElementById("mod-nav");
   if(nav) nav.hidden=!isModerator();
@@ -1844,6 +2184,41 @@ function renderModeration(){
         : `<p class="hint">Carregando usuários… (se não carregar, confira se o script supabase/moderacao.sql já foi rodado)</p>`;
       document.querySelectorAll("[data-promote]").forEach(b=>b.onclick=()=>setUserRole(b.dataset.promote,true));
       document.querySelectorAll("[data-demote]").forEach(b=>b.onclick=()=>setUserRole(b.dataset.demote,false));
+    }
+  }
+
+  // Fila de denúncias da comunidade
+  const reportsBox=document.getElementById("mod-reports");
+  if(reportsBox){
+    if(modReportsUnavailable){
+      reportsBox.innerHTML=`<p class="hint">⚠️ A fila de denúncias ainda não foi ativada no banco: rode o script <strong>supabase/editar-denuncias.sql</strong> no SQL Editor do Supabase. Até lá, o botão Denunciar avisa o morador com elegância.</p>`;
+    }else{
+      const pending=modReports.filter(r=>r.status==="pendente");
+      const done=modReports.filter(r=>r.status!=="pendente").slice(0,10);
+      const reportHtml=r=>{
+        const o=occurrences.find(x=>x.id===r.occurrence_id);
+        return `<article class="card mod-card report-card">
+          <p><span class="badge ${r.status==="pendente"?"hidden-badge":"resolved"}">${r.status==="pendente"?"🚩 Pendente":r.status==="resolvida"?"✓ Resolvida":"Ignorada"}</span>
+          ${o&&o.hidden?`<span class="badge hidden-badge">Demanda OCULTA</span>`:""}</p>
+          <h3>${esc(o?o.title:"(demanda removida)")}</h3>
+          ${o?`<p><strong>${esc(o.neighborhood)}</strong>${o.address?" — "+esc(o.address):""} · registrado por ${esc(o.author)}</p>`:""}
+          <p><strong>Motivo:</strong> ${esc(r.reason)}</p>
+          ${r.details?`<p>${esc(r.details)}</p>`:""}
+          <p class="hint">Denunciado por ${esc(r.profiles?.display_name||"morador")} · ${new Date(r.created_at).toLocaleString("pt-BR")}</p>
+          ${r.status==="pendente"?`<div class="mod-actions">
+            ${o&&!o.hidden?`<button type="button" data-report-hide="${r.id}">🙈 Ocultar demanda</button>`:""}
+            <button type="button" data-report-resolve="${r.id}">✓ Marcar resolvida</button>
+            <button type="button" data-report-ignore="${r.id}">Ignorar</button>
+          </div>`:""}
+        </article>`;
+      };
+      reportsBox.innerHTML=(pending.length
+        ? pending.map(reportHtml).join("")
+        : `<p class="hint">Nenhuma denúncia pendente. 🎉</p>`)
+        +(done.length?`<details><summary>Denúncias já tratadas (${done.length})</summary>${done.map(reportHtml).join("")}</details>`:"");
+      reportsBox.querySelectorAll("[data-report-hide]").forEach(b=>b.onclick=()=>hideFromReport(b.dataset.reportHide));
+      reportsBox.querySelectorAll("[data-report-resolve]").forEach(b=>b.onclick=()=>resolveReport(b.dataset.reportResolve,"resolvida"));
+      reportsBox.querySelectorAll("[data-report-ignore]").forEach(b=>b.onclick=()=>resolveReport(b.dataset.reportIgnore,"ignorada"));
     }
   }
 
