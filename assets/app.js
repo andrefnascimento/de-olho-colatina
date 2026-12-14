@@ -159,6 +159,30 @@ function renderAuth(){
   }
 }
 function requireLogin(){ if(user) return true; $("#login-dialog").showModal(); return false; }
+function renderStats(){
+  const box=$("#city-stats"); if(!box) return;
+  const open=occurrences.filter(o=>o.status==="open").length;
+  const resolved=occurrences.filter(o=>o.status==="resolved").length;
+  const votes=ideas.reduce((a,i)=>a+i.votes,0);
+  box.innerHTML=`
+    <div class="stat"><strong>${open}</strong><span>demandas em aberto</span></div>
+    <div class="stat"><strong>${resolved}</strong><span>resolvidas</span></div>
+    <div class="stat"><strong>${ideas.length}</strong><span>ideias · ${votes} voto(s)</span></div>`;
+}
+function activateTab(name){
+  document.querySelectorAll("[data-tab]").forEach(b=>b.classList.toggle("active",b.dataset.tab===name));
+  ["demandas","ideias","resumo"].forEach(t=>{ $("#tab-"+t).hidden = t!==name; });
+}
+document.querySelectorAll("[data-nav]").forEach(btn=>{
+  btn.onclick=()=>{
+    const target=btn.dataset.nav;
+    activateTab(target==="ideias"?"ideias":"demandas");
+    if(target!=="ideias") renderAll();
+    const el=document.getElementById(target==="ideias"?"tab-ideias":target);
+    if(el) el.scrollIntoView({behavior:"smooth",block:"start"});
+    if(map) setTimeout(()=>map.invalidateSize(),350);
+  };
+});
 
 $("#google-login").onclick=async()=>{
   if(!REMOTE){ $("#google-note").hidden=false; return; }
@@ -192,8 +216,7 @@ $("#login-form").addEventListener("submit",async(ev)=>{
 // ---------- Abas ----------
 document.querySelectorAll("[data-tab]").forEach(btn=>{
   btn.onclick=()=>{
-    document.querySelectorAll("[data-tab]").forEach(b=>b.classList.toggle("active",b===btn));
-    ["demandas","ideias","resumo"].forEach(t=>{ $("#tab-"+t).hidden = t!==btn.dataset.tab; });
+    activateTab(btn.dataset.tab);
     if(btn.dataset.tab==="demandas") renderAll();
   };
 });
@@ -579,6 +602,7 @@ function renderNeighborhoodChart(){
 
 function renderAll(){
   renderAuth();
+  renderStats();
   const cats=[...new Set(occurrences.map(o=>o.category))];
   const sel=$("#filter-category"); const cur=sel.value;
   sel.innerHTML=`<option value="">Todas as categorias</option>`+cats.map(c=>`<option ${c===cur?"selected":""}>${esc(c)}</option>`).join("");
@@ -600,13 +624,15 @@ function renderAll(){
       ${o.status==="open"&&prio.has(o.id)?`<span class="badge priority">⭐ Prioritária p/ lote</span>`:""}
       ${o.status==="resolved"?`<span class="badge resolved">Resolvida</span>`:""}</p>
       <h3>${esc(o.title)}</h3>
-      <p>${esc(o.description)}</p>
       <p><strong>${esc(o.neighborhood)}</strong>${o.address?" — "+esc(o.address):""}</p>
       <p class="days">${o.status==="resolved"?`Resolvida após ${daysOpen(o)} dia(s)`:`${daysOpen(o)} dia(s) em aberto`}</p>
+      <button data-support="${o.id}">Eu também vi (${o.supports})</button>
+      <details><summary>Ver detalhes</summary>
+      <p>${esc(o.description)}</p>
       <p class="hint">Registrado por ${esc(o.author)} · ${ago(o.createdAt)}</p>
       ${cityStatusHtml(o)}
       ${o.status==="open"&&o.lastConfirmedAt?`<p class="hint">Morador confirmou que ainda está assim: ${ago(o.lastConfirmedAt)}</p>`:""}
-      <button data-support="${o.id}">Eu também vi (${o.supports})</button>
+      </details>
       ${o.status==="open"?`<button data-resolve="${o.id}">Marcar resolvida</button>`:""}
       ${o.status==="open"&&o.cityStatus!=="respondida"?`<button data-advance="${o.id}">Avançar situação na prefeitura</button>`:""}
     </article>`).join(""):`<p class="hint">Nenhuma demanda neste filtro.</p>`;

@@ -59,3 +59,38 @@ dialog::backdrop{background:rgba(23,50,74,.45)}
 .chart-total{color:var(--muted);font-size:.92rem;white-space:nowrap}
 @media(prefers-color-scheme:dark){.chart-bar{background:#0d2233}}
 @media(max-width:560px){.chart-row{grid-template-columns:1fr;gap:.2rem}.chart-total{white-space:normal}}
+
+/* Layout 13/12/2026: mapa em destaque, Cristo no topo, menu de app */
+html{scroll-behavior:smooth}
+.topbar{position:sticky;top:0;z-index:1000;display:flex;align-items:center;justify-content:space-between;gap:1rem;padding:.35rem clamp(.8rem,4vw,2rem);background:linear-gradient(90deg,#dff2fd,#fff 55%,#ffe3ee);border-bottom:2px solid var(--border)}
+.topbar-brand{display:grid;line-height:1.15}.topbar-brand strong{font-size:1.15rem}.topbar-brand span{color:var(--rosa);font-weight:700;font-size:.85rem}
+.cristo{height:64px;width:min(320px,52vw);border-radius:12px;flex:0 1 auto}
+.hero{padding:1.2rem clamp(1rem,5vw,4rem)}
+.mascot{flex-basis:150px}
+.city-stats{display:flex;gap:.6rem;flex-wrap:wrap;margin:.8rem 0}
+.city-stats .stat{background:#fff;border:1px solid var(--border);border-radius:14px;padding:.55rem .9rem;text-align:center;min-width:96px}
+.city-stats .stat strong{display:block;font-size:1.5rem;color:var(--rosa);line-height:1}
+.city-stats .stat span{font-size:.82rem;color:var(--muted);font-weight:700}
+button.big{font-size:1.05rem;padding:.8rem 1.4rem}
+.how summary{cursor:pointer;font-weight:700;color:var(--celeste-dark);margin:.4rem 0}
+.map-panel{padding:.8rem}.map-panel h2{margin:.2rem .4rem}
+#map{height:min(62vh,520px);min-height:340px}
+section[id]{scroll-margin-top:84px}
+.cards{grid-template-columns:repeat(auto-fill,minmax(250px,1fr));gap:.7rem}
+.card{padding:.75rem}.card h3{margin:.35rem 0}.card p{margin:.35rem 0}
+.card img{height:110px}
+.card details summary{cursor:pointer;font-weight:700;color:var(--celeste-dark);margin:.4rem 0}
+.bottom-nav{display:none}
+@media(max-width:720px){
+  body{padding-bottom:76px}
+  .cristo{height:52px}
+  .hero{gap:.6rem;padding-top:.8rem}.hero h1{font-size:1.9rem}.mascot{flex-basis:110px}
+  .city-stats .stat{flex:1;min-width:0;padding:.45rem .3rem}
+  #map{height:56vh;min-height:320px}
+  .bottom-nav{display:grid;grid-template-columns:repeat(4,1fr);position:fixed;left:0;right:0;bottom:0;z-index:1001;background:var(--card);border-top:2px solid var(--border);padding:.35rem .4rem calc(.35rem + env(safe-area-inset-bottom));box-shadow:0 -4px 16px rgba(23,50,74,.12)}
+  .bottom-nav button{margin:0;border:none;background:transparent;display:grid;justify-items:center;gap:.1rem;font-size:.78rem;font-weight:700;color:var(--ink);padding:.35rem 0;border-radius:12px}
+  .bottom-nav button span{font-size:1.25rem;line-height:1}
+  .bottom-nav button.register{color:#fff;background:var(--rosa)}
+  .tabs{display:none}
+}
+@media(prefers-color-scheme:dark){.topbar{background:linear-gradient(90deg,#14304a,#0d2233 55%,#3a1f2e)}.city-stats .stat{background:#14304a}}

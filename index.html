@@ -12,11 +12,34 @@
 </head>
 <body>
 <div class="tricolor" aria-hidden="true"><span></span><span></span><span></span></div>
-<header class="hero">
+<div class="topbar">
+  <div class="topbar-brand"><strong>De Olho Colatina</strong><span>A cidade cuidando da cidade</span></div>
+  <svg class="cristo" viewBox="0 0 320 120" role="img" aria-label="Ilustração do Cristo Redentor de Colatina sobre o morro, com o rio Doce e a ponte">
+      <defs><linearGradient id="ceu" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#bfe6fb"/><stop offset="1" stop-color="#ffffff"/></linearGradient></defs>
+      <rect width="320" height="120" fill="url(#ceu)"/>
+      <circle cx="278" cy="24" r="13" fill="#ffd166"/>
+      <path d="M0 92 Q70 58 128 74 T320 70 V120 H0 Z" fill="#8fd0a8"/>
+      <path d="M0 104 Q90 88 170 100 T320 96 V120 H0 Z" fill="#5aa9d6"/>
+      <path d="M18 100 Q160 78 302 98" fill="none" stroke="#ffffff" stroke-width="5" stroke-linecap="round"/>
+      <path d="M60 95 v10 M120 89 v13 M180 88 v13 M240 93 v11" stroke="#ffffff" stroke-width="4" stroke-linecap="round"/>
+      <path d="M92 82 Q160 34 228 82 L244 96 H76 Z" fill="#3e8e5a"/>
+      <g fill="#ffffff" stroke="#2f7fb8" stroke-width="2" stroke-linejoin="round">
+        <path d="M160 18 l7 20 34-9 -3 10 -30 6 4 30 h-24 l4-30 -30-6 -3-10 34 9 z"/>
+        <circle cx="160" cy="13" r="7"/>
+        <rect x="146" y="75" width="28" height="9" rx="2"/>
+      </g>
+      <path d="M104 88 q8-8 16 0 M202 86 q8-8 16 0" fill="none" stroke="#2c6e49" stroke-width="4" stroke-linecap="round"/>
+    </svg>
+</div>
+<header class="hero" id="inicio">
   <div class="hero-text">
     <h1>De Olho Colatina</h1>
     <p class="slogan">A cidade cuidando da cidade</p>
-    <p>Viu um buraco, uma lâmpada queimada, lixo acumulado ou mato alto? Registre com foto e localização. A comunidade confirma, o contador mostra há quantos dias está em aberto — e todo mundo acompanha até resolver.</p>
+    <p>Viu um buraco, uma lâmpada queimada, lixo acumulado ou mato alto? Registre com foto e localização e acompanhe até resolver.</p>
+    <div id="city-stats" class="city-stats" aria-label="Números da cidade"></div>
+    <p class="hero-cta"><button type="button" class="primary big" data-nav="registrar">＋ Registrar uma demanda</button>
+    <button type="button" class="big" data-nav="mapa">🗺️ Ver o mapa</button></p>
+    <details class="how"><summary>Como funciona</summary>
     <ol class="steps">
       <li><strong>1. Registre</strong> — foto, bairro e endereço.</li>
       <li><strong>2. A comunidade confirma</strong> — “Eu também vi” dá peso à demanda.</li>
@@ -24,6 +47,7 @@
     </ol>
     <p class="invite"><strong>Importante:</strong> postar aqui não é protocolar na prefeitura. O De Olho organiza a demanda da comunidade, encaminha as prioritárias em lote semanal à Ouvidoria e mostra com honestidade em que pé cada uma está.</p>
     <p class="invite">Você pode ver tudo sem login. Para registrar ou apoiar, faça seu login e ajude a ter uma cidade melhor — sem obrigação, é só fazer parte.</p>
+    </details>
     <div id="auth-area"></div>
   </div>
   <div class="mascot" aria-hidden="true">
@@ -55,7 +79,37 @@
   </nav>
 
   <div id="tab-demandas">
-  <section class="panel" id="register-panel">
+  <section class="panel map-panel" id="mapa">
+    <h2>Mapa das demandas</h2>
+    <p class="hint">Veja onde as demandas se concentram: pinos individuais, agrupados com a quantidade, ou mapa de calor das demandas em aberto.</p>
+    <div class="map-controls" role="group" aria-label="Modo de visualização do mapa">
+      <button type="button" data-map-mode="pins">📍 Pinos</button>
+      <button type="button" data-map-mode="cluster" class="active">🔢 Agrupado</button>
+      <button type="button" data-map-mode="heat">🔥 Calor</button>
+    </div>
+    <div id="map" aria-label="Mapa de Colatina com as demandas"></div>
+    <p id="map-empty" class="hint" hidden>Ainda não há demandas no mapa. Conforme os moradores registrarem, os pinos e o calor vão acender aqui — o bairro que mais precisa aparece de relance.</p>
+  </section>
+
+  <section class="panel" id="bairros">
+    <h2>Demandas por bairro</h2>
+    <p class="hint">Gráfico dos bairros com mais demandas, separando em aberto e resolvidas. Respeita o filtro de categoria acima.</p>
+    <div class="chart-legend"><span class="swatch open"></span> Em aberto <span class="swatch resolved"></span> Resolvidas</div>
+    <div id="ranking"></div>
+  </section>
+
+  <section class="panel" id="demandas">
+    <h2>Demandas da cidade</h2>
+    <div class="filters">
+      <select id="filter-status"><option value="">Todas</option><option value="open">Em aberto</option><option value="resolved">Resolvidas</option></select>
+      <select id="filter-category"><option value="">Todas as categorias</option></select>
+      <select id="filter-sort"><option value="priority" selected>Prioridade (apoios + dias)</option><option value="days">Mais dias em aberto</option><option value="supports">Mais “eu também vi”</option><option value="new">Mais recentes</option></select>
+      <label class="check"><input type="checkbox" id="filter-mine"> Minhas ocorrências</label>
+    </div>
+    <div id="occurrences" class="cards"></div>
+  </section>
+
+  <section class="panel" id="registrar">
     <h2>Registrar uma demanda</h2>
     <p id="register-hint" class="hint"></p>
     <form id="occurrence-form">
@@ -76,36 +130,6 @@
       <div id="duplicate-warning" class="warning" hidden></div>
       <button type="submit" class="primary" id="occurrence-submit">Registrar demanda</button>
     </form>
-  </section>
-
-  <section class="panel">
-    <h2>Demandas da cidade</h2>
-    <div class="filters">
-      <select id="filter-status"><option value="">Todas</option><option value="open">Em aberto</option><option value="resolved">Resolvidas</option></select>
-      <select id="filter-category"><option value="">Todas as categorias</option></select>
-      <select id="filter-sort"><option value="priority" selected>Prioridade (apoios + dias)</option><option value="days">Mais dias em aberto</option><option value="supports">Mais “eu também vi”</option><option value="new">Mais recentes</option></select>
-      <label class="check"><input type="checkbox" id="filter-mine"> Minhas ocorrências</label>
-    </div>
-    <div id="occurrences" class="cards"></div>
-  </section>
-
-  <section class="panel">
-    <h2>Mapa das demandas</h2>
-    <p class="hint">Veja onde as demandas se concentram: pinos individuais, agrupados com a quantidade, ou mapa de calor das demandas em aberto.</p>
-    <div class="map-controls" role="group" aria-label="Modo de visualização do mapa">
-      <button type="button" data-map-mode="pins">📍 Pinos</button>
-      <button type="button" data-map-mode="cluster" class="active">🔢 Agrupado</button>
-      <button type="button" data-map-mode="heat">🔥 Calor</button>
-    </div>
-    <div id="map" aria-label="Mapa de Colatina com as demandas"></div>
-    <p id="map-empty" class="hint" hidden>Ainda não há demandas no mapa. Conforme os moradores registrarem, os pinos e o calor vão acender aqui — o bairro que mais precisa aparece de relance.</p>
-  </section>
-
-  <section class="panel">
-    <h2>Demandas por bairro</h2>
-    <p class="hint">Gráfico dos bairros com mais demandas, separando em aberto e resolvidas. Respeita o filtro de categoria acima.</p>
-    <div class="chart-legend"><span class="swatch open"></span> Em aberto <span class="swatch resolved"></span> Resolvidas</div>
-    <div id="ranking"></div>
   </section>
 
   </div>
@@ -169,6 +193,13 @@
   <p><strong>De Olho Colatina</strong> — A cidade cuidando da cidade.</p>
   <p class="hint">Projeto independente de transparência, gratuito para o cidadão. Dados compartilhados via Supabase: o que você registra aparece para toda a cidade.</p>
 </footer>
+
+<nav class="bottom-nav" aria-label="Navegação rápida">
+  <button type="button" data-nav="demandas"><span>📋</span>Demandas</button>
+  <button type="button" data-nav="mapa"><span>🗺️</span>Mapa</button>
+  <button type="button" data-nav="ideias"><span>💡</span>Ideias</button>
+  <button type="button" data-nav="registrar" class="register"><span>＋</span>Registrar</button>
+</nav>
 
 <dialog id="login-dialog">
   <form method="dialog" id="login-form">
