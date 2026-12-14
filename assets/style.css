@@ -595,3 +595,29 @@ body.map-expanded-lock{overflow:hidden}
 #gps-dialog[open]{animation:gps-sheet-up .25s ease-out}
 @media(min-width:640px){#gps-dialog{margin:auto;border-radius:24px}}
 @media(prefers-reduced-motion:reduce){#gps-dialog[open]{animation:none}}
+
+/* Balão do pin com foto e atalho para a demanda (Andre 14/12/2026):
+   compacto e legível no celular; sem foto, sem buraco visual. */
+.demand-popup .leaflet-popup-content{margin:0;line-height:1.4}
+.demand-popup .leaflet-popup-content-wrapper{padding:0;overflow:hidden;border-radius:16px}
+.map-popup{width:min(240px,72vw);color:var(--ink)}
+.map-popup-photo{display:block;width:100%;height:128px;object-fit:cover;background:#e8f3fb}
+.map-popup-body{display:grid;gap:.35rem;padding:.75rem .8rem .8rem}
+.map-popup-body .badge{justify-self:start}
+.map-popup-title{font-size:1rem;line-height:1.3}
+.map-popup-body p{margin:0;font-size:.92rem}
+.map-popup-meta{color:var(--muted);font-size:.82rem!important}
+.map-popup-open{width:100%;min-height:44px;margin-top:.35rem;border:none;border-radius:999px;
+  background:var(--rosa);color:#fff;font:inherit;font-weight:800;cursor:pointer;
+  box-shadow:0 4px 12px rgba(231,84,128,.35)}
+.map-popup-open:active{transform:scale(.98)}
+.card.is-highlighted{outline:3px solid var(--rosa);outline-offset:2px;
+  box-shadow:0 0 0 6px rgba(231,84,128,.18),var(--shadow)}
+.card:focus{outline:none}
+.card.is-highlighted:focus{outline:3px solid var(--rosa)}
+@media(prefers-color-scheme:dark){
+  .demand-popup .leaflet-popup-content-wrapper{background:var(--card);color:var(--ink)}
+  .demand-popup .leaflet-popup-tip{background:var(--card)}
+  .demand-popup .leaflet-popup-close-button{color:var(--ink)!important}
+}
+@media(prefers-reduced-motion:reduce){.map-popup-open:active{transform:none}}

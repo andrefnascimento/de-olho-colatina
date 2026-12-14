@@ -303,7 +303,7 @@ function activateTab(name){
 }
 // Telas separadas estilo aplicativo (Início, Demandas, Registrar, Mapa, Mais)
 let currentScreen="inicio";
-function showScreen(name){
+function showScreen(name,options={}){
   currentScreen=name;
   const mapPanel=document.getElementById("mapa");
   const slot=document.getElementById("map-slot");
@@ -317,7 +317,7 @@ function showScreen(name){
   const eb=document.getElementById("examples-banner"); if(eb&&!showingExamples) eb.hidden=true;
   document.querySelectorAll("[data-screen-nav]").forEach(b=>
     b.classList.toggle("active",b.dataset.screenNav===name));
-  window.scrollTo({top:0,behavior:"smooth"});
+  if(options.scroll!==false) window.scrollTo({top:0,behavior:"smooth"});
   if(map) setTimeout(()=>map.invalidateSize(),80);
   if(name==="moderacao"&&isModerator()) fetchModerationData();
 }
@@ -1335,6 +1335,45 @@ function addExpandControl(){
     if(e.key==="Escape"&&mapExpanded&&!document.fullscreenElement) setMapExpanded(false);
   });
 }
+// Balão do mapa -> demanda completa (Andre 14/12/2026): um toque no
+// "Ver demanda" fecha o mapa expandido, cai na aba Demandas com o card
+// aberto nas especificações, rolado até ele e com destaque breve.
+function findOccurrenceCard(id){
+  return [...document.querySelectorAll("[data-occurrence-card]")]
+    .find(card=>card.dataset.occurrenceCard===String(id))||null;
+}
+function openOccurrenceFromMap(id){
+  if(mapExpanded) setMapExpanded(false);
+  if(map) map.closePopup();
+  let card=findOccurrenceCard(id);
+  if(!card){
+    // Filtro atual escondendo a demanda não pode virar beco sem saída.
+    $("#filter-status").value="";
+    $("#filter-category").value="";
+    $("#filter-mine").checked=false;
+    renderAll();
+    card=findOccurrenceCard(id);
+  }
+  if(!card) return;
+  showScreen("demandas",{scroll:false});
+  const details=card.querySelector("details");
+  if(details) details.open=true;
+  document.querySelectorAll(".card.is-highlighted")
+    .forEach(el=>el.classList.remove("is-highlighted"));
+  card.classList.add("is-highlighted");
+  const reduceMotion=window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+  setTimeout(()=>{
+    card.scrollIntoView({behavior:reduceMotion?"auto":"smooth",block:"center"});
+    card.focus({preventScroll:true});
+  },90);
+  setTimeout(()=>card.classList.remove("is-highlighted"),2600);
+}
+document.addEventListener("click",ev=>{
+  const btn=ev.target.closest("[data-open-occurrence]");
+  if(!btn) return;
+  ev.preventDefault();
+  openOccurrenceFromMap(btn.dataset.openOccurrence);
+});
 document.querySelectorAll("[data-map-mode]").forEach(btn=>{
   btn.onclick=()=>{
     mapMode=btn.dataset.mapMode;
@@ -1342,6 +1381,26 @@ document.querySelectorAll("[data-map-mode]").forEach(btn=>{
     renderMap(lastMapList);
   };
 });
+// Balão compacto do pin: foto (a mesma já comprimida do card, sem baixar
+// original pesado), título, categoria, bairro, dias e apoios. Sem foto,
+// nenhum buraco visual. O botão leva direto ao card completo.
+function mapPopupHtml(o){
+  const days=o.status==="resolved"
+    ? `✅ Resolvida após ${daysOpen(o)} dia(s)`
+    : `${daysOpen(o)} dia(s) em aberto`;
+  const supports=o.supports===1?"1 apoio":`${o.supports} apoios`;
+  return `<div class="map-popup">
+    ${o.photo?`<img class="map-popup-photo" src="${esc(o.photo)}" alt="Foto da demanda" loading="lazy" decoding="async" onerror="this.remove()">`:""}
+    <div class="map-popup-body">
+      ${o.example?`<span class="badge example">EXEMPLO</span>`:""}
+      <strong class="map-popup-title">${categoryIcon(o.category)} ${esc(o.title)}</strong>
+      <p>${esc(o.category)} · ${esc(o.neighborhood)}</p>
+      <p>${days} · 👀 ${supports}</p>
+      <p class="map-popup-meta">${o.locExact?"📍 Local exato":"📍 Local aproximado"}${o.status==="open"?` · ${esc(CITY_STATUS[o.cityStatus].label)}`:""}</p>
+      <button type="button" class="map-popup-open" data-open-occurrence="${esc(o.id)}">Ver demanda</button>
+    </div>
+  </div>`;
+}
 function renderMap(list){
   lastMapList=list;
   const empty=$("#map-empty");
@@ -1363,7 +1422,7 @@ function renderMap(list){
   list.forEach(o=>{
     const coords=occurrenceCoords(o); if(!coords) return;
     points.push({o,coords});
-    const popup=`${o.example?"<strong>EXEMPLO</strong><br>":""}<strong>${categoryIcon(o.category)} ${esc(o.title)}</strong><br>${esc(o.category)}<br>${o.locExact?"📍 Local exato do problema":"📍 Local aproximado (centro do bairro)"}<br>${esc(o.neighborhood)} — ${o.status==="resolved"?"resolvida":daysOpen(o)+" dia(s) em aberto"}<br>${o.status==="resolved"?"✅ Resolvida":CITY_STATUS[o.cityStatus].label}<br>${o.supports} morador(es) apoiaram (“eu também vi”)`;
+    const popup=mapPopupHtml(o);
     const stateClass=` ${pinAgeClass(o)}${o.example?" is-example":""}`;
     const icon=pinStyle==="dots"
       ? L.divIcon({className:"cat-pin-wrap",
@@ -1372,8 +1431,9 @@ function renderMap(list){
       : L.divIcon({className:"cat-pin-wrap",
           html:`<span class="cat-pin${stateClass}" title="${esc(o.category)}">${categoryIcon(o.category)}</span>`,
           iconSize:[40,40],iconAnchor:[20,20],popupAnchor:[0,-18]});
-    L.marker(coords,{icon}).addTo(pinLayer).bindPopup(popup);
-    L.marker(coords,{icon}).addTo(clusterLayer).bindPopup(popup);
+    const popupOptions={maxWidth:280,minWidth:220,className:"demand-popup"};
+    L.marker(coords,{icon}).addTo(pinLayer).bindPopup(popup,popupOptions);
+    L.marker(coords,{icon}).addTo(clusterLayer).bindPopup(popup,popupOptions);
   });
   if(empty) empty.hidden=points.length>0;
   const note=$("#map-note");
@@ -1467,8 +1527,8 @@ function renderAll(){
     :priorityScore(b)-priorityScore(a));
   const prio=priorityIds();
   $("#occurrences").innerHTML=list.length?list.map(o=>`
-    <article class="card">
-      ${o.photo?`<img src="${o.photo}" alt="Foto da demanda">`:`<div class="card-art" aria-hidden="true">${categoryIcon(o.category)}</div>`}
+    <article class="card" data-occurrence-card="${esc(o.id)}" tabindex="-1">
+      ${o.photo?`<img src="${esc(o.photo)}" alt="Foto da demanda">`:`<div class="card-art" aria-hidden="true">${categoryIcon(o.category)}</div>`}
       <p><span class="badge">${esc(o.category)}</span>
       ${o.example?`<span class="badge example">EXEMPLO</span>`:""}
       ${o.status==="open"&&prio.has(o.id)?`<span class="badge priority">⭐ Prioritária p/ lote</span>`:""}
