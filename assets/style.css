@@ -205,3 +205,33 @@ button[disabled]{opacity:.65;cursor:not-allowed}
   .mascot{flex-basis:130px}.mascot svg{width:130px}
 }
 @media(prefers-color-scheme:dark){.how{background:#14304a}.hero-cta #auth-area button{background:#14304a}}
+
+/* Correção 13/12/2026 23:30 — print do Andre: mascote gigante, menu sem ícones, mapa fora da dobra.
+   Regras finais com limites explícitos (vencem as anteriores). */
+img,svg{max-width:100%}
+.hero{padding:.8rem 1rem .2rem}
+.hero-top{display:flex;align-items:center;gap:.7rem}
+.hero-intro{flex:1 1 auto;min-width:0;font-size:1rem;line-height:1.4;margin:0}
+.mascot{flex:0 0 72px;width:72px;height:77px;margin:0;overflow:hidden}
+.mascot svg{width:72px!important;height:auto!important;max-width:72px!important;display:block}
+.city-stats{margin:.7rem 0 .6rem;gap:.5rem}
+.city-stats .stat{padding:.45rem .25rem}
+.city-stats .stat strong{font-size:1.3rem}
+.hero-cta{gap:.5rem}
+.hero-cta button.big,.hero-cta #auth-area button{padding:.7rem 1rem;font-size:1rem}
+.how{margin:.55rem 0 0;padding:.55rem .9rem}
+main{padding-top:.4rem}
+.map-panel h2{font-size:1.15rem}
+#map{height:min(52vh,460px);min-height:300px}
+.bottom-nav button span{display:grid;place-items:center;width:24px;height:24px;margin:0 auto}
+.bottom-nav button span svg{width:22px!important;height:22px!important;display:block}
+.bottom-nav .nav-badge{top:-2px;right:calc(50% - 24px);z-index:2}
+@media(max-width:720px){
+  .bottom-nav{grid-template-columns:repeat(5,1fr);padding:.4rem .25rem calc(.4rem + env(safe-area-inset-bottom))}
+  .bottom-nav button{font-size:.7rem;padding:.3rem 0 .25rem;gap:.12rem;min-height:52px}
+  .bottom-nav button.register{margin:-8px 2px 0;padding:.45rem 0 .35rem;border-radius:14px}
+  body{padding-bottom:84px}
+  .hero{padding:.7rem .9rem .15rem}
+  .hero-intro{font-size:.98rem}
+}
+@media(min-width:721px){.mascot{flex-basis:72px}.mascot svg{width:72px!important}}
