@@ -21,7 +21,7 @@
 <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css">
 <link rel="stylesheet" href="https://unpkg.com/leaflet.markercluster@1.5.3/dist/MarkerCluster.css">
 <link rel="stylesheet" href="https://unpkg.com/leaflet.markercluster@1.5.3/dist/MarkerCluster.Default.css">
-<link rel="stylesheet" href="assets/style.css?v=20261214-logo-degrade">
+<link rel="stylesheet" href="assets/style.css?v=20261214-gps2">
 </head>
 <body>
 <div class="tricolor" aria-hidden="true"><span></span><span></span><span></span></div>
@@ -121,18 +121,19 @@
       <label>Descrição <textarea name="description" rows="3" maxlength="600"></textarea></label>
       <fieldset class="location-box">
         <legend>📍 Local do problema</legend>
-        <p class="hint">Se você está no local, o GPS marca o ponto exato e agiliza o cadastro. A localização é só do problema, pedida apenas quando você toca no botão — nada é rastreado em segundo plano.</p>
+        <p class="hint location-intro"><strong>GPS é opcional</strong> — ele só agiliza, marcando o ponto exato. Se não funcionar, dá para registrar do mesmo jeito: marque no mapa ou preencha bairro e endereço. A localização é só do problema, pedida apenas quando você toca no botão; nada é rastreado em segundo plano.</p>
         <div class="location-actions">
-          <button type="button" id="use-gps" class="primary">📡 Usar minha localização (GPS)</button>
-          <button type="button" id="pick-on-map">🗺️ Escolher no mapa</button>
-          <button type="button" id="clear-location" hidden>Limpar local</button>
+          <button type="button" id="use-gps" class="primary location-gps">📡 Estou no local — usar GPS</button>
+          <button type="button" id="pick-on-map" class="location-alt">🗺️ Escolher no mapa</button>
+          <button type="button" id="clear-location" class="location-alt" hidden>Limpar local</button>
         </div>
         <div id="pick-map" aria-label="Mapa para marcar o local exato do problema" hidden></div>
-        <p id="location-status" class="hint" role="status" aria-live="polite"></p>
+        <p id="location-status" class="location-status" role="status" aria-live="polite" hidden></p>
+        <div id="location-help" class="location-help" hidden></div>
       </fieldset>
-      <label>Bairro <input name="neighborhood" required placeholder="Ex.: Centro"></label>
+      <label>Bairro <input name="neighborhood" placeholder="Ex.: Centro (se marcou GPS/mapa, pode deixar que tentamos preencher)"></label>
       <label>Endereço / referência <input name="address" placeholder="Rua, número, ponto de referência"></label>
-      <p class="hint">Sem GPS e sem marcar no mapa, tudo bem: preencha bairro e endereço e o pino aparece aproximado, no centro do bairro.</p>
+      <p class="hint">Sem GPS e sem marcar no mapa, tudo bem: preencha bairro e endereço e o pino aparece aproximado, no centro do bairro. O registro nunca depende do GPS.</p>
       <label>Foto <input type="file" name="photo" accept="image/*"></label>
       <label class="check"><input type="checkbox" name="reported"> Já comuniquei a prefeitura</label>
       <label>Número do protocolo (opcional) <input name="protocol" placeholder="Se tiver"></label>
@@ -305,7 +306,7 @@
 <script src="https://unpkg.com/leaflet.markercluster@1.5.3/dist/leaflet.markercluster.js"></script>
 <script src="https://unpkg.com/leaflet.heat@0.2.0/dist/leaflet-heat.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
-<script src="assets/config.js?v=20261214-logo-degrade"></script>
-<script src="assets/app.js?v=20261214-logo-degrade"></script>
+<script src="assets/config.js?v=20261214-gps2"></script>
+<script src="assets/app.js?v=20261214-gps2"></script>
 </body>
 </html>

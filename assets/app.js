@@ -307,14 +307,36 @@ function checkDuplicates(){
 // (não rastreia ninguém) e fica salva como latitude/longitude exatas, para
 // o pino do mapa cair no local certo — não sorteado, não no rio.
 let pickedLocation=null; // {lat,lng,source:"gps"|"mapa",accuracy}
-let pickMap=null, pickMarker=null;
-function setLocationStatus(msg){ const el=$("#location-status"); if(el) el.textContent=msg; }
+let pickMap=null, pickMarker=null, gpsBusy=false;
+// kind: "loading" | "success" | "error" | "info" — cor/ícone legíveis na rua.
+function setLocationStatus(msg,kind="info"){
+  const el=$("#location-status"); if(!el) return;
+  el.textContent=msg||""; el.hidden=!msg;
+  el.className="location-status is-"+kind;
+}
+function setLocationHelp(html){
+  const el=$("#location-help"); if(!el) return;
+  el.innerHTML=html||""; el.hidden=!html;
+}
+function gpsPermissionHelp(){
+  // "Não autorizado" SEM janela de permissão = o aparelho já guardou um
+  // "não" para este site (ou a localização do navegador está desligada no
+  // sistema). Nenhum site consegue reabrir essa janela sozinho: só a pessoa
+  // libera nos ajustes. Por isso a instrução curta, por aparelho.
+  const ua=navigator.userAgent||"";
+  const ios=/iPhone|iPad|iPod/.test(ua)||(/Macintosh/.test(ua)&&navigator.maxTouchPoints>1);
+  const android=/Android/.test(ua);
+  if(ios) return "<strong>Como liberar no iPhone:</strong> toque em <strong>aA</strong> (ou <strong>•••</strong>) na barra de endereço → <strong>Ajustes do Site / Configurações do site</strong> → <strong>Localização → Permitir</strong>. Se não aparecer: <strong>Ajustes → Privacidade e Segurança → Serviços de Localização</strong> (ligado) → <strong>Safari</strong> → <strong>Ao usar o app</strong>, com <strong>Localização Precisa</strong> ligada. Depois volte aqui e toque no botão de novo. <em>Se você abriu pelo ícone salvo na tela inicial, a permissão é separada da do Safari — libere também ou abra pelo navegador.</em>";
+  if(android) return "<strong>Como liberar no Android:</strong> toque no <strong>cadeado</strong> na barra de endereço → <strong>Permissões → Localização → Permitir</strong>. Se não aparecer: <strong>Ajustes → Apps → Chrome → Permissões → Localização → Permitir</strong>. Depois volte aqui e toque no botão de novo.";
+  return "<strong>Como liberar:</strong> clique no ícone de <strong>cadeado/localização</strong> na barra de endereço do navegador e permita a <strong>Localização</strong> para este site. Depois toque no botão de novo.";
+}
 function clearPickedLocation(){
   pickedLocation=null;
   if(pickMarker&&pickMap){ pickMap.removeLayer(pickMarker); pickMarker=null; }
   const box=$("#pick-map"); if(box) box.hidden=true;
   const clear=$("#clear-location"); if(clear) clear.hidden=true;
-  setLocationStatus("");
+  const gps=$("#use-gps"); if(gps&&!gpsBusy) gps.textContent="📡 Estou no local — usar GPS";
+  setLocationStatus(""); setLocationHelp("");
 }
 function ensurePickMap(center){
   const box=$("#pick-map"); if(!box||typeof L==="undefined") return false;
@@ -340,12 +362,13 @@ async function fillAddressFromCoords(lat,lng){
     const rua=[a.road,a.house_number].filter(Boolean).join(", ");
     if(bairro&&!form.elements.neighborhood.value.trim()){ form.elements.neighborhood.value=bairro; checkDuplicates(); }
     if(rua&&!form.elements.address.value.trim()) form.elements.address.value=rua;
-    if(bairro||rua) setLocationStatus(`📍 Local marcado${pickedLocation&&pickedLocation.accuracy?` (precisão ~${Math.round(pickedLocation.accuracy)} m)`:""}: ${[rua,bairro].filter(Boolean).join(" — ")}. Arraste o pino se precisar corrigir.`);
+    if(bairro||rua) setLocationStatus(`✅ Local marcado${pickedLocation&&pickedLocation.accuracy?` (precisão ~${Math.round(pickedLocation.accuracy)} m)`:""}: ${[rua,bairro].filter(Boolean).join(" — ")}. Arraste o pino se precisar corrigir.`,"success");
   }catch{ /* sem internet p/ geocodificar: segue manual */ }
 }
 function setPickedLocation(lat,lng,source,accuracy,fillAddress=true){
   pickedLocation={lat,lng,source,accuracy};
-  if(ensurePickMap([lat,lng])){
+  const mapOk=ensurePickMap([lat,lng]);
+  if(mapOk){
     if(!pickMarker){
       pickMarker=L.marker([lat,lng],{draggable:true}).addTo(pickMap)
         .bindPopup("Local do problema — arraste para corrigir");
@@ -354,38 +377,77 @@ function setPickedLocation(lat,lng,source,accuracy,fillAddress=true){
     } else pickMarker.setLatLng([lat,lng]);
   }
   const clear=$("#clear-location"); if(clear) clear.hidden=false;
+  setLocationHelp("");
   setLocationStatus(source==="gps"
-    ? `📍 Localização capturada pelo GPS${accuracy?` (precisão ~${Math.round(accuracy)} m)`:""}. Confira o pino e arraste se precisar corrigir.`
-    : "📍 Local marcado no mapa. Arraste o pino para ajustar no ponto exato.");
+    ? `✅ Localização capturada pelo GPS${accuracy?` (precisão ~${Math.round(accuracy)} m)`:""}.${mapOk?" Confira o pino e arraste se precisar corrigir.":""}`
+    : "✅ Local marcado no mapa. Arraste o pino para ajustar no ponto exato.","success");
   if(fillAddress) fillAddressFromCoords(lat,lng);
 }
 $("#use-gps").onclick=()=>{
+  // IMPORTANTE (Safari/iOS): getCurrentPosition é chamado DIRETO neste toque,
+  // sem await/permissions.query antes — é o gesto da pessoa que autoriza o
+  // navegador a mostrar a janela de permissão. Se mesmo assim vier
+  // PERMISSION_DENIED sem janela, o "não" já estava guardado no aparelho.
+  const btn=$("#use-gps");
+  if(gpsBusy) return;
   if(!("geolocation" in navigator)){
-    setLocationStatus("Este aparelho/navegador não tem GPS disponível. Toque em “Escolher no mapa” ou preencha bairro e endereço.");
+    setLocationStatus("⚠️ Este aparelho/navegador não tem GPS disponível. Sem problema: toque em “Escolher no mapa” ou preencha bairro e endereço — dá para registrar do mesmo jeito.","error");
     return;
   }
-  setLocationStatus("📡 Procurando sua localização… autorize o GPS se o celular perguntar.");
-  navigator.geolocation.getCurrentPosition(
-    pos=>setPickedLocation(pos.coords.latitude,pos.coords.longitude,"gps",pos.coords.accuracy),
-    err=>{
-      setLocationStatus(err.code===err.PERMISSION_DENIED
-        ? "GPS não autorizado — sem problema: toque em “Escolher no mapa” e marque o local, ou preencha bairro e endereço (o pino fica aproximado)."
-        : "Não consegui pegar o GPS agora. Toque em “Escolher no mapa” e marque o local, ou preencha bairro e endereço.");
-    },
-    {enableHighAccuracy:true,timeout:15000,maximumAge:0});
+  gpsBusy=true; btn.disabled=true; btn.textContent="📡 Buscando GPS…";
+  setLocationHelp("");
+  setLocationStatus("📡 Procurando sua localização… se o celular perguntar, toque em Permitir.","loading");
+  const done=()=>{ gpsBusy=false; btn.disabled=false;
+    btn.textContent=pickedLocation&&pickedLocation.source==="gps"
+      ? "📡 Atualizar minha localização (GPS)" : "📡 Estou no local — usar GPS"; };
+  const onOk=pos=>{ done();
+    setPickedLocation(pos.coords.latitude,pos.coords.longitude,"gps",pos.coords.accuracy); };
+  const onErr=(err,retried)=>{
+    // Timeout/indisponível (rua, sinal fraco): tenta 1 vez com precisão menor
+    // e posição recente em cache antes de desistir. Negado não se repete.
+    if(!retried&&err.code!==err.PERMISSION_DENIED){
+      setLocationStatus("📡 O GPS demorou — tentando de novo com precisão menor…","loading");
+      navigator.geolocation.getCurrentPosition(onOk,e=>onErr(e,true),
+        {enableHighAccuracy:false,timeout:12000,maximumAge:300000});
+      return;
+    }
+    done();
+    if(err.code===err.PERMISSION_DENIED){
+      setLocationStatus("⚠️ GPS não autorizado neste aparelho — por isso nenhuma janela abriu. Você pode liberar abaixo ou registrar sem GPS: toque em “Escolher no mapa”, ou preencha bairro e endereço.","error");
+      setLocationHelp(gpsPermissionHelp());
+    } else if(err.code===err.TIMEOUT){
+      setLocationStatus("⚠️ O GPS demorou demais para responder. Tente de novo a céu aberto, toque em “Escolher no mapa” ou preencha bairro e endereço — dá para registrar sem GPS.","error");
+    } else {
+      setLocationStatus("⚠️ Não consegui pegar o GPS agora (localização indisponível). Tente de novo, toque em “Escolher no mapa” ou preencha bairro e endereço — dá para registrar sem GPS.","error");
+    }
+  };
+  navigator.geolocation.getCurrentPosition(onOk,err=>onErr(err,false),
+    {enableHighAccuracy:true,timeout:20000,maximumAge:30000});
 };
 $("#pick-on-map").onclick=()=>{
   const center=pickedLocation?[pickedLocation.lat,pickedLocation.lng]:[-19.529,-40.636];
+  setLocationHelp("");
   if(ensurePickMap(center))
-    setLocationStatus("🗺️ Toque no mapa bem no local do problema para marcar o pino. Depois dá para arrastar e corrigir.");
-  else setLocationStatus("Mapa não carregou agora. Preencha bairro e endereço — o pino fica aproximado no centro do bairro.");
+    setLocationStatus("🗺️ Toque no mapa bem no local do problema para marcar o pino. Depois dá para arrastar e corrigir.","info");
+  else setLocationStatus("⚠️ O mapa não carregou agora. Preencha bairro e endereço — o pino fica aproximado no centro do bairro, e o registro funciona do mesmo jeito.","error");
 };
 $("#clear-location").onclick=clearPickedLocation;
 
 $("#occurrence-form").addEventListener("submit",(ev)=>{
   ev.preventDefault(); if(!requireLogin()) return;
   const f=new FormData(ev.target);
-  const sim=similarOccurrences(f.get("category"), f.get("neighborhood"), f.get("address"));
+  // GPS/mapa nunca trava o registro: com pino marcado, o bairro pode ficar
+  // em branco (o ponto exato já diz onde é); sem pino, pedimos o bairro
+  // com mensagem clara em vez de travar em silêncio na validação.
+  let neighborhood=(f.get("neighborhood")||"").trim();
+  if(!neighborhood&&pickedLocation) neighborhood="Bairro a confirmar";
+  if(!neighborhood){
+    setLocationStatus("⚠️ Falta só o bairro: preencha o campo Bairro abaixo — ou marque o local pelo GPS/mapa. Sem isso o pino não tem onde cair.","error");
+    const input=ev.target.elements.neighborhood;
+    input.scrollIntoView({behavior:"smooth",block:"center"}); input.focus();
+    return;
+  }
+  const sim=similarOccurrences(f.get("category"), neighborhood, f.get("address"));
   if(sim.length && !duplicateAcknowledged){
     checkDuplicates(); duplicateAcknowledged=true;
     $("#occurrence-submit").textContent="É outro problema — registrar mesmo assim";
@@ -398,7 +460,7 @@ $("#occurrence-form").addEventListener("submit",(ev)=>{
     (async()=>{
       const {data,error}=await sb.from("occurrences").insert({
         author_id:user.id, category:f.get("category"), title:f.get("title"),
-        description:f.get("description"), neighborhood:f.get("neighborhood"),
+        description:f.get("description"), neighborhood,
         address:f.get("address"),
         city_status:reported?"protocolada":"deolho",
         reported_to_city_hall:reported, protocol:f.get("protocol")||null,
@@ -417,7 +479,7 @@ $("#occurrence-form").addEventListener("submit",(ev)=>{
   }
   const create=(photo)=>{
     occurrences.unshift({id:"o"+Date.now(),example:false,category:f.get("category"),title:f.get("title"),
-      description:f.get("description"),neighborhood:f.get("neighborhood"),address:f.get("address"),
+      description:f.get("description"),neighborhood,address:f.get("address"),
       photo,createdAt:Date.now(),supports:0,supportedBy:[],
       cityStatus:reported?"protocolada":"deolho",protocol:f.get("protocol")||"",
       forwardedAt:null,respondedAt:null,status:"open",resolvedAt:null,

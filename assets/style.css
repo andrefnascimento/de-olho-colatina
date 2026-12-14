@@ -391,3 +391,29 @@ body{background:linear-gradient(165deg,#fdf1f6 0%,#f8f3f8 30%,#f2f9fd 62%,#e9f5f
   body{background:linear-gradient(165deg,#241826 0%,#12283c 45%,#0d2233 100%) fixed}
   .topbar{background:linear-gradient(90deg,rgba(20,48,74,.94),rgba(13,34,51,.94) 55%,rgba(42,27,42,.94))}
 }
+
+/* GPS no cadastro — correção 14/12/2026 (relato do Andre na rua, iPhone:
+   "não autorizado" sem janela de permissão e registro não saiu).
+   Formato: GPS em destaque largura total, mapa como alternativa visível,
+   estado (buscando/erro/sucesso) em caixa colorida legível no sol e
+   ajuda de liberação da permissão logo abaixo do erro. */
+.location-box{border:2px solid #7ec3e8;background:linear-gradient(160deg,#f2faff,#fdf4f8)}
+.location-intro{margin:.2rem 0 .6rem;line-height:1.5}
+.location-actions{display:grid;grid-template-columns:1fr 1fr;gap:.55rem}
+.location-actions .location-gps{grid-column:1/-1;min-height:56px;font-size:1.05rem;font-weight:800}
+.location-actions .location-alt{min-height:50px;font-weight:700}
+.location-actions button:disabled{opacity:.65}
+.location-status{margin:.6rem 0 0;padding:.7rem .85rem;border-radius:12px;font-weight:650;line-height:1.5;border:1px solid var(--border);background:#fff}
+.location-status.is-loading{background:#eef7fd;border-color:#7ec3e8}
+.location-status.is-success{background:#e9f9ee;border-color:#7bc98f}
+.location-status.is-error{background:#fff4e5;border-color:#f0b35e}
+.location-status.is-info{background:#eef7fd;border-color:#bcdcf2}
+.location-help{margin:.55rem 0 0;padding:.75rem .85rem;border-radius:12px;background:#fff;border:1px dashed #f0b35e;line-height:1.55;font-size:.95rem}
+@media(prefers-color-scheme:dark){
+  .location-box{background:linear-gradient(160deg,#10283d,#2a1b2c)}
+  .location-status{background:#12283c}
+  .location-status.is-loading,.location-status.is-info{background:#123049}
+  .location-status.is-success{background:#123324}
+  .location-status.is-error{background:#3a2a12}
+  .location-help{background:#12283c}
+}
