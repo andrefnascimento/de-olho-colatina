@@ -171,7 +171,8 @@ function renderStats(){
   box.innerHTML=`
     <div class="stat"><strong>${open}</strong><span>em aberto</span></div>
     <div class="stat"><strong>${resolved}</strong><span>resolvidas</span></div>
-    <div class="stat"><strong>${supports}</strong><span>apoios</span></div>`;
+    <div class="stat"><strong>${supports}</strong><span>apoios</span></div>
+    ${showingExamples?`<p class="stats-note">👀 Números dos exemplos fictícios — ainda não são demandas reais.</p>`:""}`;
   ["pending-badge","pending-badge-mobile"].forEach(id=>{
     const b=document.getElementById(id); if(!b) return;
     b.hidden=open===0; b.textContent=open;
