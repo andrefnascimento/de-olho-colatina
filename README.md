@@ -47,6 +47,7 @@ assets/style.css    cores do Espírito Santo (azul-celeste, branco, rosa)
 assets/app.js       lógica do modo demonstração local
 assets/config.js    URL e anon key do Supabase (preencher)
 supabase/schema.sql tabelas, RLS e bucket de fotos
+supabase/moderacao.sql papéis (master/moderador), ocultação e histórico
 docs/roteiro-piloto.md  roteiro de validação e piloto
 ```
 
@@ -55,7 +56,7 @@ docs/roteiro-piloto.md  roteiro de validação e piloto
 - [ ] Confirmar por telefone os canais oficiais (Ouvidoria, iluminação, SANEAR) antes de divulgar.
 - [ ] Trocar/completar a lista de bairros reais de Colatina.
 - [ ] Política de privacidade e termos de uso (LGPD): nome público, e-mail privado.
-- [ ] Moderação: sem acusações a pessoas, sem rostos nem placas de veículos nas fotos.
+- [ ] Moderação: rodar `supabase/moderacao.sql` no SQL Editor e virar master (passo final do arquivo, com o e-mail do cadastro). Painel aparece só para master/moderador após login; toda ação fica no histórico. Regra editorial: sem acusações a pessoas, sem rostos nem placas de veículos nas fotos.
 - [ ] Confirmar nome definitivo, domínio `.com.br` e registro no INPI.
 - [ ] Conectar Supabase e ativar login Google (acima).
 

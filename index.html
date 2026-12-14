@@ -20,7 +20,7 @@
 <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css">
 <link rel="stylesheet" href="https://unpkg.com/leaflet.markercluster@1.5.3/dist/MarkerCluster.css">
 <link rel="stylesheet" href="https://unpkg.com/leaflet.markercluster@1.5.3/dist/MarkerCluster.Default.css">
-<link rel="stylesheet" href="assets/style.css?v=20261214-selo2">
+<link rel="stylesheet" href="assets/style.css?v=20261214-moderacao">
 </head>
 <body>
 <div class="tricolor" aria-hidden="true"><span></span><span></span><span></span></div>
@@ -62,6 +62,7 @@
     <button type="button" data-screen-nav="ideias">Ideias <span class="badge example">Em breve</span></button>
     <button type="button" data-screen-nav="prefeitura">Prefeitura</button>
     <button type="button" data-screen-nav="objetivo">Nosso objetivo</button>
+    <button type="button" data-screen-nav="moderacao" id="mod-nav" hidden>🛡️ Moderação</button>
   </nav>
 
   <div id="tab-demandas">
@@ -218,10 +219,33 @@
     </div>
     <p class="objective-note"><strong>Importante:</strong> o De Olho Colatina não substitui os canais oficiais da Prefeitura, e postar aqui não é protocolar uma solicitação. Para urgências e pedidos formais, use os canais oficiais; depois, se quiser, registre aqui para a comunidade acompanhar.</p>
     <p class="objective-closing">No fim, é simples: <strong>a cidade cuidando da cidade</strong>, com demandas organizadas e todo mundo podendo acompanhar.</p>
+    <p class="hint author-credit">Criado e mantido por André Nascimento, cidadão de Colatina.</p>
     <div class="objective-actions">
       <button type="button" class="primary" data-screen-nav="registrar">Registrar uma demanda</button>
       <button type="button" data-screen-nav="mapa">Ver o mapa</button>
     </div>
+  </section>
+
+  <section class="panel" id="moderacao" data-screen="moderacao" hidden>
+    <h2>🛡️ Painel de moderação</h2>
+    <p class="hint" id="mod-role-note">Área restrita da equipe de moderação. Toda ação fica registrada com quem fez, quando e o motivo.</p>
+    <div id="mod-users" hidden>
+      <h3>Equipe de moderação (só o master)</h3>
+      <p class="hint">Promova um morador cadastrado a moderador ou rebaixe quem não modera mais. Cada pessoa entra com o próprio login — nada de senha compartilhada.</p>
+      <div id="mod-users-list"></div>
+    </div>
+    <h3>Demandas (incluindo ocultas)</h3>
+    <div class="filters">
+      <select id="mod-filter">
+        <option value="todas">Todas</option>
+        <option value="visiveis">Visíveis</option>
+        <option value="ocultas">Ocultas</option>
+        <option value="abertas">Em aberto</option>
+      </select>
+    </div>
+    <div id="mod-list" class="cards"></div>
+    <h3>Histórico de moderação</h3>
+    <div id="mod-log"><p class="hint">Carregando histórico…</p></div>
   </section>
 </main>
 
@@ -230,6 +254,7 @@
   <p class="footer-objective">Não somos um muro de lamentações: somos a cidade cuidando da cidade, com demandas organizadas.</p>
   <p><button type="button" class="footer-link" data-screen-nav="objetivo">Conhecer nosso objetivo</button></p>
   <p class="hint">Projeto independente de transparência, gratuito para o cidadão. Dados compartilhados via Supabase: o que você registra aparece para toda a cidade.</p>
+  <p class="hint author-credit">Criado e mantido por André Nascimento, cidadão de Colatina.</p>
 </footer>
 
 <nav class="bottom-nav" aria-label="Navegação rápida">
@@ -278,7 +303,7 @@
 <script src="https://unpkg.com/leaflet.markercluster@1.5.3/dist/leaflet.markercluster.js"></script>
 <script src="https://unpkg.com/leaflet.heat@0.2.0/dist/leaflet-heat.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
-<script src="assets/config.js?v=20261214-selo2"></script>
-<script src="assets/app.js?v=20261214-selo2"></script>
+<script src="assets/config.js?v=20261214-moderacao"></script>
+<script src="assets/app.js?v=20261214-moderacao"></script>
 </body>
 </html>

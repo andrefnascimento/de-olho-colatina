@@ -64,6 +64,11 @@ occurrences.forEach(migrateOccurrence);
 let ideas = REMOTE ? [] : load(LS_IDEAS, null);
 if (!REMOTE && !ideas) { ideas = IDEA_EXAMPLES; saveIdeas(); }
 let user = REMOTE ? null : load(LS_USER, null);
+let userRole = null; // "master" | "moderador" | null (morador)
+const isModerator = () => userRole==="master" || userRole==="moderador";
+// Demanda oculta pela moderação não aparece em lista, mapa, gráfico
+// nem estatística — só no painel de moderação.
+function visibleOccurrences(){ return occurrences.filter(o=>!o.hidden); }
 
 // ---------- Supabase (dados reais) ----------
 function photoUrl(path){
@@ -83,6 +88,7 @@ async function fetchRemote(){
   occurrences = occ.data.map(o=>{
     const mySup = sup.data.filter(x=>x.occurrence_id===o.id);
     const ph = photos.data.find(x=>x.occurrence_id===o.id && !x.is_after_photo);
+    const photoPaths = photos.data.filter(x=>x.occurrence_id===o.id).map(x=>x.storage_path);
     return { id:o.id, example:false, category:o.category, title:o.title,
       description:o.description||"", neighborhood:o.neighborhood, address:o.address||"",
       photo:ph?photoUrl(ph.storage_path):null, createdAt:Date.parse(o.created_at),
@@ -94,7 +100,8 @@ async function fetchRemote(){
       author:o.profiles?.display_name||"Morador", authorEmail:"", authorId:o.author_id,
       lastConfirmedAt:o.last_confirmed_at?Date.parse(o.last_confirmed_at):Date.parse(o.created_at),
       lat:o.latitude, lng:o.longitude,
-      locExact:o.latitude!=null&&o.longitude!=null };
+      locExact:o.latitude!=null&&o.longitude!=null,
+      hidden:!!o.is_hidden, hiddenReason:o.hidden_reason||"", photoPaths };
   });
   showingExamples = occurrences.length===0;
   if(showingExamples) occurrences = EXAMPLES;
@@ -115,10 +122,17 @@ async function ensureProfile(u, name){
   return display;
 }
 async function setRemoteUser(session, name){
-  if(!session?.user){ user=null; renderAll(); return; }
+  if(!session?.user){ user=null; userRole=null; renderAll(); return; }
   const display = await ensureProfile(session.user, name);
   user = {id:session.user.id, name:display, email:session.user.email||""};
+  userRole = null;
+  try{ // sem a tabela de papéis (SQL não rodado), segue como morador
+    const {data,error} = await sb.from("user_roles").select("role")
+      .eq("user_id",session.user.id).maybeSingle();
+    if(!error && data) userRole = data.role;
+  }catch(e){ /* painel simplesmente não aparece */ }
   renderAll();
+  if(isModerator()) fetchModerationData();
 }
 async function uploadPhoto(file, folder){
   if(!file || !file.size) return null;
@@ -149,15 +163,19 @@ function ago(ts){ const d=Math.floor((Date.now()-ts)/DAY); return d<=0?"hoje":d=
 // Peso da demanda: apoio da comunidade + tempo esperando.
 function priorityScore(o){ return o.supports*2 + daysOpen(o); }
 function priorityIds(){
-  return new Set(occurrences.filter(o=>!o.example&&o.status==="open")
+  return new Set(visibleOccurrences().filter(o=>!o.example&&o.status==="open")
     .sort((a,b)=>priorityScore(b)-priorityScore(a)).slice(0,5).map(o=>o.id));
 }
 
 function renderAuth(){
   const area=$("#auth-area");
-  if(user){ area.innerHTML=`<p>Olá, <strong>${esc(user.name)}</strong>! <button id="logout">Sair</button></p>`;
+  if(user){ area.innerHTML=`<p>Olá, <strong>${esc(user.name)}</strong>!${userRole?` <span class="badge role-${userRole}">${userRole==="master"?"Master":"Moderador"}</span>`:""} <button id="logout">Sair</button></p>
+      ${isModerator()?`<button type="button" class="primary" id="open-moderation">🛡️ Painel de moderação</button>`:""}`;
+    const modBtn=$("#open-moderation");
+    if(modBtn) modBtn.onclick=()=>showScreen("moderacao");
     $("#logout").onclick=async()=>{ if(REMOTE) await sb.auth.signOut();
-      user=null;localStorage.removeItem(LS_USER);renderAll(); };
+      user=null;userRole=null;modUsers=[];modLog=[];localStorage.removeItem(LS_USER);
+      if(currentScreen==="moderacao") showScreen("inicio"); renderAll(); };
     $("#register-hint").textContent="Você está logado: pode registrar, apoiar e confirmar demandas.";
   } else {
     area.innerHTML=`<button class="primary" id="open-login">Fazer login</button>`;
@@ -168,9 +186,10 @@ function renderAuth(){
 function requireLogin(){ if(user) return true; $("#login-dialog").showModal(); return false; }
 function renderStats(){
   const box=$("#city-stats"); if(!box) return;
-  const open=occurrences.filter(o=>o.status==="open").length;
-  const resolved=occurrences.filter(o=>o.status==="resolved").length;
-  const supports=occurrences.reduce((a,o)=>a+(o.supports||0),0);
+  const vis=visibleOccurrences();
+  const open=vis.filter(o=>o.status==="open").length;
+  const resolved=vis.filter(o=>o.status==="resolved").length;
+  const supports=vis.reduce((a,o)=>a+(o.supports||0),0);
   box.innerHTML=`
     <div class="stat"><strong>${open}</strong><span>em aberto</span></div>
     <div class="stat"><strong>${resolved}</strong><span>resolvidas</span></div>
@@ -203,6 +222,7 @@ function showScreen(name){
     b.classList.toggle("active",b.dataset.screenNav===name));
   window.scrollTo({top:0,behavior:"smooth"});
   if(map) setTimeout(()=>map.invalidateSize(),80);
+  if(name==="moderacao"&&isModerator()) fetchModerationData();
 }
 document.querySelectorAll("[data-screen-nav]").forEach(btn=>{
   btn.onclick=()=>showScreen(btn.dataset.screenNav);
@@ -250,7 +270,7 @@ function similarOccurrences(category, neighborhood, address){
   const nb=norm(neighborhood), ad=norm(address);
   if(!category || (!nb && !ad)) return [];
   const adTokens=new Set(ad.split(/\W+/).filter(w=>w.length>3));
-  return occurrences.filter(o=>{
+  return visibleOccurrences().filter(o=>{
     if(o.status!=="open" || o.category!==category) return false;
     if(nb && norm(o.neighborhood)===nb) return true;
     if(adTokens.size && norm(o.address).split(/\W+/).some(w=>adTokens.has(w))) return true;
@@ -443,7 +463,7 @@ async function resolveOcc(id){
   if(REMOTE){
     const {error}=await sb.from("occurrences")
       .update({status:"resolved",resolved_at:new Date().toISOString()}).eq("id",id);
-    if(remoteError(error,"Não consegui marcar resolvida (só o autor pode)")) return;
+    if(remoteError(error,"Não consegui marcar resolvida")) return;
     await fetchRemote(); return;
   }
   o.status="resolved"; o.resolvedAt=Date.now(); save(); renderAll();
@@ -464,7 +484,9 @@ async function advanceCityStatus(id){
     if(next==="lote") patch.forwarded_at=new Date().toISOString();
     if(next==="respondida") patch.responded_at=new Date().toISOString();
     const {error}=await sb.from("occurrences").update(patch).eq("id",id);
-    if(remoteError(error,"Não consegui atualizar a situação (só o autor pode)")) return;
+    if(!error&&isModerator()&&o.authorId!==user.id)
+      await logModeration("avancar_status",o,null,{de:o.cityStatus,para:next});
+    if(remoteError(error,"Não consegui atualizar a situação")) return;
     await fetchRemote(); return;
   }
   if(next==="lote") o.forwardedAt=Date.now();
@@ -550,11 +572,11 @@ function renderIdeas(){
       <p><strong>${esc(idea.neighborhood)}</strong></p>
       <p class="hint">Proposta por ${esc(idea.author)} · ${ago(idea.createdAt)}</p>
       <button type="button" disabled title="Votação em breve">💡 Votar — em breve (${idea.votes})</button>
-      <label class="hint">Status (curadoria)
+      ${(isModerator()||(user&&idea.authorId===user.id))?`<label class="hint">Status (curadoria)
         <select data-idea-status="${idea.id}">
           ${Object.entries(IDEA_STATUS).map(([v,l])=>`<option value="${v}" ${v===idea.status?"selected":""}>${l}</option>`).join("")}
         </select>
-      </label>
+      </label>`:""}
     </article>`).join(""):`<p class="hint">Nenhuma ideia ainda. Proponha a primeira!</p>`;
   document.querySelectorAll("[data-vote]").forEach(b=>b.onclick=()=>voteIdea(b.dataset.vote));
   document.querySelectorAll("[data-idea-status]").forEach(s=>s.onchange=()=>setIdeaStatus(s.dataset.ideaStatus,s.value));
@@ -562,7 +584,7 @@ function renderIdeas(){
 
 // ---------- Resumo semanal para a prefeitura ----------
 function weeklyPriorities(){
-  return occurrences.filter(o=>!o.example&&o.status==="open"&&o.cityStatus!=="respondida")
+  return visibleOccurrences().filter(o=>!o.example&&o.status==="open"&&o.cityStatus!=="respondida")
     .sort((a,b)=>priorityScore(b)-priorityScore(a)).slice(0,10);
 }
 function weeklySummaryText(){
@@ -608,7 +630,7 @@ $("#mark-forwarded").onclick=async()=>{
     const {error}=await sb.from("occurrences")
       .update({city_status:"lote",forwarded_at:new Date().toISOString()})
       .in("id",list.map(o=>o.id));
-    if(remoteError(error,"Não consegui marcar o lote (só o autor de cada demanda pode)")) return;
+    if(remoteError(error,"Não consegui marcar o lote")) return;
     await fetchRemote();
   } else {
     list.forEach(o=>{ o.cityStatus="lote"; o.forwardedAt=Date.now(); });
@@ -687,7 +709,7 @@ function renderMap(list){
 function renderNeighborhoodChart(){
   const category=$("#filter-category").value;
   const by={};
-  occurrences.filter(o=>!category||o.category===category).forEach(o=>{
+  visibleOccurrences().filter(o=>!category||o.category===category).forEach(o=>{
     by[o.neighborhood]=by[o.neighborhood]||{open:0,resolved:0,total:0};
     by[o.neighborhood].total++;
     by[o.neighborhood][o.status==="resolved"?"resolved":"open"]++;
@@ -714,10 +736,10 @@ function renderAll(){
   const eb=$("#examples-banner"); if(eb) eb.hidden=!(showingExamples && ["inicio","demandas","mapa"].includes(currentScreen));
   renderAuth();
   renderStats();
-  const cats=[...new Set(occurrences.map(o=>o.category))];
+  const cats=[...new Set(visibleOccurrences().map(o=>o.category))];
   const sel=$("#filter-category"); const cur=sel.value;
   sel.innerHTML=`<option value="">Todas as categorias</option>`+cats.map(c=>`<option ${c===cur?"selected":""}>${esc(c)}</option>`).join("");
-  let list=occurrences.filter(o=>
+  let list=visibleOccurrences().filter(o=>
     (!$("#filter-status").value||o.status===$("#filter-status").value)&&
     (!sel.value||o.category===sel.value)&&
     (!$("#filter-mine").checked||(user&&(o.authorEmail===user.email||o.authorId===user.id))));
@@ -744,8 +766,8 @@ function renderAll(){
       ${cityStatusHtml(o)}
       ${o.status==="open"&&o.lastConfirmedAt?`<p class="hint">Morador confirmou que ainda está assim: ${ago(o.lastConfirmedAt)}</p>`:""}
       </details>
-      ${o.status==="open"?`<button data-resolve="${o.id}">Marcar resolvida</button>`:""}
-      ${o.status==="open"&&o.cityStatus!=="respondida"?`<button data-advance="${o.id}">Avançar situação na prefeitura</button>`:""}
+      ${(user&&(o.authorId===user.id||o.authorEmail===user.email||isModerator()))&&o.status==="open"?`<button data-resolve="${o.id}">Marcar resolvida</button>`:""}
+      ${(user&&(o.authorId===user.id||o.authorEmail===user.email||isModerator()))&&o.status==="open"&&o.cityStatus!=="respondida"?`<button data-advance="${o.id}">Avançar situação na prefeitura</button>`:""}
     </article>`).join(""):`<p class="hint">Nenhuma demanda neste filtro.</p>`;
   document.querySelectorAll("#occurrences [data-support]").forEach(b=>b.onclick=()=>support(b.dataset.support));
   document.querySelectorAll("[data-resolve]").forEach(b=>b.onclick=()=>resolveOcc(b.dataset.resolve));
@@ -754,7 +776,241 @@ function renderAll(){
   renderNeighborhoodChart();
   renderIdeas();
   renderSummary();
+  renderModeration();
 }
+
+// ---------- Painel de moderação (master/moderador) ----------
+// Segurança de verdade é o RLS no Supabase (supabase/moderacao.sql);
+// aqui só mostramos a interface para quem tem papel. Sem o SQL
+// rodado, userRole fica null e o painel nem aparece.
+const CATEGORIES = ["Buraco na via","Iluminação pública","Limpeza / lixo",
+  "Esgoto / água","Mato alto / poda","Calçada","Outro"];
+let modUsers = [];   // só master: lista de usuários e papéis
+let modLog = [];     // histórico de moderação
+let modLoading = false;
+
+async function logModeration(action, o, reason, details, targetUserId){
+  if(!REMOTE || !isModerator()) return;
+  const {error} = await sb.from("moderation_log").insert({
+    actor_id:user.id, action,
+    occurrence_id:o?o.id:null, occurrence_title:o?o.title:null,
+    target_user_id:targetUserId||null, reason:reason||null,
+    details:details||null});
+  if(error) alert("A ação foi feita, mas o registro no histórico falhou: "+error.message);
+}
+
+async function fetchModerationData(){
+  if(!REMOTE || !isModerator() || modLoading) return;
+  modLoading = true;
+  try{
+    const {data:log, error:logErr} = await sb.from("moderation_log")
+      .select("*, profiles!moderation_log_actor_id_fkey(display_name)")
+      .order("created_at",{ascending:false}).limit(50);
+    if(!logErr && log) modLog = log;
+    if(userRole==="master"){
+      const {data:users, error:usersErr} = await sb.rpc("list_users_for_master");
+      if(!usersErr && users) modUsers = users;
+    }
+  }catch(e){ /* painel mostra o que já tem */ }
+  modLoading = false;
+  renderModeration();
+}
+
+async function refreshAfterModeration(){
+  await fetchRemote();       // lista pública, mapa e painel atualizam
+  await fetchModerationData(); // histórico e papéis atualizam
+}
+
+async function toggleHidden(id){
+  const o=occurrences.find(x=>x.id===id); if(!o||!isModerator()) return;
+  if(o.hidden){
+    if(!confirm(`Reexibir a demanda "${o.title}" para toda a cidade?`)) return;
+    const {error}=await sb.from("occurrences")
+      .update({is_hidden:false,hidden_reason:null,hidden_at:null,hidden_by:null})
+      .eq("id",id);
+    if(remoteError(error,"Não consegui reexibir")) return;
+    await logModeration("reexibir",o,null,null);
+  } else {
+    const reason=prompt(`Ocultar "${o.title}" do público?\n\nMotivo (fica registrado no histórico):`,"");
+    if(reason===null) return;
+    if(!reason.trim()){ alert("Informe o motivo da ocultação — é o que garante a transparência."); return; }
+    const {error}=await sb.from("occurrences")
+      .update({is_hidden:true,hidden_reason:reason.trim(),
+               hidden_at:new Date().toISOString(),hidden_by:user.id})
+      .eq("id",id);
+    if(remoteError(error,"Não consegui ocultar")) return;
+    await logModeration("ocultar",o,reason.trim(),null);
+  }
+  await refreshAfterModeration();
+}
+
+async function removeOccurrence(id){
+  const o=occurrences.find(x=>x.id===id); if(!o||!isModerator()) return;
+  const reason=prompt(`REMOVER de vez a demanda "${o.title}"?\n\nIsso apaga o registro e a foto. O histórico de moderação guarda quem removeu e o motivo.\n\nMotivo da remoção:`,"");
+  if(reason===null) return;
+  if(!reason.trim()){ alert("Informe o motivo da remoção — é o que garante a transparência."); return; }
+  if(!confirm("Tem certeza? A remoção não tem desfazer. Para só tirar do público, use Ocultar.")) return;
+  let photoRemoved=true;
+  if(o.photoPaths&&o.photoPaths.length){
+    const {error:photoErr}=await sb.storage.from("occurrence-photos").remove(o.photoPaths);
+    if(photoErr){ photoRemoved=false; console.error("Foto não removida:",photoErr.message); }
+  }
+  const {error}=await sb.from("occurrences").delete().eq("id",id);
+  if(remoteError(error,"Não consegui remover")) return;
+  await logModeration("remover",o,reason.trim(),{foto_removida:photoRemoved});
+  await refreshAfterModeration();
+}
+
+async function saveModerationEdit(id){
+  const o=occurrences.find(x=>x.id===id); if(!o||!isModerator()) return;
+  const category=document.getElementById("mod-cat-"+id).value;
+  const neighborhood=document.getElementById("mod-bairro-"+id).value.trim();
+  const cityStatus=document.getElementById("mod-city-"+id).value;
+  if(!neighborhood){ alert("O bairro não pode ficar vazio."); return; }
+  const patch={}; const changes={};
+  if(category!==o.category){ patch.category=category; changes.categoria={de:o.category,para:category}; }
+  if(neighborhood!==o.neighborhood){ patch.neighborhood=neighborhood; changes.bairro={de:o.neighborhood,para:neighborhood}; }
+  if(cityStatus!==o.cityStatus){
+    patch.city_status=cityStatus;
+    patch.reported_to_city_hall=cityStatus==="protocolada"||cityStatus==="respondida";
+    if(cityStatus==="lote"&&!o.forwardedAt) patch.forwarded_at=new Date().toISOString();
+    if(cityStatus==="respondida"&&!o.respondedAt) patch.responded_at=new Date().toISOString();
+    if(cityStatus==="protocolada"){
+      const protocol=prompt("Número do protocolo na prefeitura (opcional):",o.protocol||"");
+      if(protocol!==null) patch.protocol=protocol.trim()||null;
+    }
+    changes.situacao_prefeitura={de:o.cityStatus,para:cityStatus};
+  }
+  if(!Object.keys(patch).length){ alert("Nada mudou nesta demanda."); return; }
+  const {error}=await sb.from("occurrences").update(patch).eq("id",id);
+  if(remoteError(error,"Não consegui salvar a correção")) return;
+  const onlyStatus=Object.keys(changes).length===1&&changes.situacao_prefeitura;
+  await logModeration(onlyStatus?"avancar_status":"editar",o,null,changes);
+  await refreshAfterModeration();
+}
+
+async function setUserRole(targetId, makeModerator){
+  if(userRole!=="master") return;
+  const target=modUsers.find(u=>u.id===targetId); if(!target) return;
+  if(makeModerator){
+    if(!confirm(`Promover ${target.display_name} (${target.email}) a moderador?\n\nModerador pode ocultar, remover e corrigir demandas de outras pessoas. Toda ação fica registrada.`)) return;
+    const {error}=await sb.from("user_roles")
+      .upsert({user_id:targetId,role:"moderador",granted_by:user.id,
+               updated_at:new Date().toISOString()});
+    if(remoteError(error,"Não consegui promover")) return;
+    await logModeration("promover_moderador",null,null,
+      {nome:target.display_name,email:target.email},targetId);
+  } else {
+    if(!confirm(`Rebaixar ${target.display_name} (${target.email}) a morador comum?`)) return;
+    const {error}=await sb.from("user_roles").delete().eq("user_id",targetId);
+    if(remoteError(error,"Não consegui rebaixar")) return;
+    await logModeration("rebaixar_moderador",null,null,
+      {nome:target.display_name,email:target.email},targetId);
+  }
+  await fetchModerationData();
+}
+
+const MOD_ACTION_LABEL = {
+  ocultar:"🙈 Ocultou", reexibir:"👀 Reexibiu", remover:"🗑️ Removeu",
+  editar:"✏️ Corrigiu", avancar_status:"🏛️ Avançou situação",
+  promover_moderador:"🛡️ Promoveu a moderador",
+  rebaixar_moderador:"↩️ Rebaixou a morador"
+};
+
+function renderModeration(){
+  const nav=document.getElementById("mod-nav");
+  if(nav) nav.hidden=!isModerator();
+  const panel=document.getElementById("moderacao");
+  if(!panel) return;
+  if(!isModerator()){
+    if(currentScreen==="moderacao") showScreen("inicio");
+    return;
+  }
+  const note=document.getElementById("mod-role-note");
+  if(note) note.textContent=userRole==="master"
+    ? "Você é o master: modera demandas e define quem mais pode moderar. Toda ação fica registrada com quem fez, quando e o motivo."
+    : "Você é moderador: pode ocultar, remover com motivo, corrigir categoria/bairro e avançar a situação na prefeitura. Toda ação fica registrada.";
+
+  // Equipe (só master)
+  const usersBox=document.getElementById("mod-users");
+  if(usersBox){
+    usersBox.hidden=userRole!=="master";
+    if(userRole==="master"){
+      document.getElementById("mod-users-list").innerHTML=modUsers.length
+        ? modUsers.map(u=>`
+          <div class="mod-user-row">
+            <span class="who"><strong>${esc(u.display_name)}</strong><br>
+              <span class="hint">${esc(u.email||"")}</span></span>
+            <span class="badge ${u.role==="master"?"role-master":u.role==="moderador"?"role-moderador":""}">${u.role==="master"?"Master":u.role==="moderador"?"Moderador":"Morador"}</span>
+            ${u.role==="morador"?`<button type="button" data-promote="${u.id}">Promover a moderador</button>`:""}
+            ${u.role==="moderador"?`<button type="button" data-demote="${u.id}">Rebaixar</button>`:""}
+          </div>`).join("")
+        : `<p class="hint">Carregando usuários… (se não carregar, confira se o script supabase/moderacao.sql já foi rodado)</p>`;
+      document.querySelectorAll("[data-promote]").forEach(b=>b.onclick=()=>setUserRole(b.dataset.promote,true));
+      document.querySelectorAll("[data-demote]").forEach(b=>b.onclick=()=>setUserRole(b.dataset.demote,false));
+    }
+  }
+
+  // Demandas, incluindo ocultas (exemplos nunca entram)
+  const filter=(document.getElementById("mod-filter")||{}).value||"todas";
+  const real=occurrences.filter(o=>!o.example);
+  const list=real.filter(o=>
+    filter==="todas" ? true :
+    filter==="ocultas" ? o.hidden :
+    filter==="visiveis" ? !o.hidden :
+    filter==="abertas" ? o.status==="open" : true);
+  document.getElementById("mod-list").innerHTML=list.length?list.map(o=>`
+    <article class="card mod-card ${o.hidden?"is-hidden-card":""}">
+      ${o.photo?`<img src="${o.photo}" alt="Foto da demanda">`:""}
+      <p><span class="badge">${esc(o.category)}</span>
+      ${o.hidden?`<span class="badge hidden-badge">OCULTA do público</span>`:""}
+      ${o.status==="resolved"?`<span class="badge resolved">Resolvida</span>`:""}
+      <span class="badge city-${o.cityStatus}">${CITY_STATUS[o.cityStatus].label}</span></p>
+      <h3>${esc(o.title)}</h3>
+      <p><strong>${esc(o.neighborhood)}</strong>${o.address?" — "+esc(o.address):""}</p>
+      <p class="hint">Registrado por ${esc(o.author)} · ${ago(o.createdAt)} · ${o.supports} apoio(s) · ${daysOpen(o)} dia(s)</p>
+      ${o.hidden&&o.hiddenReason?`<p class="hint">Motivo da ocultação: ${esc(o.hiddenReason)}</p>`:""}
+      <div class="mod-edit">
+        <label>Categoria
+          <select id="mod-cat-${o.id}">
+            ${CATEGORIES.map(c=>`<option ${c===o.category?"selected":""}>${esc(c)}</option>`).join("")}
+            ${CATEGORIES.includes(o.category)?"":`<option selected>${esc(o.category)}</option>`}
+          </select>
+        </label>
+        <label>Bairro <input id="mod-bairro-${o.id}" value="${esc(o.neighborhood)}"></label>
+        <label>Situação na prefeitura
+          <select id="mod-city-${o.id}">
+            ${Object.entries(CITY_STATUS).map(([v,st])=>`<option value="${v}" ${v===o.cityStatus?"selected":""}>${st.label}</option>`).join("")}
+          </select>
+        </label>
+        <button type="button" data-mod-save="${o.id}">Salvar correção</button>
+      </div>
+      <div class="mod-actions">
+        <button type="button" data-mod-toggle="${o.id}">${o.hidden?"👀 Reexibir":"🙈 Ocultar do público"}</button>
+        <button type="button" data-mod-remove="${o.id}">🗑️ Remover de vez</button>
+      </div>
+    </article>`).join("")
+    :`<p class="hint">Nenhuma demanda real neste filtro ainda. Quando os moradores registrarem, elas aparecem aqui para moderação.</p>`;
+  document.querySelectorAll("[data-mod-toggle]").forEach(b=>b.onclick=()=>toggleHidden(b.dataset.modToggle));
+  document.querySelectorAll("[data-mod-remove]").forEach(b=>b.onclick=()=>removeOccurrence(b.dataset.modRemove));
+  document.querySelectorAll("[data-mod-save]").forEach(b=>b.onclick=()=>saveModerationEdit(b.dataset.modSave));
+
+  // Histórico
+  const logBox=document.getElementById("mod-log");
+  if(logBox){
+    logBox.innerHTML=modLog.length?modLog.map(l=>`
+      <div class="mod-log-item">
+        <strong>${MOD_ACTION_LABEL[l.action]||esc(l.action)}</strong>
+        ${l.occurrence_title?`“${esc(l.occurrence_title)}”`:""}
+        ${l.details&&l.details.nome?esc(l.details.nome):""}
+        <br><span class="hint">por ${esc(l.profiles?.display_name||"equipe")} · ${new Date(l.created_at).toLocaleString("pt-BR")}${l.reason?" · motivo: "+esc(l.reason):""}</span>
+      </div>`).join("")
+      :`<p class="hint">Nenhuma ação de moderação registrada ainda.</p>`;
+  }
+}
+const modFilter=document.getElementById("mod-filter");
+if(modFilter) modFilter.addEventListener("change",renderModeration);
+
 ["filter-status","filter-category","filter-sort","filter-mine"].forEach(id=>$("#"+id).addEventListener("change",renderAll));
 renderAll();
 if(REMOTE){
