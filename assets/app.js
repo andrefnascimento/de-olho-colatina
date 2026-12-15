@@ -315,6 +315,10 @@ function restoreAfterLogin(){
   try{ pendingReport=sessionStorage.getItem("deolho.pendingReport");
     sessionStorage.removeItem("deolho.pendingReport"); }catch(e){}
   if(pendingReport && user) setTimeout(()=>openReport(pendingReport),350);
+  let pendingSupport=null;
+  try{ pendingSupport=sessionStorage.getItem("deolho.pendingSupport");
+    sessionStorage.removeItem("deolho.pendingSupport"); }catch(e){}
+  if(pendingSupport && user) setTimeout(()=>support(pendingSupport),350);
 }
 function showAuthErrorFromUrl(){
   const q=new URLSearchParams(location.search);
@@ -558,12 +562,12 @@ function checkDuplicates(){
     ${sim.map(o=>`<p>• <strong>${esc(o.title)}</strong> — ${esc(o.neighborhood)}${o.address?", "+esc(o.address):""}
       · ${counterLabel(o)} · ${o.supports} apoio(s)
       ${isOwnOccurrence(o)?`<span class="own-demand">📌 Sua demanda</span>`
-        :`<button type="button" class="support-btn" data-support="${o.id}">👀 Eu também vi</button>`}</p>`).join("")}
+        :`<button type="button" class="support-btn support-btn-inline" data-support="${o.id}">👁️ Eu também vi</button>`}</p>`).join("")}
     <button type="button" id="duplicate-other">É outro problema</button>
     <p class="hint">Apoiar dá peso à demanda que já existe e evita registro duplicado.</p>`;
   box.querySelectorAll("[data-support]").forEach(b=>b.onclick=async()=>{
-    await support(b.dataset.support);
-    if(user){ box.innerHTML="<strong>✅ Apoio registrado!</strong> Obrigado por confirmar — a demanda ganhou peso.";
+    const ficou=await support(b.dataset.support);
+    if(ficou){ box.innerHTML="<strong>👁️ Apoio registrado!</strong> Obrigado por confirmar — a demanda ganhou peso.";
       clearDraft(); }
   });
   const other=$("#duplicate-other");
@@ -1194,28 +1198,47 @@ $("#occurrence-form").addEventListener("submit",(ev)=>{
 });
 
 async function support(id){
-  if(!requireLogin()) return;
-  const o=occurrences.find(x=>x.id===id); if(!o) return;
-  if(o.example){ alert("Este é um exemplo fictício para mostrar como funciona. Registre uma demanda real para participar!"); return; }
+  // Deslogado: guarda a intenção e completa o apoio depois do login
+  // (mesmo caminho da denúncia pendente), sem a pessoa caçar o card.
+  if(!user){
+    try{ sessionStorage.setItem("deolho.pendingSupport",id); }catch(e){}
+    requireLogin();
+    return false;
+  }
+  let o=occurrences.find(x=>x.id===id);
+  if(!o&&REMOTE){ await fetchRemote(); o=occurrences.find(x=>x.id===id); }
+  if(!o) return false;
+  if(o.example){ alert("Este é um exemplo fictício para mostrar como funciona. Registre uma demanda real para participar!"); return false; }
   // Autor não apoia a própria demanda: o peso vem da comunidade.
-  if(isOwnOccurrence(o)){ alert("Esta é a sua demanda — o apoio vem dos outros moradores. Compartilhe para ela ganhar peso!"); return; }
+  if(isOwnOccurrence(o)){ alert("Esta é a sua demanda — o apoio vem dos outros moradores. Compartilhe para ela ganhar peso!"); return false; }
+  const mine=hasSupported(o);
   if(REMOTE){
+    if(mine){ // tocar de novo desfaz (política "remove o proprio apoio")
+      const {error}=await sb.from("supports").delete()
+        .eq("occurrence_id",id).eq("user_id",user.id);
+      if(remoteError(error,"Não consegui desfazer o apoio")) return true;
+      await fetchRemote(); return false;
+    }
     let still=false;
     if(o.status==="open"&&daysOpen(o)>=7)
       still=confirm("Você passou por lá — ainda está assim?\n\nOK = sim, continua igual.\nCancelar = só apoiar, sem confirmar o estado atual.");
     const {error}=await sb.from("supports").upsert(
       {occurrence_id:id,user_id:user.id,still_there:still});
-    if(remoteError(error,"Não consegui registrar o apoio")) return;
+    if(remoteError(error,"Não consegui registrar o apoio")) return false;
     if(still) await sb.from("occurrences").update({last_confirmed_at:new Date().toISOString()}).eq("id",id);
-    await fetchRemote(); return;
+    await fetchRemote(); return true;
   }
-  const already=o.supportedBy.includes(user.email);
+  if(mine){
+    o.supportedBy=o.supportedBy.filter(x=>x!==user.email&&x!==user.id);
+    o.supports=Math.max(0,(o.supports||1)-1);
+    save(); renderAll(); return false;
+  }
   if(o.status==="open"&&daysOpen(o)>=7){
     const still=confirm("Você passou por lá — ainda está assim?\n\nOK = sim, continua igual.\nCancelar = só apoiar, sem confirmar o estado atual.");
     if(still) o.lastConfirmedAt=Date.now();
   }
-  if(!already){ o.supportedBy.push(user.email); o.supports++; }
-  save(); renderAll();
+  o.supportedBy.push(user.email); o.supports++;
+  save(); renderAll(); return true;
 }
 async function resolveOcc(id){
   if(!requireLogin()) return;
@@ -2409,6 +2432,31 @@ function renderNeighborhoodChart(){
   if(toggle) toggle.onclick=()=>{ chartExpanded=!chartExpanded; renderNeighborhoodChart(); };
 }
 
+// "Eu também vi" didático (Andre 15/12/2026): botão grande e óbvio no
+// card, sem abrir detalhes. Estado apoiado em rosa (cor de ação), nunca
+// verde — verde com check é só demanda resolvida de verdade. Na própria
+// demanda o autor vê o mesmo bloco travado, para enxergar o desenho e
+// acompanhar os reforços.
+function supportCountLabel(o){
+  const n=o.supports||0;
+  return n===1?"1 pessoa também viu":`${n} pessoas também viram`;
+}
+function hasSupported(o){
+  return !!(user&&(o.supportedBy.includes(user.id)||o.supportedBy.includes(user.email)));
+}
+function supportBlockHtml(o){
+  if(isOwnOccurrence(o))
+    return `<div class="support-box is-own" role="note" aria-label="Sua demanda: ${supportCountLabel(o)}">
+      <span class="support-main">👁️ ${supportCountLabel(o)} — sua demanda</span>
+      <span class="support-sub">É assim que o morador vê. O reforço vem dos outros — compartilhe para ela ganhar peso.</span>
+    </div>`;
+  const mine=hasSupported(o);
+  return `<button type="button" class="support-btn${mine?" is-supported":""}" data-support="${o.id}" aria-pressed="${mine}">
+      <span class="support-main">${mine?"✓ Você também viu — toque para desfazer":"👁️ Eu também vi — reforçar esta demanda"}</span>
+    </button>
+    <p class="hint support-hint">👁️ ${supportCountLabel(o)} · quanto mais gente reforça, mais peso a demanda ganha no encaminhamento em lote.</p>`;
+}
+
 function renderAll(){
   const eb=$("#examples-banner"); if(eb) eb.hidden=!(showingExamples && ["inicio","demandas","mapa"].includes(currentScreen));
   renderAuth();
@@ -2459,10 +2507,7 @@ function renderAll(){
       <p><strong>${esc(o.neighborhood)}</strong>${o.address?" — "+esc(o.address):""}</p>
       <p class="days">${counterLabel(o)}</p>
       ${o.status==="open"&&o.resolvedSignals?`<p class="signal-note">👀 ${o.resolvedSignals} morador(es) sinalizaram que viram resolvido — demanda ainda em aberto, aguardando confirmação do autor ou da moderação.</p>`:""}
-      ${isOwnOccurrence(o)
-        ?`<p class="own-demand">📌 Sua demanda · ${o.supports} morador(es) apoiaram</p>`
-        :`<button class="support-btn" data-support="${o.id}">${user&&(o.supportedBy.includes(user.id)||o.supportedBy.includes(user.email))?"✓ Você apoiou":"👀 Eu também vi"} · ${o.supports} morador(es) apoiaram</button>
-      <p class="hint support-hint">Viu o mesmo problema? Toque para apoiar: dá peso à demanda e evita registro duplicado.</p>`}
+      ${supportBlockHtml(o)}
       <details><summary>Ver detalhes</summary>
       ${(o.photos||[]).length>1?`<div class="photo-gallery" data-gallery>
         <div class="photo-gallery-track">${o.photos.map((src,i)=>`<img src="${esc(src)}" alt="Foto ${i+1} de ${o.photos.length} da demanda" loading="lazy" decoding="async">`).join("")}</div>
