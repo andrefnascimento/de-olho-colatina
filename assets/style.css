@@ -632,6 +632,11 @@ body.map-expanded-lock{overflow:hidden}
   .map-popup{width:min(220px,72vw)}
   .map-popup-photo{height:84px}
 }
+/* Tela baixa (mapa da página no celular): foto do balão mais baixa
+   pra caber título, contador e botão sem rolar por dentro. */
+@media(max-height:720px){
+  .map-popup-photo{height:64px}
+}
 .map-popup-open:active{transform:scale(.98)}
 .card.is-highlighted{outline:3px solid var(--rosa);outline-offset:2px;
   box-shadow:0 0 0 6px rgba(231,84,128,.18),var(--shadow)}

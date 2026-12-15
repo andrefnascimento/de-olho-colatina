@@ -2102,7 +2102,11 @@ function fitDemandPopup(popup){
   if(!map||!popup||!popup.options) return;
   const size=map.getSize();
   popup.options.maxWidth=Math.min(250,Math.max(200,size.x-40));
-  popup.options.maxHeight=Math.max(180,size.y-96);
+  // Altura com folga pro pino continuar dentro do mapa depois do
+  // autoPan (respiro de cima 48 + âncora do pin 34 + ponta/margem do
+  // balão ~47): balão alto demais empurrava o pin pra fora da borda
+  // de baixo — no agrupado isso fechava o balão (ver renderMap).
+  popup.options.maxHeight=Math.max(170,size.y-132);
   popup.update();
   if(mapExpanded) return;
   setTimeout(()=>{
@@ -2145,6 +2149,16 @@ function renderMap(list){
           zoomToBoundsOnClick:false,
           spiderfyOnMaxZoom:false,
           showCoverageOnHover:false,
+          // CQ Andre 14/12/2026 (balão da manutenção sumia): no
+          // celular a biblioteca usa os limites visíveis EXATOS, sem
+          // folga, e remove do mapa o marcador que sai deles no fim
+          // do movimento — remover o marcador fecha o balão dele. O
+          // balão da manutenção é o mais alto dos três (a linha da
+          // categoria quebra em duas), então o autoPan empurrava o
+          // pin pra fora da borda de baixo e o balão sumia logo
+          // depois de abrir. Com poucos pinos, manter todos no mapa
+          // custa nada e nenhum balão fecha por sair da vista.
+          removeOutsideVisibleBounds:false,
           animate:true,
           animateAddingMarkers:false
         })
@@ -2211,9 +2225,13 @@ function renderMap(list){
       // Satélite/expandir) + keepInView: arrastar/zoom leve não esconde
       // nem fecha o que a pessoa está lendo; fecha no X, tocando fora
       // do balão ou abrindo outro pino.
-      const popupOptions={maxWidth:250,minWidth:200,className:"demand-popup",
-        autoPan:true,autoPanPaddingTopLeft:[20,64],
-        autoPanPaddingBottomRight:[20,20],keepInView:true};
+      // maxHeight inicial já limitado: o primeiro autoPan (antes do
+      // ajuste fino do fitDemandPopup) não pode empurrar o pin pra
+      // fora do mapa; no mapa expandido o ajuste libera a altura.
+      const popupOptions={maxWidth:250,minWidth:200,maxHeight:240,
+        className:"demand-popup",
+        autoPan:true,autoPanPaddingTopLeft:[20,48],
+        autoPanPaddingBottomRight:[20,16],keepInView:true};
       L.marker(coords,{icon}).addTo(pinLayer).bindPopup(popup,popupOptions);
       L.marker(coords,{icon}).addTo(clusterLayer).bindPopup(popup,popupOptions);
     });
