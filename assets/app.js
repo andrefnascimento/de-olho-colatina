@@ -2,6 +2,20 @@
 // está preenchido; sem config, modo demonstração local (localStorage).
 // Só a chave publicável/anon vai aqui; nenhuma chave secreta.
 "use strict";
+// Recarregar abre no topo da Início (CQ Andre 15/12/2026): a página
+// "ia pulando" e às vezes caía no mapa/fim da aba porque o navegador
+// restaurava a rolagem antiga e o conteúdo assíncrono (dados, prévia,
+// login) deslocava tudo. Restauração manual + topo instantâneo na
+// abertura; link direto intencional (?registrar, retorno de login)
+// continua caindo onde deve.
+const INTENTIONAL_ENTRY=window.__deOlhoIntentionalEntry===true;
+if("scrollRestoration" in history) history.scrollRestoration="manual";
+function scrollTopInstant(){
+  const el=document.documentElement, prev=el.style.scrollBehavior;
+  el.style.scrollBehavior="auto"; window.scrollTo(0,0);
+  el.style.scrollBehavior=prev;
+}
+if(!INTENTIONAL_ENTRY) scrollTopInstant();
 const $ = (s) => document.querySelector(s);
 const LS_OCC = "deolho.occurrences.v1";
 const LS_IDEAS = "deolho.ideas.v1";
@@ -337,11 +351,11 @@ function restoreAfterLogin(){
   try{ publish=sessionStorage.getItem("deolho.publishAfterLogin")==="1";
     sessionStorage.removeItem("deolho.publishAfterLogin"); }catch(e){}
   if(publish && user){
-    restoreDraft(true); showScreen("registrar"); goToStep(3);
+    restoreDraft(true); showScreen("registrar",{scroll:"instant"}); goToStep(3);
     showFormError("Pronto, você entrou! Seu rascunho está intacto — toque em “Registrar demanda” para publicar.","ok");
     return;
   }
-  if(dest && dest!=="inicio" && user) showScreen(dest);
+  if(dest && dest!=="inicio" && user) showScreen(dest,{scroll:"instant"});
   let pendingReport=null;
   try{ pendingReport=sessionStorage.getItem("deolho.pendingReport");
     sessionStorage.removeItem("deolho.pendingReport"); }catch(e){}
@@ -527,7 +541,8 @@ function showScreen(name,options={}){
   document.querySelectorAll("[data-screen-nav]").forEach(b=>
     b.classList.toggle("active",b.dataset.screenNav===name));
   if(typeof updateHomePreviewVisibility==="function") updateHomePreviewVisibility();
-  if(options.scroll!==false) window.scrollTo({top:0,behavior:"smooth"});
+  if(options.scroll==="instant") scrollTopInstant();
+  else if(options.scroll!==false) window.scrollTo({top:0,behavior:"smooth"});
   if(map) setTimeout(()=>{
     map.invalidateSize();
     // Se os dados chegaram com o mapa oculto, o enquadramento inicial
@@ -3279,8 +3294,8 @@ if(modFilter) modFilter.addEventListener("change",renderModeration);
 renderAll();
 // Link direto para a ação (bio do Instagram, WhatsApp): ?registrar ou #registrar.
 if(/[?&]registrar\b/.test(location.search)||location.hash==="#registrar"){
-  restoreDraft(true); showScreen("registrar");
-} else restoreDraft(false);
+  restoreDraft(true); showScreen("registrar",{scroll:"instant"});
+} else { restoreDraft(false); showScreen("inicio",{scroll:"instant"}); }
 if(REMOTE){
   showAuthErrorFromUrl();
   sb.auth.getSession().then(({data})=>setRemoteUser(data.session));
