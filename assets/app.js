@@ -492,7 +492,12 @@ function showScreen(name,options={}){
   document.querySelectorAll("[data-screen-nav]").forEach(b=>
     b.classList.toggle("active",b.dataset.screenNav===name));
   if(options.scroll!==false) window.scrollTo({top:0,behavior:"smooth"});
-  if(map) setTimeout(()=>map.invalidateSize(),80);
+  if(map) setTimeout(()=>{
+    map.invalidateSize();
+    // Se os dados chegaram com o mapa oculto, o enquadramento inicial
+    // ficou pendente: aplica agora, com a tela do mapa visível.
+    if(name==="inicio"||name==="mapa") renderMap(lastMapList);
+  },80);
   if(name==="moderacao"&&isModerator()) fetchModerationData();
 }
 document.querySelectorAll("[data-screen-nav]").forEach(btn=>{
@@ -1847,9 +1852,18 @@ const NEIGHBORHOOD_CENTERS = {
   "bela vista":[-19.543,-40.618], "santa helena":[-19.527,-40.633],
   "luiz iglesias":[-19.551,-40.633], "ayrton senna":[-19.557,-40.645]
 };
+// Colatina é a casa do mapa: nasce na cidade, antes mesmo de os dados
+// chegarem, logado ou não (CQ Andre 14/12/2026 — mapa abrindo longe,
+// vendo o continente). Coordenada fora da região do município não pode
+// arrastar o enquadramento inicial para longe; cai no centro do bairro.
+const COLATINA_CENTER=[-19.529,-40.636];
+const COLATINA_ZOOM=12;
+const MAP_INITIAL_MIN_ZOOM=11;
+const MAP_INITIAL_MAX_ZOOM=15;
 function occurrenceCoords(o){
   const lat=Number(o.lat), lng=Number(o.lng);
-  if(Number.isFinite(lat)&&Number.isFinite(lng)&&lat&&lng) return [lat,lng];
+  if(Number.isFinite(lat)&&Number.isFinite(lng)&&
+     lat>=-19.85&&lat<=-19.20&&lng>=-40.95&&lng<=-40.05) return [lat,lng];
   const center=NEIGHBORHOOD_CENTERS[norm(o.neighborhood)];
   if(!center) return null;
   // Pequeno espalhamento determinístico p/ não empilhar tudo no mesmo ponto.
@@ -1863,6 +1877,36 @@ let map, pinLayer, clusterLayer, heatLayer, mapMode="cluster", lastMapList=[];
 // agrupado "não ficar no local" e a pinça parecer reagrupar do nada.
 let mapFitted=false, mapFittedExamples=null, mapUserMoved=false;
 let mapProgrammaticMove=false, lastMapSignature="";
+// Enquadramento inicial seguro: só calcula com o mapa visível e com
+// tamanho real. Calcular fitBounds com o contêiner oculto (tamanho 0,
+// ex.: dados chegando enquanto a pessoa está em outra aba) fazia o
+// Leaflet baixar o zoom até nível continental — e a câmera preservada
+// mantinha o erro. Oculto, fica pendente e aplica ao voltar ao mapa.
+// Quem já arrastou/deu pinça é dono da câmera: nunca recentraliza.
+function frameInitialMap(points,finalData){
+  if(!map||mapUserMoved) return false;
+  const el=map.getContainer();
+  if(!el||!el.isConnected||el.clientWidth<200||el.clientHeight<200) return false;
+  map.invalidateSize({pan:false,animate:false});
+  const size=map.getSize();
+  if(size.x<200||size.y<200) return false;
+  mapProgrammaticMove=true;
+  if(points.length){
+    const bounds=L.latLngBounds(points.map(p=>p.coords));
+    const fitZoom=map.getBoundsZoom(bounds.pad(0.15),false,[20,20]);
+    const zoom=Math.max(MAP_INITIAL_MIN_ZOOM,
+      Math.min(MAP_INITIAL_MAX_ZOOM,fitZoom));
+    map.setView(bounds.getCenter(),zoom,{animate:false});
+  } else {
+    map.setView(COLATINA_CENTER,COLATINA_ZOOM,{animate:false});
+  }
+  mapProgrammaticMove=false;
+  if(finalData){
+    mapFitted=true;
+    mapFittedExamples=showingExamples;
+  }
+  return true;
+}
 // Estilo do pino escolhido pela pessoa (pedido do Andre 14/12/2026):
 // pin azul de localização é o PADRÃO (mais limpo e suave de entender,
 // palavras dele); ícones por categoria ficam como opção abaixo do pin.
@@ -1958,6 +2002,8 @@ function setMapExpanded(on){
   }
   if(map){ setTimeout(()=>map.invalidateSize(),60);
     setTimeout(()=>{ map.invalidateSize();
+      if(!mapUserMoved&&(!mapFitted||map.getZoom()<MAP_INITIAL_MIN_ZOOM))
+        renderMap(lastMapList);
       // Balão aberto ao expandir/fechar: reajusta à nova altura pra
       // não ficar cortado nem sumir da vista.
       const popup=map._popup;
@@ -2131,7 +2177,7 @@ function renderMap(list){
     // maxZoom 18 = nível da rua, suficiente pra separar pinos vizinhos
     // sem aproximação infinita; sem "quicar" ao bater no limite.
     map=L.map("map",{maxZoom:18,bounceAtZoomLimits:false})
-      .setView([-19.529,-40.636],12);
+      .setView(COLATINA_CENTER,COLATINA_ZOOM);
     streetLayer=L.tileLayer("https://tile.openstreetmap.org/{z}/{x}/{y}.png",
       {attribution:"© OpenStreetMap",maxZoom:19}).addTo(map);
     pinLayer=L.layerGroup();
@@ -2188,6 +2234,11 @@ function renderMap(list){
     });
     map.on("dragstart",()=>{ mapUserMoved=true; });
     map.on("zoomstart",()=>{ if(!mapProgrammaticMove) mapUserMoved=true; });
+    map.on("moveend",()=>{ mapProgrammaticMove=false; });
+    map.on("resize",()=>{
+      if(!mapUserMoved&&(!mapFitted||map.getZoom()<MAP_INITIAL_MIN_ZOOM))
+        setTimeout(()=>renderMap(lastMapList),0);
+    });
     addPinStyleControl();
     addExpandControl();
     applyMapBase(); // respeita a escolha lembrada (satélite só carrega se foi escolhido)
@@ -2276,20 +2327,17 @@ function renderMap(list){
     if(map.hasLayer(other)) map.removeLayer(other);
     if(!map.hasLayer(wanted)) wanted.addTo(map);
   }
-  if(points.length){
-    const bounds=L.latLngBounds(points.map(p=>p.coords));
-    // Enquadra só na chegada dos dados (ou na troca exemplos->reais,
-    // se a pessoa ainda não mexeu no mapa). Depois disso a câmera é
-    // de quem está usando: clicar no agrupado, dar pinça, trocar de
-    // modo ou de aba nunca volta pro enquadramento inicial.
-    const examplesChanged=mapFitted&&mapFittedExamples!==showingExamples;
-    if(!mapFitted||(examplesChanged&&!mapUserMoved)){
-      mapProgrammaticMove=true;
-      map.fitBounds(bounds.pad(0.15),{maxZoom:15});
-      mapProgrammaticMove=false;
-      mapFitted=true;
-      mapFittedExamples=showingExamples;
-    }
+  // Enquadra só na chegada dos dados (ou na troca exemplos->reais, se
+  // a pessoa ainda não mexeu no mapa). Antes dos dados, Colatina no
+  // zoom da cidade; sem demandas, continua Colatina. Depois do
+  // enquadramento inicial a câmera é de quem está usando: clicar no
+  // agrupado, dar pinça, trocar de modo ou de aba nunca volta atrás.
+  // Zoom continental sem a pessoa ter mexido é erro de enquadramento
+  // (mapa oculto/sem tamanho): recupera para Colatina/demandas.
+  const examplesChanged=mapFitted&&mapFittedExamples!==showingExamples;
+  if(!mapUserMoved&&(!mapFitted||examplesChanged||
+     map.getZoom()<MAP_INITIAL_MIN_ZOOM)){
+    frameInitialMap(points,!dataLoading);
   }
   setTimeout(()=>map.invalidateSize(),50);
 }
