@@ -110,6 +110,18 @@ function editedLabel(o){
   const dd=String(d.getDate()).padStart(2,"0"), mm=String(d.getMonth()+1).padStart(2,"0");
   return `✏️ editada em ${dd}/${mm}`;
 }
+// Selo GPS (CQ Andre 15/12/2026): só quando o registro nasceu com
+// GPS de verdade (location_source="gps" gravado no banco). Pino
+// marcado/arrastado no mapa e demandas antigas sem esse campo NÃO
+// ganham selo — presença rápida no card, sem inventar fidelidade.
+const hasGpsSeal = o => !!o && !o.example && o.locationSource==="gps" &&
+  o.lat!=null && o.lng!=null;
+function gpsBadgeHtml(o){
+  if(!hasGpsSeal(o)) return "";
+  const acc=o.gpsAccuracy!=null&&isFinite(o.gpsAccuracy)
+    ? ` · ~${Math.max(1,Math.round(o.gpsAccuracy))} m` : "";
+  return `<span class="badge gps" title="Registrada no local, com a localização do aparelho">📍 Local confirmado por GPS${acc}</span>`;
+}
 // Demanda oculta pela moderação não aparece em lista, mapa, gráfico
 // nem estatística — só no painel de moderação.
 function visibleOccurrences(){ return occurrences.filter(o=>!o.hidden); }
@@ -176,6 +188,8 @@ async function fetchRemote(){
       author:o.profiles?.display_name||"Morador", authorEmail:"", authorId:o.author_id,
       lastConfirmedAt:o.last_confirmed_at?Date.parse(o.last_confirmed_at):Date.parse(o.created_at),
       lat:o.latitude, lng:o.longitude,
+      locationSource:o.location_source||"",
+      gpsAccuracy:o.gps_accuracy!=null?Number(o.gps_accuracy):null,
       locExact:o.latitude!=null&&o.longitude!=null,
       hidden:!!o.is_hidden, hiddenReason:o.hidden_reason||"", photoPaths };
   });
@@ -262,6 +276,8 @@ function migrateOccurrence(o){
   if (!o.cityStatus) o.cityStatus = o.reported ? "protocolada" : "deolho";
   if (o.forwardedAt === undefined) o.forwardedAt = null;
   if (o.respondedAt === undefined) o.respondedAt = null;
+  if (o.locationSource === undefined) o.locationSource = "";
+  if (o.gpsAccuracy === undefined) o.gpsAccuracy = null;
   return o;
 }
 function load(k,f){ try{ const v=localStorage.getItem(k); return v?JSON.parse(v):f; }catch{ return f; } }
@@ -910,6 +926,8 @@ function saveDraft(){
     address:f.get("address")||"",reported:f.get("reported")==="on",
     protocol:f.get("protocol")||"",step:currentStep,
     lat:pickedLocation?pickedLocation.lat:null,lng:pickedLocation?pickedLocation.lng:null,
+    locationSource:pickedLocation?pickedLocation.source:null,
+    gpsAccuracy:pickedLocation&&pickedLocation.source==="gps"?pickedLocation.accuracy:null,
     photoDataUrls:regPhotos.map(p=>p.dataUrl),ts:Date.now()};
   const hasContent=draft.category||draft.title||draft.neighborhood||draft.address||draft.photoDataUrls.length||draft.lat!=null;
   if(!hasContent){ try{ localStorage.removeItem(LS_DRAFT); }catch(e){} return; }
@@ -1078,7 +1096,9 @@ function restoreDraft(silent){
         .then(b=>{ p.blob=b; }).catch(()=>{}));
     }
     if(draft.lat!=null&&draft.lng!=null)
-      setPickedLocation(draft.lat,draft.lng,"mapa",null,false);
+      setPickedLocation(draft.lat,draft.lng,
+        draft.locationSource==="gps"?"gps":"mapa",
+        draft.locationSource==="gps"?draft.gpsAccuracy:null,false);
     checkDuplicates();
     goToStep(Math.min(3,Math.max(1,draft.step||1)));
   };
@@ -1154,7 +1174,10 @@ $("#occurrence-form").addEventListener("submit",(ev)=>{
     existingFor:f.get("existingFor")||"",
     neighborhood,address:f.get("address")||"",reported,
     protocol:f.get("protocol")||"",
-    lat:pickedLocation?pickedLocation.lat:null,lng:pickedLocation?pickedLocation.lng:null};
+    lat:pickedLocation?pickedLocation.lat:null,lng:pickedLocation?pickedLocation.lng:null,
+    locationSource:pickedLocation?pickedLocation.source:null,
+    gpsAccuracy:pickedLocation&&pickedLocation.source==="gps"&&pickedLocation.accuracy!=null
+      ?Math.round(pickedLocation.accuracy*10)/10:null};
   const submitBtn=$("#occurrence-submit");
   submitBtn.disabled=true; submitBtn.textContent="Registrando…";
   const done=()=>{ submitBtn.disabled=false; submitBtn.textContent="Registrar demanda"; };
@@ -1167,13 +1190,18 @@ $("#occurrence-form").addEventListener("submit",(ev)=>{
         city_status:reported?"protocolada":"deolho",
         reported_to_city_hall:reported, protocol:base.protocol||null,
         latitude:base.lat, longitude:base.lng,
-        existing_for:base.existingFor||null
+        existing_for:base.existingFor||null,
+        location_source:base.locationSource,
+        gps_accuracy:base.gpsAccuracy
       };
       let {data,error}=await sb.from("occurrences").insert(insertRow).select().single();
-      if(error && /existing_for/i.test(error.message||"")){
-        // SQL do contador honesto ainda não rodado: registra sem o campo.
-        delete insertRow.existing_for;
-        ({data,error}=await sb.from("occurrences").insert(insertRow).select().single());
+      // SQL pendente (contador honesto / selo GPS): tira só a coluna
+      // que falta e registra mesmo assim — sem selo, nunca travado.
+      for(const col of ["existing_for","location_source","gps_accuracy"]){
+        if(error && new RegExp(col,"i").test(error.message||"")){
+          delete insertRow[col];
+          ({data,error}=await sb.from("occurrences").insert(insertRow).select().single());
+        }
       }
       if(error){ done();
         showFormError("Não consegui registrar agora ("+error.message+"). Seu rascunho continua salvo — tente de novo.");
@@ -1207,7 +1235,8 @@ $("#occurrence-form").addEventListener("submit",(ev)=>{
     cityStatus:reported?"protocolada":"deolho",protocol:base.protocol,
     forwardedAt:null,respondedAt:null,status:"open",resolvedAt:null,
     author:user.name,authorEmail:user.email,
-    lastConfirmedAt:Date.now(),lat:base.lat,lng:base.lng,locExact:base.lat!=null});
+    lastConfirmedAt:Date.now(),lat:base.lat,lng:base.lng,locExact:base.lat!=null,
+    locationSource:base.locationSource||"",gpsAccuracy:base.gpsAccuracy});
   save(); clearDraft(); duplicateAcknowledged=false; renderAll(); done();
   showRegisterSuccess(base);
 });
@@ -1435,9 +1464,12 @@ function renderEditPhotos(){
     :"Sem foto por enquanto — dá para adicionar até 3.";
   $("#edit-photo-add-row").hidden=n>=MAX_PHOTOS;
 }
-function setEditLocation(lat,lng){
+function setEditLocation(lat,lng,manual=false){
   if(!editState) return;
   editState.lat=lat; editState.lng=lng;
+  // Mexeu no pino na mão: o ponto deixa de ser "confirmado por GPS"
+  // e o selo sai ao salvar. Abrir o diálogo não conta como mexer.
+  if(manual) editState.locationTouched=true;
   const note=$("#edit-location-note");
   if(lat==null||lng==null){
     if(editState.marker&&editState.map){ editState.map.removeLayer(editState.marker); editState.marker=null; }
@@ -1450,7 +1482,7 @@ function setEditLocation(lat,lng){
       editState.marker=L.marker([lat,lng],{draggable:true}).addTo(editState.map)
         .bindPopup("Local do problema — arraste para corrigir");
       editState.marker.on("dragend",()=>{ const p=editState.marker.getLatLng();
-        setEditLocation(p.lat,p.lng); });
+        setEditLocation(p.lat,p.lng,true); });
     } else editState.marker.setLatLng([lat,lng]);
   }
 }
@@ -1473,6 +1505,7 @@ function openEditOccurrence(id){
     photos:items.map(p=>({path:p.path||null,url:p.url,blob:null,dataUrl:null})),
     originalPaths:(o.photoPaths||[]).slice(),
     lat:(o.lat!=null?o.lat:null), lng:(o.lng!=null?o.lng:null),
+    locationTouched:false,
     map:null, marker:null};
   editError("");
   renderEditPhotos();
@@ -1488,7 +1521,7 @@ function openEditOccurrence(id){
     if(!editState.map){
       editState.map=L.map("edit-map").setView(center,16);
       L.tileLayer("https://tile.openstreetmap.org/{z}/{x}/{y}.png",{attribution:"© OpenStreetMap"}).addTo(editState.map);
-      editState.map.on("click",e=>setEditLocation(e.latlng.lat,e.latlng.lng));
+      editState.map.on("click",e=>setEditLocation(e.latlng.lat,e.latlng.lng,true));
     } else editState.map.setView(center,Math.max(editState.map.getZoom(),16));
     editState.map.invalidateSize();
     setEditLocation(editState.lat,editState.lng);
@@ -1529,7 +1562,9 @@ async function saveEditOccurrence(ev){
     description:String(f.get("description")||"").trim(),
     existing_for:String(f.get("existingFor")||"")||null,
     neighborhood,address:String(f.get("address")||"").trim(),
-    latitude:editState.lat,longitude:editState.lng};
+    latitude:editState.lat,longitude:editState.lng,
+    ...(editState.locationTouched
+      ?{location_source:editState.lat!=null?"mapa":null,gps_accuracy:null}:{})};
   const btn=$("#edit-save");
   btn.disabled=true; btn.textContent="Salvando…";
   const done=()=>{ btn.disabled=false; btn.textContent="Salvar alterações"; };
@@ -1547,7 +1582,7 @@ async function saveEditOccurrence(ev){
       let res=await sb.from("occurrences").update(updatePatch)
         .eq("id",o.id).select("id");
       // Coluna ainda não criada (SQL pendente): tira só ela e tenta de novo.
-      for(const col of ["existing_for","edited_at"]){
+      for(const col of ["existing_for","edited_at","location_source","gps_accuracy"]){
         if(res.error && new RegExp(col,"i").test(res.error.message||"")){
           delete updatePatch[col];
           res=await sb.from("occurrences").update(updatePatch)
@@ -1594,6 +1629,8 @@ async function saveEditOccurrence(ev){
     }
     // Modo local (demonstração): atualiza no aparelho.
     Object.assign(o,patch,{existingFor:patch.existing_for||"",
+      ...(editState.locationTouched
+        ?{locationSource:patch.location_source||"",gpsAccuracy:null}:{}),
       lat:patch.latitude,lng:patch.longitude,
       locExact:patch.latitude!=null,editedAt:Date.now(),
       photos:editState.photos.map(p=>p.dataUrl||p.url),
@@ -1616,7 +1653,7 @@ async function saveEditOccurrence(ev){
       handleEditPhotoFile(ev.target.files&&ev.target.files[0]); ev.target.value="";
     });
   });
-  $("#edit-clear-location").onclick=()=>setEditLocation(null,null);
+  $("#edit-clear-location").onclick=()=>setEditLocation(null,null,true);
 })();
 
 // ---------- Denunciar demanda (14/12/2026) ----------
@@ -2275,7 +2312,7 @@ function mapPopupHtml(o){
       <strong class="map-popup-title">${categoryIcon(o.category)} ${esc(o.title)}</strong>
       <p>${esc(o.category)} · ${esc(o.neighborhood)}</p>
       <p>${days} · 👀 ${supports}</p>
-      <p class="map-popup-meta">${o.locExact?"📍 Local exato":"📍 Local aproximado"}${o.status==="open"?` · ${esc(CITY_STATUS[o.cityStatus].label)}`:""}</p>
+      <p class="map-popup-meta">${hasGpsSeal(o)?"📍 Local confirmado por GPS":o.locExact?"📍 Local exato":"📍 Local aproximado"}${o.status==="open"?` · ${esc(CITY_STATUS[o.cityStatus].label)}`:""}</p>
       <button type="button" class="map-popup-open" data-open-occurrence="${esc(o.id)}">Ver demanda</button>
     </div>
   </div>`;
@@ -2581,7 +2618,7 @@ function renderHomePreview(){
       ${o.photo?`<img src="${esc(o.photo)}" alt="" loading="lazy" decoding="async">`
         :`<span class="preview-art" aria-hidden="true">${categoryIcon(o.category)}</span>`}
       <div class="preview-body">
-        <p class="preview-meta"><span class="badge">${esc(o.category)}</span>${o.status==="resolved"?` <span class="badge resolved">Resolvida</span>`:""}</p>
+        <p class="preview-meta"><span class="badge">${esc(o.category)}</span>${hasGpsSeal(o)?` <span class="badge gps">📍 GPS no local</span>`:""}${o.status==="resolved"?` <span class="badge resolved">Resolvida</span>`:""}</p>
         <h3>${esc(o.title)}</h3>
         <p class="hint"><strong>${esc(o.neighborhood)}</strong> · ${counterLabel(o)} · 👁️ ${supportCountLabel(o)}</p>
         <button type="button" class="preview-open" data-open-occurrence="${esc(o.id)}">Ver demanda</button>
@@ -2635,7 +2672,7 @@ function renderAll(){
           </div>`
         :o.photo?`<div class="card-media"><img src="${esc(o.photo)}" alt="Foto da demanda">${(o.photos||[]).length>1?`<button type="button" class="card-photo-count" data-open-gallery="${o.id}" aria-label="Ver as ${o.photos.length} fotos desta demanda">📸 ${o.photos.length} fotos</button>`:""}</div>`
         :`<div class="card-art" aria-hidden="true">${categoryIcon(o.category)}</div>`}
-      <p><span class="badge">${esc(o.category)}</span>
+      <p><span class="badge">${esc(o.category)}</span>${gpsBadgeHtml(o)}
       ${o.example?`<span class="badge example">EXEMPLO</span>`:""}
       ${o.status==="open"&&prio.has(o.id)?`<span class="badge priority">⭐ Prioritária p/ lote</span>`:""}
       ${o.status==="resolved"?`<span class="badge resolved">Resolvida</span>`:""}

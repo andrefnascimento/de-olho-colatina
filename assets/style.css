@@ -831,3 +831,8 @@ button.card-photo-count{border:none;cursor:pointer;min-height:36px;font:inherit}
 #advance-online-cards{display:grid;gap:.7rem;margin-top:.4rem}
 #advance-protocol-wrap{display:block;margin:.7rem 0;font-weight:600}
 #advance-protocol-wrap input{width:100%;box-sizing:border-box;margin-top:.3rem}
+
+/* Selo GPS (CQ Andre 15/12/2026): presenca rapida no card/balao.
+   Azul-celeste, nunca verde (verde e so resolvida de verdade). */
+.badge.gps{background:#e8f5fd;color:var(--celeste-dark);white-space:nowrap}
+@media(prefers-color-scheme:dark){.badge.gps{background:#123a56;color:#bfe3f7}}
