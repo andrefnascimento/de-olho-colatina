@@ -727,9 +727,9 @@ body.pwa-standalone #install-panel{display:none!important}
   font:inherit;font-weight:700;text-decoration:underline;text-underline-offset:3px;
   cursor:pointer;min-height:44px;padding:.45rem .3rem}
 .protocol-line .link-btn{min-height:0;padding:0 .1rem}
-.signal-note{background:#e2f6e9;color:#1d7a43;border-radius:12px;
+.signal-note{background:#eef6fb;color:var(--ink);border:1px solid var(--border);border-radius:12px;
   padding:.55rem .7rem;font-weight:700}
-.signal-btn{font-weight:800;color:#1d7a43;border-color:#bfe6cd;background:#f2fbf5}
+.signal-btn{font-weight:700;color:var(--celeste-dark);border-color:var(--border);background:#f7fbfe}
 .before-after{display:grid;grid-template-columns:1fr 1fr;gap:.5rem;margin-bottom:.6rem}
 .before-after figure{position:relative;margin:0}
 .before-after img{width:100%;height:190px;object-fit:cover;border-radius:14px;
@@ -743,7 +743,7 @@ body.pwa-standalone #install-panel{display:none!important}
 .after-photo-actions button{min-height:44px}
 @media(prefers-color-scheme:dark){
   .stale-reminder{background:#3a2f10;border-color:#8a6d1f}
-  .signal-note{background:#123524;color:#8fe3ae}
-  .signal-btn{background:#123524;color:#8fe3ae;border-color:#1d5c3a}
+  .signal-note{background:#102f47;color:#d8eefb;border-color:#27506e}
+  .signal-btn{background:#102f47;color:#bfe3f7;border-color:#27506e}
   .before-after-empty{background:#14304a}
 }

@@ -1567,7 +1567,7 @@ async function submitReport(ev){
 })();
 
 
-// ---------- Comunidade sinaliza "já está resolvido" ----------
+// ---------- Comunidade sinaliza que viu resolvido ----------
 // Quem passa pelo local aperta a verdade sem fechar sozinho: a
 // sinalização fica visível e autor/moderação confirmam o fechamento.
 async function signalResolved(id){
@@ -1588,12 +1588,12 @@ async function signalResolved(id){
       if(/resolved_signals|relation|does not exist|schema cache/i.test(res.error.message||""))
         alert("A sinalização ainda não foi ativada no banco (falta rodar o script supabase/contador-honesto.sql).");
       else if(/duplicate|unique/i.test(res.error.message||""))
-        alert("Você já sinalizou que esta demanda resolveu ✓");
+        alert("Você já sinalizou que viu esta demanda resolvida.");
       else alert("Não consegui registrar a sinalização: "+res.error.message);
       return;
     }
     await fetchRemote();
-    if(!mine) alert("Obrigado por avisar ✓ A sinalização ficou visível para o autor e a moderação confirmarem.");
+    if(!mine) alert("Obrigado por avisar. A sinalização ficou visível para o autor e a moderação confirmarem; a demanda continua em aberto até lá.");
     return;
   }
   if(mine){
@@ -1784,7 +1784,7 @@ function weeklySummaryText(){
   Object.entries(byNeighborhood).forEach(([nb,items])=>{
     lines.push(`BAIRRO: ${nb}`);
     items.forEach(o=>{
-      lines.push(`- [${o.category}] ${o.title}${o.address?" — "+o.address:""} | ${counterLabel(o)} | ${o.supports} morador(es) confirmaram (“eu também vi”)${o.resolvedSignals?` | ${o.resolvedSignals} morador(es) sinalizaram que já resolveu`:""} | situação: ${CITY_STATUS[o.cityStatus].label}${o.protocol?" | protocolo "+o.protocol:""}`);
+      lines.push(`- [${o.category}] ${o.title}${o.address?" — "+o.address:""} | ${counterLabel(o)} | ${o.supports} morador(es) confirmaram (“eu também vi”)${o.resolvedSignals?` | ${o.resolvedSignals} morador(es) sinalizaram que viram resolvido (aguardando confirmação)`:""} | situação: ${CITY_STATUS[o.cityStatus].label}${o.protocol?" | protocolo "+o.protocol:""}`);
     });
     lines.push("");
   });
@@ -2390,7 +2390,7 @@ function renderAll(){
       <h3>${esc(o.title)}</h3>
       <p><strong>${esc(o.neighborhood)}</strong>${o.address?" — "+esc(o.address):""}</p>
       <p class="days">${counterLabel(o)}</p>
-      ${o.status==="open"&&o.resolvedSignals?`<p class="signal-note">✅ ${o.resolvedSignals} morador(es) sinalizaram que já resolveu — aguardando confirmação do autor ou da moderação.</p>`:""}
+      ${o.status==="open"&&o.resolvedSignals?`<p class="signal-note">👀 ${o.resolvedSignals} morador(es) sinalizaram que viram resolvido — demanda ainda em aberto, aguardando confirmação do autor ou da moderação.</p>`:""}
       ${isOwnOccurrence(o)
         ?`<p class="own-demand">📌 Sua demanda · ${o.supports} morador(es) apoiaram</p>`
         :`<button class="support-btn" data-support="${o.id}">${user&&(o.supportedBy.includes(user.id)||o.supportedBy.includes(user.email))?"✓ Você apoiou":"👀 Eu também vi"} · ${o.supports} morador(es) apoiaram</button>
@@ -2415,7 +2415,7 @@ function renderAll(){
       ${isOwnOccurrence(o)&&!canDeleteOwn(o)?`<p class="hint own-delete-note">Depois dos apoios e do contador andando, a demanda não some pela mão de uma pessoa só: para corrigir, use Editar; para tirar do ar, peça à moderação.</p>
       <button class="report-btn" data-report="${o.id}" data-report-reason="Sou o autor e peço ocultação/remoção">Pedir ocultação à moderação</button>`:""}
       ${!o.example&&o.status==="open"&&!isOwnOccurrence(o)
-        ?`<button class="signal-btn" data-signal-resolved="${o.id}">${user&&(o.resolvedSignalBy.includes(user.id)||o.resolvedSignalBy.includes(user.email))?"✓ Você sinalizou que resolveu":"✅ Já está resolvido"}</button>`:""}
+        ?`<button class="signal-btn" data-signal-resolved="${o.id}">${user&&(o.resolvedSignalBy.includes(user.id)||o.resolvedSignalBy.includes(user.email))?"Você sinalizou — toque para desfazer":"Viu resolvido? Sinalizar"}</button>`:""}
       ${canAfterPhoto(o)&&!o.afterPhoto?`<span class="after-photo-actions">
         <button class="primary" data-after-camera="${o.id}">📸 Adicionar foto do depois</button>
         <button class="link-btn" data-after-gallery="${o.id}">🖼️ da galeria</button></span>`:""}
@@ -2717,7 +2717,7 @@ function renderModeration(){
       <span class="badge city-${o.cityStatus}">${CITY_STATUS[o.cityStatus].label}</span></p>
       <h3>${esc(o.title)}</h3>
       <p><strong>${esc(o.neighborhood)}</strong>${o.address?" — "+esc(o.address):""}</p>
-      <p class="hint">Registrado por ${esc(o.author)} · ${ago(o.createdAt)} · ${o.supports} apoio(s) · ${counterLabel(o)}${o.resolvedSignals&&o.status==="open"?` · ✅ ${o.resolvedSignals} sinalização(ões) de que já resolveu`:""}</p>
+      <p class="hint">Registrado por ${esc(o.author)} · ${ago(o.createdAt)} · ${o.supports} apoio(s) · ${counterLabel(o)}${o.resolvedSignals&&o.status==="open"?` · 👀 ${o.resolvedSignals} sinalização(ões) de moradores que viram resolvido (aguardando confirmação)`:""}</p>
       ${o.hidden&&o.hiddenReason?`<p class="hint">Motivo da ocultação: ${esc(o.hiddenReason)}</p>`:""}
       <div class="mod-edit">
         <label>Categoria
