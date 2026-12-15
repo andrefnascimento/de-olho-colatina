@@ -1367,9 +1367,14 @@ async function revertCityStatus(id){
 }
 
 (function initAdvanceDialog(){
-  const confirmBtn=$("#advance-confirm"), cancelBtn=$("#advance-cancel");
+  const confirmBtn=$("#advance-confirm"), cancelBtn=$("#advance-cancel"), dlg=$("#advance-dialog");
   if(confirmBtn) confirmBtn.onclick=()=>confirmAdvanceCityStatus();
-  if(cancelBtn) cancelBtn.onclick=()=>{ advanceTarget=null; $("#advance-dialog").close(); };
+  // "Agora não" só fecha: NÃO grava status, forwarded_at, protocolo
+  // nem histórico (CQ Andre 15/12/2026). Fechar por qualquer caminho
+  // (botão, Esc, toque fora) limpa o alvo, para nenhum confirmar
+  // atrasado gravar depois.
+  if(cancelBtn) cancelBtn.onclick=()=>{ advanceTarget=null; dlg.close(); };
+  if(dlg) dlg.addEventListener("close",()=>{ advanceTarget=null; });
 })();
 // Autor exclui a própria demanda (14/12/2026): cadastrou errado, apaga
 // e cadastra de novo. O RLS já permite ("autor apaga a sua" em
@@ -2655,7 +2660,7 @@ function renderAll(){
       </details>
       ${(user&&(o.authorId===user.id||o.authorEmail===user.email||isModerator()))&&o.status==="open"?`<button data-resolve="${o.id}">Marcar resolvida</button>`:""}
       ${(user&&(o.authorId===user.id||o.authorEmail===user.email||isModerator()))&&o.status==="open"&&o.cityStatus!=="respondida"?`<button data-advance="${o.id}">Avançar situação: ${(CITY_STATUS[o.cityStatus]||CITY_STATUS.deolho).label} → ${CITY_STATUS[["deolho","lote","protocolada","respondida"][["deolho","lote","protocolada","respondida"].indexOf(o.cityStatus)+1]].label}</button>`:""}
-      ${(user&&(o.authorId===user.id||o.authorEmail===user.email||isModerator()))&&o.status==="open"&&o.cityStatus!=="deolho"?`<button class="report-btn" data-revert-status="${o.id}">↩️ Corrigir situação (marquei por engano/teste)</button>`:""}
+      ${(user&&(o.authorId===user.id||o.authorEmail===user.email||isModerator()))&&o.status==="open"&&o.cityStatus!=="deolho"?`<button class="report-btn" data-revert-status="${o.id}">↩️ Corrigir situação: ${(CITY_STATUS[o.cityStatus]||CITY_STATUS.deolho).label} → ${CITY_STATUS[["deolho","lote","protocolada","respondida"][["deolho","lote","protocolada","respondida"].indexOf(o.cityStatus)-1]].label} (marquei por engano/teste)</button>`:""}
       ${isOwnOccurrence(o)?`<button data-edit-own="${o.id}">✏️ Editar minha demanda</button>`:""}
       ${canDeleteOwn(o)?`<button class="danger-btn" data-delete-own="${o.id}">🗑️ Excluir minha demanda</button>`:""}
       ${isOwnOccurrence(o)&&!canDeleteOwn(o)?`<p class="hint own-delete-note">Depois dos apoios e do contador andando, a demanda não some pela mão de uma pessoa só: para corrigir, use Editar; para tirar do ar, peça à moderação.</p>
