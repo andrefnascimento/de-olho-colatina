@@ -26,7 +26,7 @@
 <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css">
 <link rel="stylesheet" href="https://unpkg.com/leaflet.markercluster@1.5.3/dist/MarkerCluster.css">
 <link rel="stylesheet" href="https://unpkg.com/leaflet.markercluster@1.5.3/dist/MarkerCluster.Default.css">
-<link rel="stylesheet" href="assets/style.css?v=20261214-mapa-colatina">
+<link rel="stylesheet" href="assets/style.css?v=20261215-transparencia">
 </head>
 <body>
 <div class="tricolor" aria-hidden="true"><span></span><span></span><span></span></div>
@@ -45,7 +45,7 @@
   <div class="hero-cta">
     <button type="button" class="primary big" data-screen-nav="registrar">＋ Registrar uma demanda</button>
     <button type="button" class="big" data-screen-nav="mapa">Ver o mapa</button>
-    <button type="button" class="big" data-screen-nav="prefeitura">🏛️ Telefones úteis da prefeitura</button>
+    <button type="button" class="big" data-screen-nav="prefeitura">🏛️ Transparência e canais oficiais</button>
     <div id="auth-area"></div>
   </div>
   <details class="how"><summary>Como funciona</summary>
@@ -67,7 +67,7 @@
     <button type="button" data-screen-nav="registrar">Registrar</button>
     <button type="button" data-screen-nav="mapa">Mapa</button>
     <button type="button" data-screen-nav="ideias">Ideias <span class="badge example">Em breve</span></button>
-    <button type="button" data-screen-nav="prefeitura">Prefeitura</button>
+    <button type="button" data-screen-nav="prefeitura">Transparência</button>
     <button type="button" data-screen-nav="objetivo">Nosso objetivo</button>
     <button type="button" data-screen-nav="moderacao" id="mod-nav" hidden>🛡️ Moderação</button>
   </nav>
@@ -255,25 +255,55 @@
   </section>
   </div>
 
-  <section class="panel" data-screen="prefeitura" hidden>
-    <h2>Contatos oficiais — Prefeitura de Colatina</h2>
-    <p class="hint">Canais reunidos em dezembro de 2026. Confirme por telefone antes de divulgar amplamente.</p>
-    <ul class="contacts">
-      <li>Ouvidoria (WhatsApp): <a href="https://wa.me/5527997805806">(27) 99780-5806</a></li>
-      <li>Ouvidoria (telefone): <a href="tel:+552731777022">(27) 3177-7022</a></li>
-      <li>Prefeitura (geral): <a href="tel:+552731777000">(27) 3177-7000</a></li>
-      <li>SANEAR (água e esgoto): <a href="tel:+5527998144341">(27) 99814-4341</a></li>
-      <li>Iluminação pública (WhatsApp): <a href="https://wa.me/5527999031798">(27) 99903-1798</a></li>
+  <section class="panel official" data-screen="prefeitura" hidden>
+    <p class="objective-eyebrow">Transparência</p>
+    <h2>Transparência e canais oficiais</h2>
+    <p class="objective-note"><strong>Registrar no De Olho acompanha com transparência; protocolar de verdade é nos canais oficiais abaixo.</strong> Aqui a gente só organiza o caminho — sem copiar dados da Prefeitura nem substituir o protocolo.</p>
+
+    <div class="official-grid">
+      <article class="official-card">
+        <h3>🖥️ Colatina Digital</h3>
+        <p>Protocolar e acompanhar solicitações online, pelo Acesso Rápido do site oficial.</p>
+        <a class="official-link" href="https://www.colatina.es.gov.br/" target="_blank" rel="noopener">Abrir site oficial ↗</a>
+      </article>
+      <article class="official-card">
+        <h3>📣 Ouvidoria Municipal</h3>
+        <p>Solicitação, reclamação, sugestão ou elogio pelo Fala.BR. Seg–sex, 8h–17h; prazo legal de resposta de até 30 dias.</p>
+        <a class="official-link" href="https://falabr.cgu.gov.br/web/home" target="_blank" rel="noopener">Abrir Fala.BR ↗</a>
+        <p class="official-actions"><a href="https://wa.me/5527997805806" target="_blank" rel="noopener">WhatsApp (27) 99780-5806</a> · <a href="tel:+552731777022">Ligar (27) 3177-7022</a> · <a href="mailto:ouvidoria@colatina.es.gov.br">ouvidoria@colatina.es.gov.br</a></p>
+      </article>
+      <article class="official-card">
+        <h3>🧭 Portal de Serviços</h3>
+        <p>Serviços da Prefeitura e telefones úteis das secretarias em um só lugar.</p>
+        <a class="official-link" href="https://portaldeservicos.colatina.es.gov.br/" target="_blank" rel="noopener">Abrir Portal de Serviços ↗</a>
+        <p class="official-actions"><a href="https://portaldeservicos.colatina.es.gov.br/telefones/dashboard/" target="_blank" rel="noopener">Telefones úteis ↗</a></p>
+      </article>
+      <article class="official-card">
+        <h3>🏗️ Portal de Obras</h3>
+        <p>Monitoramento das obras públicas municipais.</p>
+        <a class="official-link" href="http://portalobras.colatina.es.gov.br/" target="_blank" rel="noopener">Abrir Portal de Obras ↗</a>
+      </article>
+    </div>
+
+    <h3>Consultar informações públicas</h3>
+    <ul class="official-list">
+      <li><a href="https://colatina-es.portaltp.com.br/" target="_blank" rel="noopener"><strong>Portal da Transparência ↗</strong></a><span>Receitas, despesas, contratos e demais informações públicas.</span></li>
+      <li><a href="https://www.colatina.es.gov.br/detalhe-da-materia/info/3214/carta-de-servicos" target="_blank" rel="noopener"><strong>Carta de Serviços ↗</strong></a><span>Lista completa dos serviços oferecidos pelo município.</span></li>
+      <li><a href="https://colatina-es.portaltp.com.br/api/dadosabertos.aspx" target="_blank" rel="noopener"><strong>Dados Abertos ↗</strong></a><span>Informações do Portal da Transparência em formato aberto.</span></li>
+      <li><a href="https://www.colatina.es.gov.br/detalhe-da-materia/info/2760/e-sic/" target="_blank" rel="noopener"><strong>E-SIC ↗</strong></a><span>Serviço Eletrônico de Informação ao Cidadão, para pedir informação pública.</span></li>
     </ul>
+
     <h3>Urgência? Vá direto ao canal certo</h3>
-    <p class="hint">Para problema urgente, não espere o lote semanal: fale direto com o canal responsável e depois registre aqui com o protocolo, para a comunidade acompanhar.</p>
+    <p class="hint">Para problema urgente, não espere: fale direto com o canal responsável e depois registre aqui com o protocolo, para a comunidade acompanhar.</p>
     <table>
       <tr><th>Situação</th><th>Canal direto</th></tr>
-      <tr><td>💡 Lâmpada queimada / iluminação pública</td><td>WhatsApp <a href="https://wa.me/5527999031798">(27) 99903-1798</a></td></tr>
+      <tr><td>💡 Lâmpada queimada / iluminação pública</td><td>WhatsApp <a href="https://wa.me/5527999031798" target="_blank" rel="noopener">(27) 99903-1798</a></td></tr>
       <tr><td>🚰 Vazamento de água / esgoto</td><td>SANEAR <a href="tel:+5527998144341">(27) 99814-4341</a></td></tr>
       <tr><td>⚡ Fio caído / falta de energia na rede</td><td>Santa Maria <a href="tel:08009709196">0800 970 9196</a> (rede elétrica; lâmpada da rua é com a prefeitura)</td></tr>
-      <tr><td>🕳️ Buraco, limpeza, poda, calçada e demais</td><td>Ouvidoria WhatsApp <a href="https://wa.me/5527997805806">(27) 99780-5806</a> ou <a href="tel:+552731777022">(27) 3177-7022</a></td></tr>
+      <tr><td>🕳️ Buraco, limpeza, poda, calçada e demais</td><td>Ouvidoria WhatsApp <a href="https://wa.me/5527997805806" target="_blank" rel="noopener">(27) 99780-5806</a> ou <a href="tel:+552731777022">(27) 3177-7022</a></td></tr>
+      <tr><td>🏛️ Prefeitura (geral)</td><td><a href="tel:+552731777000">(27) 3177-7000</a></td></tr>
     </table>
+    <p class="hint">Links conferidos nos canais oficiais em dezembro de 2026. Se algum canal mudar, o site oficial da Prefeitura é a referência.</p>
   </section>
 
   <section class="panel objective" id="objetivo" data-screen="objetivo" hidden>
@@ -301,6 +331,7 @@
     <div class="objective-actions">
       <button type="button" class="primary" data-screen-nav="registrar">Registrar uma demanda</button>
       <button type="button" data-screen-nav="mapa">Ver o mapa</button>
+      <button type="button" data-screen-nav="prefeitura">Transparência e canais oficiais</button>
     </div>
   </section>
 
@@ -332,7 +363,7 @@
 <footer>
   <p><strong>De Olho Colatina</strong> — A cidade cuidando da cidade.</p>
   <p class="footer-objective">Não somos um muro de lamentações: somos a cidade cuidando da cidade, com demandas organizadas.</p>
-  <p><button type="button" class="footer-link" data-screen-nav="objetivo">Conhecer nosso objetivo</button></p>
+  <p><button type="button" class="footer-link" data-screen-nav="objetivo">Conhecer nosso objetivo</button> · <button type="button" class="footer-link" data-screen-nav="prefeitura">Transparência e canais oficiais</button></p>
   <p class="hint">Projeto independente de transparência, gratuito para o cidadão. Dados compartilhados via Supabase: o que você registra aparece para toda a cidade.</p>
   <p class="hint"><a href="https://www.instagram.com/deolhocolatina/" target="_blank" rel="noopener">📸 Instagram @deolhocolatina</a> · <a href="privacidade.html">Política de Privacidade</a> · <a href="termos.html">Termos de Uso</a></p>
   <p class="hint author-credit">Criado e mantido por André Nascimento, cidadão de Colatina.</p>
@@ -473,7 +504,7 @@
 <script src="https://unpkg.com/leaflet.heat@0.2.0/dist/leaflet-heat.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
 <script src="assets/config.js?v=20261214-balao-manutencao"></script>
-<script src="assets/app.js?v=20261214-mapa-colatina"></script>
+<script src="assets/app.js?v=20261215-transparencia"></script>
 <script>
 (function(){
   // Instalar como aplicativo (PWA) + service worker — 14/12/2026

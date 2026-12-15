@@ -747,3 +747,29 @@ body.pwa-standalone #install-panel{display:none!important}
   .signal-btn{background:#102f47;color:#bfe3f7;border-color:#27506e}
   .before-after-empty{background:#14304a}
 }
+
+/* Transparência e canais oficiais (15/12/2026): caminho oficial organizado,
+   sem carregar home nem menu inferior. */
+.official h2{margin-top:0}
+.official-grid{display:grid;grid-template-columns:repeat(2,1fr);gap:.8rem;margin:1rem 0}
+.official-card{background:linear-gradient(160deg,#eef7fd,#fff);border:1px solid var(--border);
+  border-radius:16px;padding:1rem}
+.official-card h3{margin:0 0 .35rem}
+.official-card p{margin:.3rem 0 .7rem;line-height:1.55}
+.official-link{display:inline-flex;align-items:center;min-height:44px;font-weight:800;
+  color:var(--celeste-dark);text-decoration:underline;text-underline-offset:3px}
+.official-actions{font-size:.92rem;line-height:1.7}
+.official-list{list-style:none;padding:0;margin:.6rem 0 1.1rem;display:grid;gap:.55rem}
+.official-list li{display:flex;flex-wrap:wrap;gap:.25rem .6rem;align-items:baseline;
+  border-bottom:1px solid var(--border);padding:.55rem 0}
+.official-list a{color:var(--celeste-dark);min-height:32px;display:inline-flex;align-items:center}
+.official-list span{color:var(--muted)}
+.official table a{white-space:nowrap}
+@media(max-width:720px){
+  .official-grid{grid-template-columns:1fr}
+  .official table a{white-space:normal}
+}
+@media(prefers-color-scheme:dark){
+  .official-card{background:linear-gradient(160deg,#102f47,#14304a)}
+  .official-link,.official-list a{color:#bfe3f7}
+}
