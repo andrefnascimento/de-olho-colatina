@@ -705,7 +705,7 @@ function attachBairroAutocomplete(input,onPick){
         const seen=new Set();
         const items=(Array.isArray(data)?data:[]).map(d=>{
           const a=d.address||{};
-          const street=[a.road||a.pedestrian||a.footway||a.path||"",a.house_number]
+          const street=[a.road||a.residential||a.pedestrian||a.footway||a.path||"",a.house_number]
             .filter(Boolean).join(", ")||d.name||"";
           const nb=a.suburb||a.neighbourhood||a.quarter||a.city_district||"";
           return {label:[street,nb].filter(Boolean).join(" — "),
@@ -783,6 +783,52 @@ function ensurePickMap(center){
   return true;
 }
 let fillAddressSeq=0;
+// Rua nomeada mais próxima (raio curto), só como REFERÊNCIA editável:
+// no Vista do Sol as vias do ponto vêm sem nome no OpenStreetMap (achado
+// do Andre em casa, 15/12/2026 — só o bairro preenchia). Consulta leve e
+// filtrada (Overpass, só vias com nome), em segundo plano, com prazo:
+// se demorar ou falhar, nada trava e o aviso continua honesto. Nunca
+// apresenta rua próxima como se fosse a rua exata do ponto.
+async function nearestNamedStreet(lat,lng){
+  const query=`[out:json][timeout:12];way(around:350,${lat},${lng})[highway~"^(residential|unclassified|tertiary|secondary|primary|trunk|living_street|pedestrian)$"][name];out tags geom;`;
+  // Um servidor pode estar fora do ar: tenta o espelho antes de desistir.
+  // Tudo em segundo plano, com prazo por tentativa — nunca trava o cadastro.
+  let data=null;
+  for(const endpoint of ["https://overpass-api.de/api/interpreter",
+                         "https://maps.mail.ru/osm/tools/overpass/api/interpreter"]){
+    const ctrl=typeof AbortController!=="undefined"?new AbortController():null;
+    const timer=ctrl?setTimeout(()=>ctrl.abort(),12000):null;
+    try{
+      const r=await fetch(endpoint,{
+        method:"POST",
+        headers:{"Content-Type":"application/x-www-form-urlencoded"},
+        body:new URLSearchParams({data:query}),
+        signal:ctrl?ctrl.signal:undefined});
+      if(r.ok){ data=await r.json(); break; }
+    }catch{ /* tenta o próximo */ }
+    finally{ if(timer) clearTimeout(timer); }
+  }
+  try{
+    if(!data) return {error:true};
+    const kx=111320*Math.cos(lat*Math.PI/180), ky=110540;
+    const segDist=(p,q)=>{
+      const ax=(p.lon-lng)*kx, ay=(p.lat-lat)*ky;
+      const dx=(q.lon-p.lon)*kx, dy=(q.lat-p.lat)*ky;
+      const len2=dx*dx+dy*dy;
+      const t=len2?Math.max(0,Math.min(1,-(ax*dx+ay*dy)/len2)):0;
+      return Math.hypot(ax+t*dx,ay+t*dy);
+    };
+    let best=null;
+    (data.elements||[]).forEach(el=>{
+      const name=el.tags&&el.tags.name, geom=el.geometry||[];
+      if(!name||geom.length<2) return;
+      let d=Infinity;
+      for(let i=0;i<geom.length-1;i++) d=Math.min(d,segDist(geom[i],geom[i+1]));
+      if(d<=350&&(!best||d<best.distance)) best={name,distance:d};
+    });
+    return best; // null = nenhuma rua nomeada no raio
+  }catch{ return {error:true}; }
+}
 async function fillAddressFromCoords(lat,lng,overwrite=false){
   // Reverse geocoding gratuito (OpenStreetMap/Nominatim): ao capturar o
   // GPS, rua e bairro já vêm preenchidos pra pessoa não digitar (CQ Andre
@@ -790,7 +836,7 @@ async function fillAddressFromCoords(lat,lng,overwrite=false){
   // pino exato já está salvo e a pessoa escreve na mão.
   const mySeq=++fillAddressSeq;
   try{
-    const r=await fetch(`https://nominatim.openstreetmap.org/reverse?format=jsonv2&lat=${lat}&lon=${lng}&zoom=18&addressdetails=1`,
+    const r=await fetch(`https://nominatim.openstreetmap.org/reverse?format=jsonv2&lat=${lat}&lon=${lng}&zoom=18&addressdetails=1&namedetails=1`,
       {headers:{"Accept-Language":"pt-BR"}});
     if(!r.ok||mySeq!==fillAddressSeq) return;
     const data=await r.json();
@@ -798,8 +844,9 @@ async function fillAddressFromCoords(lat,lng,overwrite=false){
     const a=data.address||{};
     const form=$("#occurrence-form"); if(!form) return;
     const bairro=a.suburb||a.neighbourhood||a.quarter||a.city_district||a.borough||a.hamlet||"";
-    const road=a.road||a.pedestrian||a.footway||a.path||a.cycleway||
-      (data.category==="highway"?data.name||"":"");
+    // O nome da via pode vir em campos diferentes conforme o tipo dela.
+    const road=a.road||a.residential||a.pedestrian||a.footway||a.path||a.cycleway||
+      (data.category==="highway"?(data.namedetails&&data.namedetails.name)||data.name||"":"");
     const rua=[road,a.house_number].filter(Boolean).join(", ");
     let changed=false;
     if(bairro&&(overwrite||!form.elements.neighborhood.value.trim())){
@@ -809,7 +856,35 @@ async function fillAddressFromCoords(lat,lng,overwrite=false){
       form.elements.address.value=rua; changed=true;
     }
     if(changed){ duplicateAcknowledged=false; checkDuplicates(); saveDraft(); }
-    if(bairro||rua) setLocationStatus(`✅ Local marcado${pickedLocation&&pickedLocation.accuracy?` (precisão ~${Math.round(pickedLocation.accuracy)} m)`:""}: ${[rua,bairro].filter(Boolean).join(" — ")}${rua?"":" (rua sem nome no mapa — escreva uma referência se quiser)"}. Confira e arraste o pino se precisar corrigir.`,"success");
+    const precisao=pickedLocation&&pickedLocation.accuracy
+      ?` (precisão ~${Math.round(pickedLocation.accuracy)} m)`:"";
+    if(rua){
+      setLocationStatus(`✅ Local marcado${precisao}: ${[rua,bairro].filter(Boolean).join(" — ")}. Confira e arraste o pino se precisar corrigir.`,"success");
+      return;
+    }
+    // Sem rua no ponto: se a pessoa já escreveu o endereço, não mexe nem
+    // gasta consulta. Senão procura rua nomeada próxima como referência.
+    if(form.elements.address.value.trim()){
+      if(bairro) setLocationStatus(`✅ Local marcado${precisao}: ${bairro}. Confira e arraste o pino se precisar corrigir.`,"success");
+      return;
+    }
+    setLocationStatus(`✅ Local marcado${precisao}${bairro?`: ${bairro}`:""}. A rua do ponto está sem nome no mapa — procurando uma rua nomeada próxima como referência…`,"success");
+    const perto=await nearestNamedStreet(lat,lng);
+    if(mySeq!==fillAddressSeq) return;
+    // Se o ponto mudou (ou já publicou/limpou) enquanto buscava, não
+    // preenche endereço de um local que não é mais o do formulário.
+    if(!pickedLocation||Math.abs(pickedLocation.lat-lat)>0.00005
+       ||Math.abs(pickedLocation.lng-lng)>0.00005) return;
+    // A pessoa pode ter escrito o endereço enquanto a busca rodava.
+    if(form.elements.address.value.trim()) return;
+    if(perto&&perto.name){
+      const dist=Math.max(10,Math.round(perto.distance/10)*10);
+      form.elements.address.value=`Perto de ${perto.name}`;
+      duplicateAcknowledged=false; checkDuplicates(); saveDraft();
+      setLocationStatus(`✅ Local marcado${precisao}${bairro?`: ${bairro}`:""}. A rua do ponto está sem nome no mapa; referência próxima: ${perto.name} (~${dist} m). Confira e edite o endereço se souber o nome certo.`,"success");
+    }else{
+      setLocationStatus(`✅ Local marcado${precisao}${bairro?`: ${bairro}`:""}. Rua sem nome no mapa${perto&&perto.error?" e não consegui buscar rua próxima agora":" e nenhuma rua nomeada por perto"} — escreva uma referência se quiser. O pino já guarda o ponto exato.`,"success");
+    }
   }catch{ /* sem internet p/ geocodificar: segue manual */ }
 }
 function setPickedLocation(lat,lng,source,accuracy,fillAddress=true){
