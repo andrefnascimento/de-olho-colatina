@@ -36,7 +36,8 @@ const KNOWN_NEIGHBORHOODS = ["Centro","São Silvano","Maria das Graças","Honór
   "Vila Nova","São Vicente","Operário","Colúmbia","Bela Vista","Santa Helena",
   "Luiz Iglesias","Ayrton Senna","Vila Lenira","Santos Dumont","São Marcos",
   "Carlos Germano Naumann","Fioravante Marino","Mário Giurizatto","Nossa Senhora Aparecida",
-  "Aeroporto","Barbados","Córrego do Ouro","Gordiano Guimarães","Itapina","Lacê","Moacir Brotas"];
+  "Aeroporto","Barbados","Córrego do Ouro","Gordiano Guimarães","Itapina","Lacê","Moacir Brotas",
+  "Vista do Sol","Recanto","Vista da Serra","Morada do Sol","15 de Outubro"];
 const IDEA_STATUS = {
   votacao:     "Em votação",
   encaminhada: "Encaminhada à prefeitura",
@@ -611,28 +612,59 @@ function checkDuplicates(){
   el.addEventListener("change",checkDuplicates);
 });
 
-// ---------- Autopreenchimento de bairro/endereço (lote CQ 14/12/2026) ----------
-// Bairro: lista conhecida (datalist) + o que já apareceu nas demandas.
-// Rua: sugestões do OpenStreetMap/Nominatim (gratuito, sem chave), só em
-// Colatina, com espera entre buscas. Escrever livre continua valendo:
-// sugestão é ajuda, nunca trava o registro.
+// ---------- Autopreenchimento de bairro/endereço (CQ Andre 15/12/2026) ----------
+// Sem lista gigante: tocar no campo NÃO abre nada. A pessoa digita um
+// pedaço e só aparecem poucas sugestões parecidas. Bairro filtra na lista
+// conhecida + bairros já registrados; rua busca no OpenStreetMap/Nominatim
+// (gratuito, sem chave) só em Colatina e, com bairro escolhido, só rua
+// daquele bairro. Escrever livre continua valendo sempre: sugestão é
+// ajuda, nunca trava o registro.
+function bairroNames(){
+  const seen=new Map();
+  [...KNOWN_NEIGHBORHOODS,
+   ...visibleOccurrences().map(o=>o.neighborhood).filter(Boolean)]
+   .forEach(n=>{ const k=norm(n); if(k&&n!=="Bairro a confirmar"&&!seen.has(k)) seen.set(k,n); });
+  return [...seen.values()];
+}
+function attachBairroAutocomplete(input,onPick){
+  if(!input||input.dataset.bairroAutocomplete) return;
+  input.dataset.bairroAutocomplete="1";
+  const wrap=document.createElement("span"); wrap.className="autocomplete-wrap";
+  input.parentNode.insertBefore(wrap,input); wrap.appendChild(input);
+  const box=document.createElement("span");
+  box.className="address-suggestions"; box.hidden=true; wrap.appendChild(box);
+  const hide=()=>{ box.hidden=true; box.innerHTML=""; };
+  input.addEventListener("input",()=>{
+    const q=norm(input.value);
+    if(q.length<2){ hide(); return; }
+    const items=bairroNames()
+      .filter(n=>norm(n).includes(q))
+      .sort((a,b)=>{
+        const sa=norm(a).startsWith(q)?0:1, sb=norm(b).startsWith(q)?0:1;
+        return sa-sb||a.localeCompare(b,"pt-BR");
+      }).slice(0,6);
+    if(!items.length){ hide(); return; }
+    box.innerHTML=items.map(n=>
+      `<button type="button" class="address-suggestion">📍 ${esc(n)}</button>`).join("");
+    box.hidden=false;
+    box.querySelectorAll(".address-suggestion").forEach((btn,i)=>{
+      btn.onclick=()=>{ input.value=items[i]; hide(); if(onPick) onPick(items[i]); };
+    });
+  });
+  input.addEventListener("blur",()=>setTimeout(hide,250));
+  input.addEventListener("keydown",e=>{ if(e.key==="Escape") hide(); });
+}
 (function initAddressAutocomplete(){
   const form=$("#occurrence-form"); if(!form) return;
   const bairroInput=form.elements.neighborhood;
   const addressInput=form.elements.address;
-  const list=$("#bairros-list");
   const box=$("#address-suggestions");
-  function refreshBairros(){
-    if(!list) return;
-    const names=[...new Set([...KNOWN_NEIGHBORHOODS,
-      ...visibleOccurrences().map(o=>o.neighborhood).filter(Boolean)])]
-      .filter(n=>n!=="Bairro a confirmar").sort((a,b)=>a.localeCompare(b,"pt-BR"));
-    list.innerHTML=names.map(n=>`<option value="${esc(n)}">`).join("");
-  }
-  refreshBairros();
-  bairroInput.addEventListener("focus",refreshBairros);
+  attachBairroAutocomplete(bairroInput,()=>{ checkDuplicates(); saveDraft(); });
+  // Mesmo campo leve na edição da demanda (sem lista gigante lá também).
+  const editForm=$("#edit-form");
+  if(editForm) attachBairroAutocomplete(editForm.elements.neighborhood,null);
   if(!box||!addressInput) return;
-  let timer=null, lastQuery="", cache={};
+  let timer=null, cache={}, seq=0;
   function hide(){ box.hidden=true; box.innerHTML=""; }
   function show(items){
     if(!items.length){ hide(); return; }
@@ -643,40 +675,62 @@ function checkDuplicates(){
       btn.onclick=()=>{
         const it=items[Number(btn.dataset.i)];
         addressInput.value=it.street||it.label;
-        if(it.neighborhood&&!bairroInput.value.trim()) bairroInput.value=it.neighborhood;
-        hide(); checkDuplicates();
-        if(it.lat&&it.lng) setPickedLocation(it.lat,it.lng,"mapa",null,false);
+        if(it.neighborhood) bairroInput.value=it.neighborhood;
+        hide(); checkDuplicates(); saveDraft();
+        // Só marca o pino pela sugestão se ainda não há local: quem já
+        // capturou GPS não perde o ponto exato nem o selo GPS.
+        if(it.lat&&it.lng&&!pickedLocation) setPickedLocation(it.lat,it.lng,"mapa",null,false);
       };
     });
   }
+  bairroInput.addEventListener("input",hide);
   addressInput.addEventListener("input",()=>{
     const q=addressInput.value.trim();
+    const bairro=bairroInput.value.trim();
     clearTimeout(timer);
     if(q.length<3){ hide(); return; }
+    const key=norm(bairro)+"|"+norm(q);
     timer=setTimeout(async()=>{
-      if(q===lastQuery) return; lastQuery=q;
-      if(cache[q]){ show(cache[q]); return; }
+      if(cache[key]){ show(cache[key]); return; }
+      const mySeq=++seq;
       try{
-        const bairro=bairroInput.value.trim();
         const term=`${q}${bairro?", "+bairro:""}, Colatina, ES, Brasil`;
-        const url="https://nominatim.openstreetmap.org/search?format=jsonv2&addressdetails=1&limit=5&countrycodes=br&q="
+        const url="https://nominatim.openstreetmap.org/search?format=jsonv2&addressdetails=1&limit=8&countrycodes=br&q="
           +encodeURIComponent(term);
         const r=await fetch(url,{headers:{"Accept-Language":"pt-BR"}});
-        if(!r.ok){ hide(); return; }
+        if(!r.ok||mySeq!==seq){ if(mySeq===seq) hide(); return; }
         const data=await r.json();
+        if(mySeq!==seq) return;
+        const qTokens=norm(q).split(/\W+/).filter(w=>w.length>2);
+        const seen=new Set();
         const items=(Array.isArray(data)?data:[]).map(d=>{
           const a=d.address||{};
-          const street=[a.road,a.house_number].filter(Boolean).join(", ")||d.name||"";
-          const nb=a.suburb||a.neighbourhood||a.city_district||"";
-          return {label:[street||d.display_name.split(",")[0],nb].filter(Boolean).join(" — "),
-            street:street||d.display_name.split(",")[0],neighborhood:nb,
+          const street=[a.road||a.pedestrian||a.footway||a.path||"",a.house_number]
+            .filter(Boolean).join(", ")||d.name||"";
+          const nb=a.suburb||a.neighbourhood||a.quarter||a.city_district||"";
+          return {label:[street,nb].filter(Boolean).join(" — "),
+            street,neighborhood:nb,city:a.city||a.municipality||"",
             lat:Number(d.lat)||null,lng:Number(d.lon)||null};
-        }).filter(it=>it.label);
-        cache[q]=items; show(items);
-      }catch{ hide(); /* sem internet: escreve livre, registro segue */ }
-    },650);
+        }).filter(it=>{
+          if(!it.street) return false;
+          if(it.city&&norm(it.city)!=="colatina") return false;
+          // Com bairro escolhido, só rua dentro dele (pedido do Andre).
+          if(bairro){
+            const nb=norm(it.neighborhood), bb=norm(bairro);
+            if(!nb||(nb!==bb&&!nb.includes(bb)&&!bb.includes(nb))) return false;
+          }
+          // A rua tem que conter um pedaço do que foi digitado.
+          if(qTokens.length&&!qTokens.some(w=>norm(it.street).includes(w))) return false;
+          const k=norm(it.street)+"|"+norm(it.neighborhood);
+          if(seen.has(k)) return false; seen.add(k);
+          return true;
+        }).slice(0,5);
+        cache[key]=items; show(items);
+      }catch{ if(mySeq===seq) hide(); /* sem internet: escreve livre, registro segue */ }
+    },550);
   });
   addressInput.addEventListener("blur",()=>setTimeout(hide,250));
+  addressInput.addEventListener("keydown",e=>{ if(e.key==="Escape") hide(); });
 })();
 
 
@@ -723,25 +777,39 @@ function ensurePickMap(center){
   if(!pickMap){
     pickMap=L.map("pick-map").setView(center,16);
     L.tileLayer("https://tile.openstreetmap.org/{z}/{x}/{y}.png",{attribution:"© OpenStreetMap"}).addTo(pickMap);
-    pickMap.on("click",e=>setPickedLocation(e.latlng.lat,e.latlng.lng,"mapa",null,false));
+    pickMap.on("click",e=>setPickedLocation(e.latlng.lat,e.latlng.lng,"mapa",null,true));
   } else pickMap.setView(center,Math.max(pickMap.getZoom(),16));
   setTimeout(()=>pickMap.invalidateSize(),60);
   return true;
 }
-async function fillAddressFromCoords(lat,lng){
-  // Reverse geocoding gratuito (OpenStreetMap/Nominatim). Se falhar, a
-  // pessoa preenche bairro/endereço na mão — o pino exato já está salvo.
+let fillAddressSeq=0;
+async function fillAddressFromCoords(lat,lng,overwrite=false){
+  // Reverse geocoding gratuito (OpenStreetMap/Nominatim): ao capturar o
+  // GPS, rua e bairro já vêm preenchidos pra pessoa não digitar (CQ Andre
+  // 15/12/2026). Campos seguem editáveis. Se falhar, não trava nada: o
+  // pino exato já está salvo e a pessoa escreve na mão.
+  const mySeq=++fillAddressSeq;
   try{
     const r=await fetch(`https://nominatim.openstreetmap.org/reverse?format=jsonv2&lat=${lat}&lon=${lng}&zoom=18&addressdetails=1`,
       {headers:{"Accept-Language":"pt-BR"}});
-    if(!r.ok) return;
-    const a=(await r.json()).address||{};
-    const form=$("#occurrence-form");
-    const bairro=a.suburb||a.neighbourhood||a.city_district||"";
-    const rua=[a.road,a.house_number].filter(Boolean).join(", ");
-    if(bairro&&!form.elements.neighborhood.value.trim()){ form.elements.neighborhood.value=bairro; checkDuplicates(); }
-    if(rua&&!form.elements.address.value.trim()) form.elements.address.value=rua;
-    if(bairro||rua) setLocationStatus(`✅ Local marcado${pickedLocation&&pickedLocation.accuracy?` (precisão ~${Math.round(pickedLocation.accuracy)} m)`:""}: ${[rua,bairro].filter(Boolean).join(" — ")}. Arraste o pino se precisar corrigir.`,"success");
+    if(!r.ok||mySeq!==fillAddressSeq) return;
+    const data=await r.json();
+    if(mySeq!==fillAddressSeq) return;
+    const a=data.address||{};
+    const form=$("#occurrence-form"); if(!form) return;
+    const bairro=a.suburb||a.neighbourhood||a.quarter||a.city_district||a.borough||a.hamlet||"";
+    const road=a.road||a.pedestrian||a.footway||a.path||a.cycleway||
+      (data.category==="highway"?data.name||"":"");
+    const rua=[road,a.house_number].filter(Boolean).join(", ");
+    let changed=false;
+    if(bairro&&(overwrite||!form.elements.neighborhood.value.trim())){
+      form.elements.neighborhood.value=bairro; changed=true;
+    }
+    if(rua&&(overwrite||!form.elements.address.value.trim())){
+      form.elements.address.value=rua; changed=true;
+    }
+    if(changed){ duplicateAcknowledged=false; checkDuplicates(); saveDraft(); }
+    if(bairro||rua) setLocationStatus(`✅ Local marcado${pickedLocation&&pickedLocation.accuracy?` (precisão ~${Math.round(pickedLocation.accuracy)} m)`:""}: ${[rua,bairro].filter(Boolean).join(" — ")}${rua?"":" (rua sem nome no mapa — escreva uma referência se quiser)"}. Confira e arraste o pino se precisar corrigir.`,"success");
   }catch{ /* sem internet p/ geocodificar: segue manual */ }
 }
 function setPickedLocation(lat,lng,source,accuracy,fillAddress=true){
@@ -752,7 +820,7 @@ function setPickedLocation(lat,lng,source,accuracy,fillAddress=true){
       pickMarker=L.marker([lat,lng],{draggable:true}).addTo(pickMap)
         .bindPopup("Local do problema — arraste para corrigir");
       pickMarker.on("dragend",()=>{ const p=pickMarker.getLatLng();
-        setPickedLocation(p.lat,p.lng,"mapa",null,false); });
+        setPickedLocation(p.lat,p.lng,"mapa",null,true); });
     } else pickMarker.setLatLng([lat,lng]);
   }
   const clear=$("#clear-location"); if(clear) clear.hidden=false;
@@ -760,7 +828,7 @@ function setPickedLocation(lat,lng,source,accuracy,fillAddress=true){
   setLocationStatus(source==="gps"
     ? `✅ Localização capturada pelo GPS${accuracy?` (precisão ~${Math.round(accuracy)} m)`:""}.${mapOk?" Confira o pino e arraste se precisar corrigir.":""}`
     : "✅ Local marcado no mapa. Arraste o pino para ajustar no ponto exato.","success");
-  if(fillAddress) fillAddressFromCoords(lat,lng);
+  if(fillAddress) fillAddressFromCoords(lat,lng,source==="gps");
   duplicateAcknowledged=false; checkDuplicates(); saveDraft();
 }
 // Telinha de explicação ANTES do GPS (pedido do Andre, 14/12/2026):
