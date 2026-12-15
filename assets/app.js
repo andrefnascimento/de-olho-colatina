@@ -1242,6 +1242,29 @@ $("#occurrence-form").addEventListener("submit",(ev)=>{
 });
 
 let pendingStillId=null;
+// Apoio leve (CQ Andre 15/12/2026): tocar em "Eu também vi" esperava
+// gravar + recarregar tudo do banco + re-renderizar lista/mapa/gráfico,
+// e o card subia na fila pela reordenação por prioridade. Agora a
+// resposta é otimista e local: botão e contador mudam na hora, só o
+// card afetado é atualizado (posição e rolagem intactas; a ordem nova
+// só vale ao trocar filtro ou recarregar), a gravação vai em segundo
+// plano e, se falhar, desfaz com aviso claro.
+const supportInFlight=new Set();
+function bindSupportButtons(scope){
+  if(!scope) return;
+  scope.querySelectorAll("[data-support]").forEach(b=>b.onclick=()=>support(b.dataset.support,undefined,true));
+  scope.querySelectorAll("[data-still-yes]").forEach(b=>b.onclick=()=>support(b.dataset.stillYes,true,true));
+  scope.querySelectorAll("[data-still-no]").forEach(b=>b.onclick=()=>support(b.dataset.stillNo,false,true));
+}
+function updateSupportCard(o){
+  document.querySelectorAll("#occurrences [data-support-wrap]").forEach(w=>{
+    if(w.dataset.supportWrap!==o.id) return;
+    w.innerHTML=supportBlockHtml(o);
+    bindSupportButtons(w);
+  });
+  renderStats();      // número de apoios da home, sem re-render pesado
+  renderHomePreview(); // prévia da home (3 cards), longe da tela atual
+}
 async function support(id,stillChoice,fromCard){
   // Deslogado: guarda a intenção e completa o apoio depois do login
   // (mesmo caminho da denúncia pendente), sem a pessoa caçar o card.
@@ -1257,34 +1280,50 @@ async function support(id,stillChoice,fromCard){
   // Autor não apoia a própria demanda: o peso vem da comunidade.
   if(isOwnOccurrence(o)){ alert("Esta é a sua demanda — o apoio vem dos outros moradores. Compartilhe para ela ganhar peso!"); return false; }
   const mine=hasSupported(o);
+  if(supportInFlight.has(id)) return mine; // toque duplo enquanto grava: ignora
   // 7+ dias: pergunta no proprio card, com dois botoes claros
-  // (antes era confirm OK/Cancelar, confuso no celular).
+  // (antes era confirm OK/Cancelar, confuso no celular). Troca só o
+  // bloco do card, sem re-renderizar a lista nem mexer na rolagem.
   if(fromCard&&stillChoice===undefined&&!mine&&o.status==="open"&&daysOpen(o)>=7){
-    pendingStillId=id; renderAll(); return false;
+    pendingStillId=id; updateSupportCard(o); return false;
   }
   if(pendingStillId===id) pendingStillId=null;
-  if(REMOTE){
-    if(mine){ // tocar de novo desfaz (política "remove o proprio apoio")
-      const {error}=await sb.from("supports").delete()
-        .eq("occurrence_id",id).eq("user_id",user.id);
-      if(remoteError(error,"Não consegui desfazer o apoio")) return true;
-      await fetchRemote(); return false;
-    }
-    const still=stillChoice===true;
-    const {error}=await sb.from("supports").upsert(
-      {occurrence_id:id,user_id:user.id,still_there:still});
-    if(remoteError(error,"Não consegui registrar o apoio")) return false;
-    if(still) await sb.from("occurrences").update({last_confirmed_at:new Date().toISOString()}).eq("id",id);
-    await fetchRemote(); return true;
-  }
-  if(mine){
+  // Estado otimista: muda na tela antes de qualquer rede.
+  const prev={supports:o.supports||0,supportedBy:[...o.supportedBy],
+    lastConfirmedAt:o.lastConfirmedAt};
+  if(mine){ // tocar de novo desfaz (política "remove o proprio apoio")
     o.supportedBy=o.supportedBy.filter(x=>x!==user.email&&x!==user.id);
-    o.supports=Math.max(0,(o.supports||1)-1);
-    save(); renderAll(); return false;
+    o.supports=Math.max(0,prev.supports-1);
+  }else{
+    o.supportedBy.push(user.id||user.email); o.supports=prev.supports+1;
+    if(stillChoice===true) o.lastConfirmedAt=Date.now();
   }
-  if(stillChoice===true) o.lastConfirmedAt=Date.now();
-  o.supportedBy.push(user.email); o.supports++;
-  save(); renderAll(); return true;
+  updateSupportCard(o);
+  if(!REMOTE){ save(); return !mine; }
+  supportInFlight.add(id);
+  try{
+    const still=stillChoice===true;
+    const {error}=mine
+      ? await sb.from("supports").delete()
+          .eq("occurrence_id",id).eq("user_id",user.id)
+      : await sb.from("supports").upsert(
+          {occurrence_id:id,user_id:user.id,still_there:still});
+    if(error) throw error;
+    if(!mine&&still)
+      await sb.from("occurrences").update({last_confirmed_at:new Date().toISOString()}).eq("id",id);
+    return !mine;
+  }catch(error){
+    // Gravação falhou: volta exatamente como estava, com aviso claro.
+    o.supports=prev.supports; o.supportedBy=prev.supportedBy;
+    o.lastConfirmedAt=prev.lastConfirmedAt;
+    updateSupportCard(o);
+    alert((mine?"Não consegui desfazer o apoio":"Não consegui registrar o apoio")+
+      " — voltou como estava. Confira a conexão e toque de novo."+
+      (error&&error.message?" ("+error.message+")":""));
+    return mine;
+  }finally{
+    supportInFlight.delete(id);
+  }
 }
 async function resolveOcc(id){
   if(!requireLogin()) return;
@@ -2681,7 +2720,7 @@ function renderAll(){
       <p><strong>${esc(o.neighborhood)}</strong>${o.address?" — "+esc(o.address):""}</p>
       <p class="days">${counterLabel(o)}</p>
       ${o.status==="open"&&o.resolvedSignals?`<p class="signal-note">👀 ${o.resolvedSignals} morador(es) sinalizaram que viram resolvido — demanda ainda em aberto, aguardando confirmação do autor ou da moderação.</p>`:""}
-      ${supportBlockHtml(o)}
+      <div data-support-wrap="${esc(o.id)}">${supportBlockHtml(o)}</div>
       <details><summary>Ver detalhes</summary>
       ${(o.photos||[]).length>1?`<div class="photo-gallery" data-gallery>
         <div class="photo-gallery-track">${o.photos.map((src,i)=>`<img src="${esc(src)}" alt="Foto ${i+1} de ${o.photos.length} da demanda" loading="lazy" decoding="async">`).join("")}</div>
@@ -2716,9 +2755,7 @@ function renderAll(){
     :dataLoading?`<p class="hint" role="status">Carregando demandas da cidade…</p>`
     :dataLoadError&&!occurrences.length?`<p class="hint">Não consegui carregar as demandas agora. Tente recarregar a página.</p>`
     :`<p class="hint">Nenhuma demanda neste filtro.</p>`;
-  document.querySelectorAll("#occurrences [data-support]").forEach(b=>b.onclick=()=>support(b.dataset.support,undefined,true));
-  document.querySelectorAll("#occurrences [data-still-yes]").forEach(b=>b.onclick=()=>support(b.dataset.stillYes,true,true));
-  document.querySelectorAll("#occurrences [data-still-no]").forEach(b=>b.onclick=()=>support(b.dataset.stillNo,false,true));
+  bindSupportButtons($("#occurrences"));
   document.querySelectorAll("#occurrences [data-open-gallery]").forEach(b=>b.onclick=()=>{
     const card=b.closest("[data-occurrence-card]"); if(!card) return;
     const details=card.querySelector("details"); if(details) details.open=true;
