@@ -12,10 +12,10 @@ const now = Date.now();
 // Status honesto da comunicação com a prefeitura.
 // Postar no De Olho NÃO é protocolar na prefeitura.
 const CITY_STATUS = {
-  deolho:      { label: "Só no De Olho", hint: "Ainda não foi encaminhada à prefeitura." },
-  lote:        { label: "Encaminhada em lote", hint: "Incluída em um lote enviado à Ouvidoria/órgão competente." },
-  protocolada: { label: "Protocolada na prefeitura", hint: "Registrada oficialmente na prefeitura." },
-  respondida:  { label: "Respondida pela prefeitura", hint: "A prefeitura respondeu; aguardando a solução." }
+  deolho:      { label: "Só no De Olho", hint: "Ainda não encaminhada à prefeitura." },
+  lote:        { label: "Encaminhada em lote", hint: "Enviada à Ouvidoria/órgão competente." },
+  protocolada: { label: "Protocolada na prefeitura", hint: "Protocolo feito em canal oficial." },
+  respondida:  { label: "Respondida pela prefeitura", hint: "Aguardando a solução." }
 };
 // Ícone de cada tipo de demanda: pino do mapa, card e legenda (lote CQ 14/12/2026).
 const CATEGORY_ICONS = {"Buraco na via":"🕳️","Iluminação pública":"💡","Limpeza / lixo":"🧹",
@@ -269,7 +269,19 @@ function save(){ localStorage.setItem(LS_OCC, JSON.stringify(occurrences)); }
 function saveIdeas(){ localStorage.setItem(LS_IDEAS, JSON.stringify(ideas)); }
 function esc(s){ return String(s??"").replace(/[&<>\"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c])); }
 function norm(s){ return String(s||"").toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g,"").trim(); }
-function daysOpen(o){ const end=o.status==="resolved"&&o.resolvedAt?o.resolvedAt:Date.now(); return Math.max(0,Math.floor((end-o.createdAt)/DAY)); }
+// Dias de calendário, não horas decorridas: registrado ontem às 17h50
+// é "ontem", nunca "hoje" (CQ Andre 15/12/2026).
+function calendarDays(fromTs,toTs){
+  const a=new Date(fromTs), b=new Date(toTs);
+  const d=Math.round((new Date(b.getFullYear(),b.getMonth(),b.getDate())-
+    new Date(a.getFullYear(),a.getMonth(),a.getDate()))/DAY);
+  return Math.max(0,d);
+}
+function fmtDate(ts){
+  const d=new Date(ts);
+  return String(d.getDate()).padStart(2,"0")+"/"+String(d.getMonth()+1).padStart(2,"0")+"/"+d.getFullYear();
+}
+function daysOpen(o){ const end=o.status==="resolved"&&o.resolvedAt?o.resolvedAt:Date.now(); return calendarDays(o.createdAt,end); }
 function fmtDayMonth(ts){
   const d=new Date(ts);
   return String(d.getDate()).padStart(2,"0")+"/"+String(d.getMonth()+1).padStart(2,"0");
@@ -280,13 +292,15 @@ function counterLabel(o){
     if(!o.resolvedAt) return "✅ Resolvida";
     return `✅ Resolvida até ${fmtDayMonth(o.resolvedAt)} · levou no máximo ${d} dia(s) desde o registro`;
   }
-  return d===0?"Registrado hoje":d===1?"Registrado há 1 dia":`Registrado há ${d} dias`;
+  return d===0?`Registrado no De Olho hoje (${fmtDayMonth(o.createdAt)})`
+    :d===1?`Registrado no De Olho ontem (${fmtDayMonth(o.createdAt)}) · contador: 1 dia`
+    :`Registrado no De Olho em ${fmtDayMonth(o.createdAt)} · há ${d} dias`;
 }
 function existingForLabel(o){
   return o.existingFor&&EXISTING_FOR[o.existingFor]
     ?`Quem registrou contou: já estava assim ${EXISTING_FOR[o.existingFor]}.`:"";
 }
-function ago(ts){ const d=Math.floor((Date.now()-ts)/DAY); return d<=0?"hoje":d===1?"ontem":`há ${d} dias`; }
+function ago(ts){ const d=calendarDays(ts,Date.now()); return d<=0?"hoje":d===1?"ontem":`há ${d} dias`; }
 // Peso da demanda: apoio da comunidade + tempo esperando.
 function priorityScore(o){ return o.supports*2 + daysOpen(o); }
 function priorityIds(){
@@ -1322,6 +1336,36 @@ async function confirmAdvanceCityStatus(){
   o.cityStatus=next; save(); renderAll();
 }
 
+// Corrigir situação marcada por engano/teste (CQ Andre 15/12/2026):
+// volta UMA etapa e limpa as marcas da etapa desfeita — inclusive
+// forwarded_at, para o histórico público de lotes não inventar lote.
+async function revertCityStatus(id){
+  if(!requireLogin()) return;
+  const o=occurrences.find(x=>x.id===id); if(!o||o.example) return;
+  const order=["deolho","lote","protocolada","respondida"];
+  const prev=order[order.indexOf(o.cityStatus)-1]; if(!prev) return;
+  if(!confirm("Corrigir a situação na prefeitura?\n\nDe: "+CITY_STATUS[o.cityStatus].label+
+    "\nPara: "+CITY_STATUS[prev].label+
+    "\n\nUse só se a marcação foi engano ou teste. As marcas da etapa desfeita (data de lote/resposta e número de protocolo, se voltar ao início) são apagadas.")) return;
+  const patch={city_status:prev,
+    reported_to_city_hall:prev==="protocolada"||prev==="respondida"};
+  if(prev==="deolho"){ patch.forwarded_at=null; patch.responded_at=null; patch.protocol=null; }
+  if(prev==="lote"){ patch.responded_at=null; patch.protocol=null; }
+  if(prev==="protocolada"){ patch.responded_at=null; }
+  if(REMOTE){
+    const {error}=await sb.from("occurrences").update(patch).eq("id",id);
+    if(remoteError(error,"Não consegui corrigir a situação")) return;
+    if(isModerator()&&o.authorId!==user.id)
+      await logModeration("editar",o,null,{de:o.cityStatus,para:prev});
+    await fetchRemote(); return;
+  }
+  o.cityStatus=prev;
+  if(prev==="deolho"){ o.forwardedAt=null; o.respondedAt=null; o.protocol=""; }
+  if(prev==="lote"){ o.respondedAt=null; o.protocol=""; }
+  if(prev==="protocolada"){ o.respondedAt=null; }
+  save(); renderAll();
+}
+
 (function initAdvanceDialog(){
   const confirmBtn=$("#advance-confirm"), cancelBtn=$("#advance-cancel");
   if(confirmBtn) confirmBtn.onclick=()=>confirmAdvanceCityStatus();
@@ -1759,13 +1803,15 @@ function cityStatusHtml(o){
   if(o.status==="resolved")
     return o.protocol?`<p class="hint">Protocolo ${esc(o.protocol)}</p>`:"";
   const st=CITY_STATUS[o.cityStatus]||CITY_STATUS.deolho;
-  const extra=[
-    o.cityStatus==="lote"&&o.forwardedAt?`encaminhada ${ago(o.forwardedAt)}`:"",
-    o.protocol?`protocolo ${esc(o.protocol)}`:"",
-    o.cityStatus==="respondida"&&o.respondedAt?`respondida ${ago(o.respondedAt)}`:""
-  ].filter(Boolean).join(" · ");
-  return `<p class="city-status"><span class="badge city-${o.cityStatus}">${st.label}</span>
-    <span class="hint">${st.hint}${extra?" ("+extra+")":""}</span></p>`;
+  const detail=
+    o.cityStatus==="lote"&&o.forwardedAt?`Lote enviado em ${fmtDate(o.forwardedAt)}.`
+    :o.cityStatus==="protocolada"?(o.protocol?`Protocolo nº ${esc(o.protocol)}.`
+      :"Sem número de protocolo informado.")
+    :o.cityStatus==="respondida"&&o.respondedAt?`Resposta em ${fmtDate(o.respondedAt)}; aguardando a solução.`
+    :st.hint;
+  return `<p class="city-status"><span class="hint">Situação na prefeitura:</span>
+    <span class="badge city-${o.cityStatus}">${st.label}</span>
+    <span class="hint">${detail}</span></p>`;
 }
 
 // ---------- Ideias pra cidade ----------
@@ -2602,13 +2648,14 @@ function renderAll(){
         <span class="gallery-counter">1/${o.photos.length}</span>
       </div>`:""}
       <p>${esc(o.description)}</p>
-      <p class="hint">Registrado por ${esc(o.author)} · ${ago(o.createdAt)}</p>
+      <p class="hint">Registrado no De Olho por ${esc(o.author)} em ${fmtDate(o.createdAt)}.</p>
       ${existingForLabel(o)?`<p class="hint">🕰️ ${existingForLabel(o)}</p>`:""}
       ${cityStatusHtml(o)}
-      ${o.status==="open"&&o.lastConfirmedAt?`<p class="hint">Morador confirmou que ainda está assim: ${ago(o.lastConfirmedAt)}</p>`:""}
+      ${o.status==="open"&&o.lastConfirmedAt&&o.lastConfirmedAt>o.createdAt+60000?`<p class="hint">Última confirmação de que ainda está assim: ${fmtDate(o.lastConfirmedAt)} (${ago(o.lastConfirmedAt)}).</p>`:""}
       </details>
       ${(user&&(o.authorId===user.id||o.authorEmail===user.email||isModerator()))&&o.status==="open"?`<button data-resolve="${o.id}">Marcar resolvida</button>`:""}
-      ${(user&&(o.authorId===user.id||o.authorEmail===user.email||isModerator()))&&o.status==="open"&&o.cityStatus!=="respondida"?`<button data-advance="${o.id}">Avançar situação na prefeitura</button>`:""}
+      ${(user&&(o.authorId===user.id||o.authorEmail===user.email||isModerator()))&&o.status==="open"&&o.cityStatus!=="respondida"?`<button data-advance="${o.id}">Avançar situação: ${(CITY_STATUS[o.cityStatus]||CITY_STATUS.deolho).label} → ${CITY_STATUS[["deolho","lote","protocolada","respondida"][["deolho","lote","protocolada","respondida"].indexOf(o.cityStatus)+1]].label}</button>`:""}
+      ${(user&&(o.authorId===user.id||o.authorEmail===user.email||isModerator()))&&o.status==="open"&&o.cityStatus!=="deolho"?`<button class="report-btn" data-revert-status="${o.id}">↩️ Corrigir situação (marquei por engano/teste)</button>`:""}
       ${isOwnOccurrence(o)?`<button data-edit-own="${o.id}">✏️ Editar minha demanda</button>`:""}
       ${canDeleteOwn(o)?`<button class="danger-btn" data-delete-own="${o.id}">🗑️ Excluir minha demanda</button>`:""}
       ${isOwnOccurrence(o)&&!canDeleteOwn(o)?`<p class="hint own-delete-note">Depois dos apoios e do contador andando, a demanda não some pela mão de uma pessoa só: para corrigir, use Editar; para tirar do ar, peça à moderação.</p>
@@ -2638,6 +2685,7 @@ function renderAll(){
   });
   document.querySelectorAll("[data-resolve]").forEach(b=>b.onclick=()=>resolveOcc(b.dataset.resolve));
   document.querySelectorAll("[data-advance]").forEach(b=>b.onclick=()=>advanceCityStatus(b.dataset.advance));
+  document.querySelectorAll("[data-revert-status]").forEach(b=>b.onclick=()=>revertCityStatus(b.dataset.revertStatus));
   document.querySelectorAll("[data-delete-own]").forEach(b=>b.onclick=()=>deleteOwnOccurrence(b.dataset.deleteOwn));
   document.querySelectorAll("[data-edit-own]").forEach(b=>b.onclick=()=>openEditOccurrence(b.dataset.editOwn));
   document.querySelectorAll("[data-report]").forEach(b=>b.onclick=()=>openReport(b.dataset.report,b.dataset.reportReason));
@@ -2790,6 +2838,9 @@ async function saveModerationEdit(id){
     patch.reported_to_city_hall=cityStatus==="protocolada"||cityStatus==="respondida";
     if(cityStatus==="lote"&&!o.forwardedAt) patch.forwarded_at=new Date().toISOString();
     if(cityStatus==="respondida"&&!o.respondedAt) patch.responded_at=new Date().toISOString();
+    if(cityStatus==="deolho"){ patch.forwarded_at=null; patch.responded_at=null; patch.protocol=null; }
+    if(cityStatus==="lote"){ patch.responded_at=null; patch.protocol=null; }
+    if(cityStatus==="protocolada"){ patch.responded_at=null; }
     if(cityStatus==="protocolada"){
       const protocol=prompt("Número do protocolo na prefeitura (opcional):",o.protocol||"");
       if(protocol!==null) patch.protocol=protocol.trim()||null;
@@ -2941,7 +2992,7 @@ function renderModeration(){
       <span class="badge city-${o.cityStatus}">${CITY_STATUS[o.cityStatus].label}</span></p>
       <h3>${esc(o.title)}</h3>
       <p><strong>${esc(o.neighborhood)}</strong>${o.address?" — "+esc(o.address):""}</p>
-      <p class="hint">Registrado por ${esc(o.author)} · ${ago(o.createdAt)} · ${o.supports} apoio(s) · ${counterLabel(o)}${o.resolvedSignals&&o.status==="open"?` · 👀 ${o.resolvedSignals} sinalização(ões) de moradores que viram resolvido (aguardando confirmação)`:""}</p>
+      <p class="hint">Registrado no De Olho por ${esc(o.author)} em ${fmtDate(o.createdAt)} · ${o.supports} apoio(s) · ${counterLabel(o)}${o.resolvedSignals&&o.status==="open"?` · 👀 ${o.resolvedSignals} sinalização(ões) de moradores que viram resolvido (aguardando confirmação)`:""}</p>
       ${o.hidden&&o.hiddenReason?`<p class="hint">Motivo da ocultação: ${esc(o.hiddenReason)}</p>`:""}
       <div class="mod-edit">
         <label>Categoria
