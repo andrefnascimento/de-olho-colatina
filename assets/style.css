@@ -787,3 +787,32 @@ body.pwa-standalone #install-panel{display:none!important}
   .official-card{background:linear-gradient(160deg,#102f47,#14304a)}
   .official-link,.official-list a{color:#bfe3f7}
 }
+
+/* Fluidez lote leve (15/12/2026): previa na home, filtros recolhidos,
+   pergunta 7+ dias no card, selo de fotos clicavel */
+.home-preview h2{margin-top:0}
+.preview-list{display:grid;gap:.7rem;margin:.6rem 0}
+.preview-card{display:flex;gap:.8rem;align-items:stretch;border:1px solid var(--border);
+  border-radius:16px;padding:.6rem;background:#fff}
+.preview-card img,.preview-art{flex:0 0 84px;width:84px;min-height:84px;border-radius:12px;
+  object-fit:cover;background:#e8f3fb;display:flex;align-items:center;justify-content:center;font-size:2rem}
+.preview-body{min-width:0;flex:1}
+.preview-body h3{margin:.25rem 0;font-size:1rem}
+.preview-meta{margin:0}
+.preview-open{min-height:44px;font-weight:800}
+.preview-all{width:100%;min-height:48px;font-weight:800}
+.filters-more{position:relative}
+.filters-more>summary{cursor:pointer;font-weight:800;min-height:44px;display:flex;
+  align-items:center;padding:.4rem .9rem;border-radius:999px;background:#fff;
+  box-shadow:var(--shadow-sm);list-style:none}
+.filters-more>summary::-webkit-details-marker{display:none}
+.filters-extra{display:flex;gap:.6rem;flex-wrap:wrap;align-items:center;margin-top:.6rem}
+.still-prompt{border:2px dashed var(--rosa);border-radius:16px;padding:.8rem;margin:.55rem 0 0}
+.still-prompt p{margin:.1rem 0 .6rem}
+.still-actions{display:grid;grid-template-columns:1fr 1fr;gap:.6rem}
+.still-actions button{min-height:52px;font-weight:800;margin:0}
+button.card-photo-count{border:none;cursor:pointer;min-height:36px;font:inherit}
+@media(prefers-color-scheme:dark){
+  .preview-card{background:#14304a}
+  .filters-more>summary{background:#14304a}
+}

@@ -495,6 +495,7 @@ function showScreen(name,options={}){
   const eb=document.getElementById("examples-banner"); if(eb&&!showingExamples) eb.hidden=true;
   document.querySelectorAll("[data-screen-nav]").forEach(b=>
     b.classList.toggle("active",b.dataset.screenNav===name));
+  if(typeof updateHomePreviewVisibility==="function") updateHomePreviewVisibility();
   if(options.scroll!==false) window.scrollTo({top:0,behavior:"smooth"});
   if(map) setTimeout(()=>{
     map.invalidateSize();
@@ -1197,7 +1198,8 @@ $("#occurrence-form").addEventListener("submit",(ev)=>{
   showRegisterSuccess(base);
 });
 
-async function support(id){
+let pendingStillId=null;
+async function support(id,stillChoice,fromCard){
   // Deslogado: guarda a intenção e completa o apoio depois do login
   // (mesmo caminho da denúncia pendente), sem a pessoa caçar o card.
   if(!user){
@@ -1212,6 +1214,12 @@ async function support(id){
   // Autor não apoia a própria demanda: o peso vem da comunidade.
   if(isOwnOccurrence(o)){ alert("Esta é a sua demanda — o apoio vem dos outros moradores. Compartilhe para ela ganhar peso!"); return false; }
   const mine=hasSupported(o);
+  // 7+ dias: pergunta no proprio card, com dois botoes claros
+  // (antes era confirm OK/Cancelar, confuso no celular).
+  if(fromCard&&stillChoice===undefined&&!mine&&o.status==="open"&&daysOpen(o)>=7){
+    pendingStillId=id; renderAll(); return false;
+  }
+  if(pendingStillId===id) pendingStillId=null;
   if(REMOTE){
     if(mine){ // tocar de novo desfaz (política "remove o proprio apoio")
       const {error}=await sb.from("supports").delete()
@@ -1219,9 +1227,7 @@ async function support(id){
       if(remoteError(error,"Não consegui desfazer o apoio")) return true;
       await fetchRemote(); return false;
     }
-    let still=false;
-    if(o.status==="open"&&daysOpen(o)>=7)
-      still=confirm("Você passou por lá — ainda está assim?\n\nOK = sim, continua igual.\nCancelar = só apoiar, sem confirmar o estado atual.");
+    const still=stillChoice===true;
     const {error}=await sb.from("supports").upsert(
       {occurrence_id:id,user_id:user.id,still_there:still});
     if(remoteError(error,"Não consegui registrar o apoio")) return false;
@@ -1233,10 +1239,7 @@ async function support(id){
     o.supports=Math.max(0,(o.supports||1)-1);
     save(); renderAll(); return false;
   }
-  if(o.status==="open"&&daysOpen(o)>=7){
-    const still=confirm("Você passou por lá — ainda está assim?\n\nOK = sim, continua igual.\nCancelar = só apoiar, sem confirmar o estado atual.");
-    if(still) o.lastConfirmedAt=Date.now();
-  }
+  if(stillChoice===true) o.lastConfirmedAt=Date.now();
   o.supportedBy.push(user.email); o.supports++;
   save(); renderAll(); return true;
 }
@@ -2451,10 +2454,47 @@ function supportBlockHtml(o){
       <span class="support-sub">É assim que o morador vê. O reforço vem dos outros — compartilhe para ela ganhar peso.</span>
     </div>`;
   const mine=hasSupported(o);
+  if(pendingStillId===o.id&&!mine)
+    return `<div class="still-prompt" role="group" aria-label="Você passou por lá, ainda está assim?">
+      <p><strong>Você passou por lá — ainda está assim?</strong></p>
+      <div class="still-actions">
+        <button type="button" class="primary" data-still-yes="${o.id}">Ainda está assim</button>
+        <button type="button" data-still-no="${o.id}">Só apoiar</button>
+      </div>
+    </div>`;
   return `<button type="button" class="support-btn${mine?" is-supported":""}" data-support="${o.id}" aria-pressed="${mine}">
       <span class="support-main">${mine?"✓ Você também viu — toque para desfazer":"👁️ Eu também vi — reforçar esta demanda"}</span>
     </button>
-    <p class="hint support-hint">👁️ ${supportCountLabel(o)} · quanto mais gente reforça, mais peso a demanda ganha no encaminhamento em lote.</p>`;
+    <p class="hint support-hint">👁️ ${supportCountLabel(o)} · quanto mais gente reforça, mais peso a demanda ganha no encaminhamento em lote.${!user&&!mine?" Toque e faça login rapidinho pra reforçar.":""}</p>`;
+}
+
+
+// Previa de demandas reais na home (15/12/2026): prova antes do
+// mapa/grafico. So demanda real — exemplo ficticio nunca aparece
+// aqui como se fosse de verdade; sem real, a secao some.
+function renderHomePreview(){
+  const sec=$("#home-preview"), list=$("#home-preview-list");
+  if(!sec||!list) return;
+  const real=visibleOccurrences().filter(o=>!o.example)
+    .sort((a,b)=>(a.status===b.status?priorityScore(b)-priorityScore(a)
+      :a.status==="open"?-1:1)).slice(0,3);
+  sec.dataset.hasReal=real.length?"1":"";
+  list.innerHTML=real.map(o=>`
+    <article class="preview-card">
+      ${o.photo?`<img src="${esc(o.photo)}" alt="" loading="lazy" decoding="async">`
+        :`<span class="preview-art" aria-hidden="true">${categoryIcon(o.category)}</span>`}
+      <div class="preview-body">
+        <p class="preview-meta"><span class="badge">${esc(o.category)}</span>${o.status==="resolved"?` <span class="badge resolved">Resolvida</span>`:""}</p>
+        <h3>${esc(o.title)}</h3>
+        <p class="hint"><strong>${esc(o.neighborhood)}</strong> · ${counterLabel(o)} · 👁️ ${supportCountLabel(o)}</p>
+        <button type="button" class="preview-open" data-open-occurrence="${esc(o.id)}">Ver demanda</button>
+      </div>
+    </article>`).join("");
+  updateHomePreviewVisibility();
+}
+function updateHomePreviewVisibility(){
+  const sec=$("#home-preview"); if(!sec) return;
+  sec.hidden=!(currentScreen==="inicio"&&sec.dataset.hasReal);
 }
 
 function renderAll(){
@@ -2496,7 +2536,7 @@ function renderAll(){
               :`<figure class="before-after-empty"><span aria-hidden="true">${categoryIcon(o.category)}</span><figcaption>Antes</figcaption></figure>`}
             <figure><img src="${esc(o.afterPhoto)}" alt="Foto do depois, já resolvido"><figcaption>Depois ✓</figcaption></figure>
           </div>`
-        :o.photo?`<div class="card-media"><img src="${esc(o.photo)}" alt="Foto da demanda">${(o.photos||[]).length>1?`<span class="card-photo-count">📸 ${o.photos.length}</span>`:""}</div>`
+        :o.photo?`<div class="card-media"><img src="${esc(o.photo)}" alt="Foto da demanda">${(o.photos||[]).length>1?`<button type="button" class="card-photo-count" data-open-gallery="${o.id}" aria-label="Ver as ${o.photos.length} fotos desta demanda">📸 ${o.photos.length} fotos</button>`:""}</div>`
         :`<div class="card-art" aria-hidden="true">${categoryIcon(o.category)}</div>`}
       <p><span class="badge">${esc(o.category)}</span>
       ${o.example?`<span class="badge example">EXEMPLO</span>`:""}
@@ -2541,7 +2581,15 @@ function renderAll(){
     :dataLoading?`<p class="hint" role="status">Carregando demandas da cidade…</p>`
     :dataLoadError&&!occurrences.length?`<p class="hint">Não consegui carregar as demandas agora. Tente recarregar a página.</p>`
     :`<p class="hint">Nenhuma demanda neste filtro.</p>`;
-  document.querySelectorAll("#occurrences [data-support]").forEach(b=>b.onclick=()=>support(b.dataset.support));
+  document.querySelectorAll("#occurrences [data-support]").forEach(b=>b.onclick=()=>support(b.dataset.support,undefined,true));
+  document.querySelectorAll("#occurrences [data-still-yes]").forEach(b=>b.onclick=()=>support(b.dataset.stillYes,true,true));
+  document.querySelectorAll("#occurrences [data-still-no]").forEach(b=>b.onclick=()=>support(b.dataset.stillNo,false,true));
+  document.querySelectorAll("#occurrences [data-open-gallery]").forEach(b=>b.onclick=()=>{
+    const card=b.closest("[data-occurrence-card]"); if(!card) return;
+    const details=card.querySelector("details"); if(details) details.open=true;
+    const gallery=card.querySelector("[data-gallery]");
+    if(gallery) gallery.scrollIntoView({behavior:"smooth",block:"center"});
+  });
   document.querySelectorAll("[data-resolve]").forEach(b=>b.onclick=()=>resolveOcc(b.dataset.resolve));
   document.querySelectorAll("[data-advance]").forEach(b=>b.onclick=()=>advanceCityStatus(b.dataset.advance));
   document.querySelectorAll("[data-delete-own]").forEach(b=>b.onclick=()=>deleteOwnOccurrence(b.dataset.deleteOwn));
@@ -2569,6 +2617,7 @@ function renderAll(){
       counter.textContent=(i+1)+"/"+total;
     },{passive:true});
   });
+  renderHomePreview();
   renderMap(list);
   renderNeighborhoodChart();
   renderIdeas();
