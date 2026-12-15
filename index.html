@@ -26,7 +26,7 @@
 <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css">
 <link rel="stylesheet" href="https://unpkg.com/leaflet.markercluster@1.5.3/dist/MarkerCluster.css">
 <link rel="stylesheet" href="https://unpkg.com/leaflet.markercluster@1.5.3/dist/MarkerCluster.Default.css">
-<link rel="stylesheet" href="assets/style.css?v=20261215-obras-https">
+<link rel="stylesheet" href="assets/style.css?v=20261215-como-trabalha">
 </head>
 <body>
 <div class="tricolor" aria-hidden="true"><span></span><span></span><span></span></div>
@@ -54,7 +54,7 @@
       <li><strong>2. A comunidade confirma</strong> — “Eu também vi” dá peso à demanda.</li>
       <li><strong>3. Acompanhe</strong> — dias desde o registro e foto da solução.</li>
     </ol>
-    <p class="invite"><strong>Importante:</strong> postar aqui não é protocolar na prefeitura. O De Olho organiza a demanda da comunidade, encaminha as prioritárias em lote semanal à Ouvidoria e mostra com honestidade em que pé cada uma está.</p>
+    <p class="invite"><strong>Importante:</strong> postar aqui não é protocolar na prefeitura. O De Olho organiza a demanda da comunidade, organiza e encaminha as prioritárias em lotes à Ouvidoria, sem prazo garantido, e mostra com honestidade em que pé cada uma está.</p>
     <p class="invite">Você pode ver tudo sem login. Para registrar ou apoiar, faça seu login e ajude a ter uma cidade melhor — sem obrigação, é só fazer parte.</p>
   </details>
 </header>
@@ -242,8 +242,8 @@
 
   <div id="tab-resumo" data-screen="prefeitura" hidden>
   <section class="panel" id="summary-panel" hidden>
-    <h2>Resumo semanal para a prefeitura</h2>
-    <p>Em vez de cada morador gerar um registro solto, o De Olho agrupa as demandas <strong>prioritárias</strong> (peso = apoios da comunidade + dias desde o registro), organizadas por bairro e categoria, para encaminhar <strong>em lote</strong> à Ouvidoria uma vez por semana. Prefeitura recebe pauta organizada, não enxurrada.</p>
+    <h2>Resumo para a prefeitura</h2>
+    <p>Em vez de cada morador gerar um registro solto, o De Olho agrupa as demandas <strong>prioritárias</strong> (peso = apoios da comunidade + dias desde o registro), organizadas por bairro e categoria, para encaminhar <strong>em lote</strong> à Ouvidoria quando houver lote pronto para enviar. Prefeitura recebe pauta organizada, não enxurrada.</p>
     <div id="summary-list"></div>
     <label>Texto pronto para copiar e enviar
       <textarea id="weekly-summary" rows="14" readonly></textarea>
@@ -251,9 +251,26 @@
     <button type="button" class="primary" id="copy-summary">Copiar resumo</button>
     <button type="button" id="print-summary">Imprimir</button>
     <button type="button" id="mark-forwarded">Marcar incluídas como encaminhadas no lote</button>
-    <p class="hint">Depois de enviar à Ouvidoria, use o botão acima: os cards passam a mostrar “Encaminhada no lote semanal”. Quando sair o número de protocolo, avance a situação no card da demanda.</p>
+    <p class="hint">Depois de enviar à Ouvidoria, use o botão acima: os cards passam a mostrar “Encaminhada em lote” e o lote entra no histórico público abaixo. Quando sair o número de protocolo, avance a situação no card da demanda.</p>
   </section>
   </div>
+
+  <section class="panel how-work" data-screen="prefeitura" hidden>
+    <p class="objective-eyebrow">Como trabalhamos</p>
+    <h2>Como o De Olho trabalha</h2>
+    <p>As demandas registradas aqui são organizadas por bairro e categoria e <strong>encaminhadas em lotes</strong> à Prefeitura (Ouvidoria) ou ao órgão competente. É um projeto piloto, mantido por um cidadão de Colatina: organizamos e encaminhamos em lotes, <strong>sem dia fixo nem prazo garantido</strong> — e mostramos nesta página, com honestidade, o que já foi encaminhado.</p>
+    <p>Cada demanda mostra em que pé está:</p>
+    <ol class="steps">
+      <li><strong>Só no De Olho</strong> — registrada pela comunidade, ainda não encaminhada.</li>
+      <li><strong>Encaminhada em lote</strong> — incluída em um lote enviado à Ouvidoria/órgão competente.</li>
+      <li><strong>Protocolada</strong> — registrada oficialmente na Prefeitura, com número de protocolo quando houver.</li>
+      <li><strong>Respondida</strong> — o órgão respondeu; aguardando a solução.</li>
+      <li><strong>Resolvida</strong> — solução confirmada, com o contador honesto de dias.</li>
+    </ol>
+    <p class="objective-note"><strong>Registrar aqui acompanha com transparência e não substitui o protocolo oficial.</strong> Quem quer um protocolo próprio deve usar os canais oficiais logo abaixo. Também não prometemos resposta nem solução da Prefeitura: quem responde e resolve é o órgão competente; o papel do De Olho é organizar, encaminhar em lotes e acompanhar em público.</p>
+    <h3>Histórico de lotes encaminhados</h3>
+    <div id="batch-history"><p class="hint">Nenhum lote encaminhado ainda. Quando o primeiro lote for enviado, ele aparece aqui com data e quantidade de demandas.</p></div>
+  </section>
 
   <section class="panel official" data-screen="prefeitura" hidden>
     <p class="objective-eyebrow">Transparência</p>
@@ -325,7 +342,7 @@
         <p>O De Olho Colatina é gratuito e independente, criado por um cidadão de Colatina. Mostramos o que está em aberto e o que já foi resolvido, porque cuidar da cidade também é reconhecer quando ela avança.</p>
       </div>
     </div>
-    <p class="objective-note"><strong>Importante:</strong> o De Olho Colatina não substitui os canais oficiais da Prefeitura, e postar aqui não é protocolar uma solicitação. Para urgências e pedidos formais, use os canais oficiais; depois, se quiser, registre aqui para a comunidade acompanhar.</p>
+    <p class="objective-note"><strong>Importante:</strong> o De Olho Colatina não substitui os canais oficiais da Prefeitura, e postar aqui não é protocolar uma solicitação. Para urgências e pedidos formais, use os canais oficiais; depois, se quiser, registre aqui para a comunidade acompanhar. As demandas registradas são organizadas e encaminhadas em lotes à Ouvidoria/órgão competente, sem prazo garantido — o histórico fica público na tela de Transparência.</p>
     <p class="objective-closing">No fim, é simples: <strong>a cidade cuidando da cidade</strong>, com demandas organizadas e todo mundo podendo acompanhar.</p>
     <p class="hint author-credit">Criado e mantido por André Nascimento, cidadão de Colatina.</p>
     <div class="objective-actions">
@@ -504,7 +521,7 @@
 <script src="https://unpkg.com/leaflet.heat@0.2.0/dist/leaflet-heat.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
 <script src="assets/config.js?v=20261214-balao-manutencao"></script>
-<script src="assets/app.js?v=20261215-obras-https"></script>
+<script src="assets/app.js?v=20261215-como-trabalha"></script>
 <script>
 (function(){
   // Instalar como aplicativo (PWA) + service worker — 14/12/2026

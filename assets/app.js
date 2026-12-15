@@ -13,7 +13,7 @@ const now = Date.now();
 // Postar no De Olho NÃO é protocolar na prefeitura.
 const CITY_STATUS = {
   deolho:      { label: "Só no De Olho", hint: "Ainda não foi encaminhada à prefeitura." },
-  lote:        { label: "Encaminhada no lote semanal", hint: "Incluída no resumo semanal enviado à Ouvidoria." },
+  lote:        { label: "Encaminhada em lote", hint: "Incluída em um lote enviado à Ouvidoria/órgão competente." },
   protocolada: { label: "Protocolada na prefeitura", hint: "Registrada oficialmente na prefeitura." },
   respondida:  { label: "Respondida pela prefeitura", hint: "A prefeitura respondeu; aguardando a solução." }
 };
@@ -1010,7 +1010,7 @@ function showRegisterSuccess(o){
     <h3>Pronto! Sua demanda está no mapa</h3>
     ${regPhotos[0]?`<img class="success-photo" src="${regPhotos[0].dataUrl}" alt="Foto da sua demanda">`:""}
     <p><strong>${esc(o.title)}</strong><br>📍 ${esc(o.neighborhood)}${o.address?" — "+esc(o.address):""}</p>
-    <p class="hint">Registrado hoje — o contador mede desde o registro. Postar aqui não é protocolar na prefeitura; sua demanda entra no resumo semanal da comunidade.</p>
+    <p class="hint">Registrado hoje — o contador mede desde o registro. Postar aqui não é protocolar na prefeitura; sua demanda entra na organização em lotes da comunidade, sem prazo garantido de encaminhamento.</p>
     <div id="success-map" aria-label="Sua demanda no mapa"></div>
     <div class="success-actions">
       <button type="button" id="success-again" class="primary big success-again">＋ Registrar outro</button>
@@ -1773,7 +1773,7 @@ function renderIdeas(){
   document.querySelectorAll("[data-idea-status]").forEach(s=>s.onchange=()=>setIdeaStatus(s.dataset.ideaStatus,s.value));
 }
 
-// ---------- Resumo semanal para a prefeitura ----------
+// ---------- Resumo para a prefeitura (lotes, sem periodicidade prometida) ----------
 function weeklyPriorities(){
   return visibleOccurrences().filter(o=>!o.example&&o.status==="open"&&o.cityStatus!=="respondida")
     .sort((a,b)=>priorityScore(b)-priorityScore(a)).slice(0,10);
@@ -1781,7 +1781,7 @@ function weeklyPriorities(){
 function weeklySummaryText(){
   const list=weeklyPriorities();
   const today=new Date().toLocaleDateString("pt-BR");
-  const lines=[`DE OLHO COLATINA — Resumo semanal de demandas (${today})`,
+  const lines=[`DE OLHO COLATINA — Resumo de demandas da comunidade (${today})`,
     "A cidade cuidando da cidade. Demandas prioritárias da comunidade, agrupadas para a Ouvidoria.",
     "Postar no De Olho não substitui o protocolo oficial; este resumo organiza a demanda para encaminhamento em lote.",""];
   const byNeighborhood={};
@@ -1793,13 +1793,32 @@ function weeklySummaryText(){
     });
     lines.push("");
   });
-  if(!list.length) lines.push("Nenhuma demanda prioritária em aberto nesta semana.");
+  if(!list.length) lines.push("Nenhuma demanda prioritária em aberto no momento.");
   lines.push(`Total: ${list.length} demanda(s) prioritária(s). Gerado pelo De Olho Colatina.`);
   return lines.join("\n");
 }
+
+// Histórico público de lotes: derivado das demandas reais já marcadas
+// como encaminhadas (forwarded_at). Sem lote enviado, mostra vazio —
+// nunca inventa encaminhamento. Exemplos ficam fora.
+function renderBatchHistory(){
+  const el=$("#batch-history"); if(!el) return;
+  if(dataLoading){ el.innerHTML=`<p class="hint">Carregando o histórico de lotes…</p>`; return; }
+  const byDay={};
+  visibleOccurrences().filter(o=>!o.example&&o.forwardedAt).forEach(o=>{
+    const d=new Date(o.forwardedAt);
+    const key=d.toLocaleDateString("pt-BR");
+    (byDay[key]??={when:o.forwardedAt,count:0}).count++;
+    byDay[key].when=Math.max(byDay[key].when,o.forwardedAt);
+  });
+  const lots=Object.entries(byDay).sort((a,b)=>b[1].when-a[1].when);
+  el.innerHTML=lots.length
+    ? `<ul class="official-list">${lots.map(([day,l])=>`<li><strong>📦 Lote de ${day}</strong><span>${l.count} demanda(s) encaminhada(s) à Ouvidoria/órgão competente.</span></li>`).join("")}</ul>`
+    : `<p class="hint">Nenhum lote encaminhado ainda. Quando o primeiro lote for enviado, ele aparece aqui com data e quantidade de demandas.</p>`;
+}
 const isMaster = () => userRole==="master";
 function renderSummary(){
-  // Resumo semanal de copiar/colar: só o master vê (decisão do Andre
+  // Resumo de copiar/colar: só o master vê (decisão do Andre
   // 14/12/2026). Morador, moderador e visitante nem veem a seção.
   const panel=$("#summary-panel");
   if(panel) panel.hidden=!isMaster();
@@ -1827,7 +1846,7 @@ $("#mark-forwarded").onclick=async()=>{
   if(!isMaster()) return;
   const list=weeklyPriorities().filter(o=>o.cityStatus==="deolho");
   if(!list.length){ alert("Nenhuma demanda nova para marcar: as prioritárias já foram encaminhadas ou protocoladas."); return; }
-  if(!confirm(`Marcar ${list.length} demanda(s) como “Encaminhada no lote semanal”?`)) return;
+  if(!confirm(`Marcar ${list.length} demanda(s) como “Encaminhada em lote”? Isso também registra o lote no histórico público.`)) return;
   if(REMOTE){
     const {error}=await sb.from("occurrences")
       .update({city_status:"lote",forwarded_at:new Date().toISOString()})
@@ -1838,7 +1857,7 @@ $("#mark-forwarded").onclick=async()=>{
     list.forEach(o=>{ o.cityStatus="lote"; o.forwardedAt=Date.now(); });
     save(); renderAll();
   }
-  alert("Pronto: demandas marcadas como encaminhadas no lote semanal.");
+  alert("Pronto: demandas marcadas como encaminhadas em lote e lote registrado no histórico público.");
 };
 
 // ---------- Mapa (pinos / agrupado / calor) e gráfico por bairro ----------
@@ -2395,6 +2414,7 @@ function renderAll(){
   renderAuth();
   renderStaleReminder();
   renderStats();
+  renderBatchHistory();
   const cats=[...new Set([...Object.keys(CATEGORY_ICONS),...visibleOccurrences().map(o=>o.category)])];
   const sel=$("#filter-category"); const cur=sel.value;
   sel.innerHTML=`<option value="">Todas as categorias</option>`+cats.map(c=>`<option ${c===cur?"selected":""}>${esc(c)}</option>`).join("");
