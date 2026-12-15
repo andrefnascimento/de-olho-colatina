@@ -816,3 +816,18 @@ button.card-photo-count{border:none;cursor:pointer;min-height:36px;font:inherit}
   .preview-card{background:#14304a}
   .filters-more>summary{background:#14304a}
 }
+
+
+/* CQ Andre 15/12/2026: carrossel sem branco + avancar p/ prefeitura */
+.photo-gallery-track{gap:0;overscroll-behavior-x:contain}
+.card .photo-gallery-track img{flex:0 0 100%;min-width:0;max-width:100%;display:block;scroll-snap-stop:always}
+#advance-dialog{max-width:min(94vw,560px);max-height:92vh;overflow:auto}
+#advance-dialog .step-label{margin:.8rem 0 .2rem}
+#advance-channels table{width:100%;font-size:.92rem}
+#advance-channels td,#advance-channels th{padding:.45rem .35rem;vertical-align:top}
+#advance-channels a{white-space:normal;font-weight:700}
+#advance-online{margin:.7rem 0}
+#advance-online summary{cursor:pointer;font-weight:800;color:var(--celeste-dark);min-height:44px;display:flex;align-items:center}
+#advance-online-cards{display:grid;gap:.7rem;margin-top:.4rem}
+#advance-protocol-wrap{display:block;margin:.7rem 0;font-weight:600}
+#advance-protocol-wrap input{width:100%;box-sizing:border-box;margin-top:.3rem}

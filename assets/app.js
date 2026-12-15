@@ -1256,16 +1256,56 @@ async function resolveOcc(id){
   }
   o.status="resolved"; o.resolvedAt=Date.now(); save(); renderAll();
 }
-async function advanceCityStatus(id){
+// Avançar situação (CQ Andre 15/12/2026): em vez da janelinha só de
+// protocolo, abre painel com os canais oficiais ali mesmo — clonados
+// da tela Transparência, sem duplicar números/links para manter.
+// A situação só muda ao confirmar, e só se já aconteceu de verdade.
+let advanceTarget=null; // {id,next}
+const ADVANCE_CHANNEL_HINT={
+  "Iluminação pública":"Pelo tipo da demanda, comece pelo WhatsApp de iluminação pública na tabela abaixo.",
+  "Esgoto / água":"Pelo tipo da demanda, comece pelo SANEAR na tabela abaixo."
+};
+function fillAdvanceChannels(){
+  const box=$("#advance-channels"), cards=$("#advance-online-cards");
+  if(!box||box.childElementCount) return; // clona uma vez só
+  const table=document.querySelector(".official table");
+  if(table) box.appendChild(table.cloneNode(true));
+  document.querySelectorAll(".official-grid .official-card").forEach((card,i)=>{
+    if(i<2) cards.appendChild(card.cloneNode(true)); // Colatina Digital + Ouvidoria/Fala.BR
+  });
+}
+function advanceCityStatus(id){
   if(!requireLogin()) return;
   const o=occurrences.find(x=>x.id===id); if(!o) return;
   if(o.example){ alert("Este é um exemplo fictício para mostrar como funciona. Registre uma demanda real para participar!"); return; }
   const order=["deolho","lote","protocolada","respondida"];
   const next=order[order.indexOf(o.cityStatus)+1];
   if(!next) return;
-  if(next==="protocolada"){
-    o.protocol=prompt("Número do protocolo na prefeitura (opcional):",o.protocol||"")||o.protocol;
-  }
+  advanceTarget={id,next};
+  fillAdvanceChannels();
+  $("#advance-target").textContent=o.title+" · "+o.neighborhood;
+  $("#advance-step").innerHTML="De <strong>"+esc(CITY_STATUS[o.cityStatus].label)+"</strong> para <strong>"+
+    esc(CITY_STATUS[next].label)+"</strong> — "+esc(CITY_STATUS[next].hint);
+  $("#advance-honest").textContent="Registrar no De Olho não protocola na prefeitura. "+
+    (next==="lote"?"Só confirme se a demanda já entrou num lote enviado à Ouvidoria/órgão competente."
+    :next==="protocolada"?"Só confirme se o protocolo já foi feito num canal oficial abaixo (ou se saiu do lote). Sem protocolo ainda? Fale com um canal e volte aqui depois."
+    :"Só confirme se a prefeitura/órgão já respondeu de verdade.");
+  $("#advance-channel-hint").textContent=ADVANCE_CHANNEL_HINT[o.category]||
+    "Para protocolar ou cobrar, comece pela Ouvidoria (WhatsApp, telefone ou Fala.BR abaixo).";
+  const wrap=$("#advance-protocol-wrap");
+  wrap.hidden=next!=="protocolada";
+  $("#advance-protocol").value=o.protocol||"";
+  $("#advance-confirm").textContent="Confirmar: marcar como \u201c"+CITY_STATUS[next].label+"\u201d";
+  const dlg=$("#advance-dialog");
+  if(typeof dlg.showModal==="function") dlg.showModal(); else dlg.setAttribute("open","");
+}
+async function confirmAdvanceCityStatus(){
+  if(!advanceTarget) return;
+  const {id,next}=advanceTarget;
+  const o=occurrences.find(x=>x.id===id); if(!o) return;
+  if(next==="protocolada") o.protocol=$("#advance-protocol").value.trim()||o.protocol;
+  advanceTarget=null;
+  $("#advance-dialog").close();
   if(REMOTE){
     const patch={city_status:next,protocol:o.protocol||null,
       reported_to_city_hall:next==="protocolada"||next==="respondida"};
@@ -1281,6 +1321,12 @@ async function advanceCityStatus(id){
   if(next==="respondida") o.respondedAt=Date.now();
   o.cityStatus=next; save(); renderAll();
 }
+
+(function initAdvanceDialog(){
+  const confirmBtn=$("#advance-confirm"), cancelBtn=$("#advance-cancel");
+  if(confirmBtn) confirmBtn.onclick=()=>confirmAdvanceCityStatus();
+  if(cancelBtn) cancelBtn.onclick=()=>{ advanceTarget=null; $("#advance-dialog").close(); };
+})();
 // Autor exclui a própria demanda (14/12/2026): cadastrou errado, apaga
 // e cadastra de novo. O RLS já permite ("autor apaga a sua" em
 // occurrences; apoios e fotos caem junto por on delete cascade; o
@@ -2609,12 +2655,28 @@ function renderAll(){
     const track=g.querySelector(".photo-gallery-track");
     const counter=g.querySelector(".gallery-counter");
     const total=track.children.length;
-    const go=dir=>track.scrollBy({left:dir*track.clientWidth,behavior:"smooth"});
-    g.querySelector(".gallery-prev").onclick=()=>go(-1);
-    g.querySelector(".gallery-next").onclick=()=>go(1);
+    if(!total) return;
+    // CQ Andre 15/12/2026: avançar além da última caía num branco e
+    // travava. Agora é circular (última -> primeira, primeira -> última),
+    // com índice controlado e correção de posição ao parar de rolar:
+    // nenhum slide fantasma, contador sempre coerente.
+    let idx=0, settleTimer=null;
+    const width=()=>Math.max(1,track.clientWidth);
+    const show=i=>{
+      idx=((i%total)+total)%total;
+      counter.textContent=(idx+1)+"/"+total;
+      track.scrollTo({left:idx*width(),behavior:"smooth"});
+    };
+    g.querySelector(".gallery-prev").onclick=()=>show(idx-1);
+    g.querySelector(".gallery-next").onclick=()=>show(idx+1);
     track.addEventListener("scroll",()=>{
-      const i=Math.min(total-1,Math.max(0,Math.round(track.scrollLeft/Math.max(1,track.clientWidth))));
-      counter.textContent=(i+1)+"/"+total;
+      const i=Math.min(total-1,Math.max(0,Math.round(track.scrollLeft/width())));
+      idx=i; counter.textContent=(i+1)+"/"+total;
+      clearTimeout(settleTimer);
+      settleTimer=setTimeout(()=>{ // parou fora de foto (branco/overscroll): encaixa na foto válida
+        const target=Math.min(total-1,Math.max(0,Math.round(track.scrollLeft/width())))*width();
+        if(Math.abs(track.scrollLeft-target)>2) track.scrollTo({left:target,behavior:"smooth"});
+      },140);
     },{passive:true});
   });
   renderHomePreview();
