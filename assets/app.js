@@ -125,17 +125,50 @@ function editedLabel(o){
   const dd=String(d.getDate()).padStart(2,"0"), mm=String(d.getMonth()+1).padStart(2,"0");
   return `✏️ editada em ${dd}/${mm}`;
 }
-// Selo GPS (CQ Andre 15/12/2026): só quando o registro nasceu com
-// GPS de verdade (location_source="gps" gravado no banco). Pino
-// marcado/arrastado no mapa e demandas antigas sem esse campo NÃO
-// ganham selo — presença rápida no card, sem inventar fidelidade.
-const hasGpsSeal = o => !!o && !o.example && o.locationSource==="gps" &&
-  o.lat!=null && o.lng!=null;
+// Selo de presença GPS (CQ Andre 15/12/2026): valida que a pessoa
+// ESTEVE no local (GPS capturado no registro), não só pino intocado.
+// O ponto capturado fica guardado (gps_latitude/gps_longitude): se o
+// pino final foi corrigido perto dele (até GPS_PRESENCE_RADIUS_M), o
+// selo continua com texto honesto de "ponto ajustado"; arrastado pra
+// longe, sem selo — presença falsa não se valida. Pino só de mapa e
+// demanda antiga sem origem gravada NÃO ganham selo.
+const GPS_PRESENCE_RADIUS_M=150;
+function distanceMeters(lat1,lng1,lat2,lng2){
+  if([lat1,lng1,lat2,lng2].some(v=>v==null||!isFinite(v))) return null;
+  const rad=Math.PI/180, dLat=(lat2-lat1)*rad, dLng=(lng2-lng1)*rad;
+  const a=Math.sin(dLat/2)**2+
+    Math.cos(lat1*rad)*Math.cos(lat2*rad)*Math.sin(dLng/2)**2;
+  return 6371000*2*Math.atan2(Math.sqrt(a),Math.sqrt(1-a));
+}
+// Distância entre o pino final e o ponto GPS capturado (null = sem
+// ponto GPS gravado; demanda antiga "gps" nasceu com pino = GPS).
+function gpsAdjustMeters(o){
+  if(!o||o.gpsLat==null||o.gpsLng==null) return null;
+  return distanceMeters(o.lat,o.lng,o.gpsLat,o.gpsLng);
+}
+const hasGpsSeal = o => {
+  if(!o||o.example||o.locationSource!=="gps"||o.lat==null||o.lng==null)
+    return false;
+  const d=gpsAdjustMeters(o);
+  return d==null||d<=GPS_PRESENCE_RADIUS_M;
+};
+const gpsPinAdjusted = o => {
+  const d=gpsAdjustMeters(o);
+  return d!=null&&d>10&&d<=GPS_PRESENCE_RADIUS_M;
+};
+function gpsSealShort(o){
+  if(!hasGpsSeal(o)) return "";
+  return gpsPinAdjusted(o)?"📍 No local (GPS) · ponto ajustado":"📍 GPS no local";
+}
 function gpsBadgeHtml(o){
   if(!hasGpsSeal(o)) return "";
   const acc=o.gpsAccuracy!=null&&isFinite(o.gpsAccuracy)
-    ? ` · ~${Math.max(1,Math.round(o.gpsAccuracy))} m` : "";
-  return `<span class="badge gps" title="Registrada no local, com a localização do aparelho">📍 Local confirmado por GPS${acc}</span>`;
+    ? `~${Math.max(1,Math.round(o.gpsAccuracy))} m` : "";
+  if(gpsPinAdjusted(o)){
+    const d=Math.round(gpsAdjustMeters(o));
+    return `<span class="badge gps" title="Pessoa esteve no local (GPS${acc?` com precisão de ${acc}`:""}); o pino foi corrigido no mapa, a ~${d} m do ponto capturado">📍 Registrado no local (GPS) · ponto ajustado</span>`;
+  }
+  return `<span class="badge gps" title="Registrada no local, com a localização do aparelho">📍 Local confirmado por GPS${acc?` · ${acc}`:""}</span>`;
 }
 // Demanda oculta pela moderação não aparece em lista, mapa, gráfico
 // nem estatística — só no painel de moderação.
@@ -205,6 +238,8 @@ async function fetchRemote(){
       lat:o.latitude, lng:o.longitude,
       locationSource:o.location_source||"",
       gpsAccuracy:o.gps_accuracy!=null?Number(o.gps_accuracy):null,
+      gpsLat:o.gps_latitude!=null?Number(o.gps_latitude):null,
+      gpsLng:o.gps_longitude!=null?Number(o.gps_longitude):null,
       locExact:o.latitude!=null&&o.longitude!=null,
       hidden:!!o.is_hidden, hiddenReason:o.hidden_reason||"", photoPaths };
   });
@@ -293,6 +328,8 @@ function migrateOccurrence(o){
   if (o.respondedAt === undefined) o.respondedAt = null;
   if (o.locationSource === undefined) o.locationSource = "";
   if (o.gpsAccuracy === undefined) o.gpsAccuracy = null;
+  if (o.gpsLat === undefined) o.gpsLat = null;
+  if (o.gpsLng === undefined) o.gpsLng = null;
   return o;
 }
 function load(k,f){ try{ const v=localStorage.getItem(k); return v?JSON.parse(v):f; }catch{ return f; } }
@@ -753,7 +790,7 @@ function attachBairroAutocomplete(input,onPick){
 // A localização é pedida SÓ quando a pessoa toca no botão, é a do problema
 // (não rastreia ninguém) e fica salva como latitude/longitude exatas, para
 // o pino do mapa cair no local certo — não sorteado, não no rio.
-let pickedLocation=null; // {lat,lng,source:"gps"|"mapa",accuracy}
+let pickedLocation=null; // {lat,lng,source:"gps"|"mapa",accuracy,gpsLat,gpsLng} — gpsLat/gpsLng = ponto capturado (presença)
 let pickMap=null, pickMarker=null, gpsBusy=false;
 // kind: "loading" | "success" | "error" | "info" — cor/ícone legíveis na rua.
 function setLocationStatus(msg,kind="info"){
@@ -902,8 +939,29 @@ async function fillAddressFromCoords(lat,lng,overwrite=false){
     }
   }catch{ /* sem internet p/ geocodificar: segue manual */ }
 }
-function setPickedLocation(lat,lng,source,accuracy,fillAddress=true){
-  pickedLocation={lat,lng,source,accuracy};
+function setPickedLocation(lat,lng,source,accuracy,fillAddress=true,gpsPoint=null){
+  // Presença GPS (CQ Andre 15/12/2026): capturou GPS, a pessoa esteve
+  // no local. Corrigir o pino perto do ponto capturado (até
+  // GPS_PRESENCE_RADIUS_M) mantém o selo como "ponto ajustado";
+  // arrastar pra longe tira o selo (source vira "mapa" no envio),
+  // mas o ponto capturado fica guardado aqui: arrastar de volta pra
+  // perto restaura. Limpar o local apaga a presença junto.
+  const prev=pickedLocation;
+  let gpsLat=null,gpsLng=null,gpsAcc=null;
+  if(source==="gps"){
+    gpsLat=gpsPoint?gpsPoint.lat:lat;
+    gpsLng=gpsPoint?gpsPoint.lng:lng;
+    gpsAcc=accuracy;
+  }else if(gpsPoint){
+    gpsLat=gpsPoint.lat; gpsLng=gpsPoint.lng; gpsAcc=accuracy;
+  }else if(prev&&prev.gpsLat!=null){
+    gpsLat=prev.gpsLat; gpsLng=prev.gpsLng; gpsAcc=prev.accuracy;
+  }
+  const adjust=gpsLat!=null?distanceMeters(lat,lng,gpsLat,gpsLng):null;
+  const presence=gpsLat!=null&&adjust!=null&&adjust<=GPS_PRESENCE_RADIUS_M;
+  pickedLocation={lat,lng,
+    source:presence?"gps":"mapa",
+    accuracy:gpsAcc,gpsLat,gpsLng};
   const mapOk=ensurePickMap([lat,lng]);
   if(mapOk){
     if(!pickMarker){
@@ -915,9 +973,15 @@ function setPickedLocation(lat,lng,source,accuracy,fillAddress=true){
   }
   const clear=$("#clear-location"); if(clear) clear.hidden=false;
   setLocationHelp("");
-  setLocationStatus(source==="gps"
-    ? `✅ Localização capturada pelo GPS${accuracy?` (precisão ~${Math.round(accuracy)} m)`:""}.${mapOk?" Confira o pino e arraste se precisar corrigir.":""}`
-    : "✅ Local marcado no mapa. Arraste o pino para ajustar no ponto exato.","success");
+  if(presence&&adjust>10){
+    setLocationStatus(`✅ Você esteve no local (GPS${gpsAcc?`, precisão ~${Math.round(gpsAcc)} m`:""}); pino ajustado a ~${Math.round(adjust)} m do ponto capturado — o selo de presença continua valendo.`,"success");
+  }else if(presence){
+    setLocationStatus(`✅ Localização capturada pelo GPS${gpsAcc?` (precisão ~${Math.round(gpsAcc)} m)`:""}.${mapOk?" Confira o pino e arraste se precisar corrigir — perto daqui, o selo de presença continua.":""}`,"success");
+  }else if(gpsLat!=null){
+    setLocationStatus(`✅ Local marcado no mapa, a ~${Math.round(adjust)} m do ponto onde o GPS foi capturado — longe demais pro selo de presença, então esta demanda fica sem selo.`,"success");
+  }else{
+    setLocationStatus("✅ Local marcado no mapa. Arraste o pino para ajustar no ponto exato.","success");
+  }
   if(fillAddress) fillAddressFromCoords(lat,lng,source==="gps");
   duplicateAcknowledged=false; checkDuplicates(); saveDraft();
 }
@@ -963,7 +1027,7 @@ function requestGps(){
   setLocationHelp("");
   setLocationStatus("📡 Procurando sua localização… se o celular perguntar, toque em Permitir.","loading");
   const done=()=>{ gpsBusy=false; btn.disabled=false;
-    btn.textContent=pickedLocation&&pickedLocation.source==="gps"
+    btn.textContent=pickedLocation&&pickedLocation.gpsLat!=null
       ? "📡 Atualizar minha localização (GPS)" : "📡 Estou no local — usar GPS"; };
   const onOk=pos=>{ done();
     try{ localStorage.setItem(GPS_OK_KEY,"1"); }catch{}
@@ -997,7 +1061,7 @@ $("#use-gps").onclick=()=>{
   if(!("geolocation" in navigator)){ requestGps(); return; }
   // Já autorizou antes neste aparelho (ou já capturou): direto ao GPS,
   // sem telinha. Primeira vez: explica antes de o sistema perguntar.
-  if(gpsJaAutorizado()||(pickedLocation&&pickedLocation.source==="gps")) requestGps();
+  if(gpsJaAutorizado()||(pickedLocation&&pickedLocation.gpsLat!=null)) requestGps();
   else if(!openGpsSheet(false)) requestGps();
 };
 $("#gps-activate").onclick=()=>{ closeGpsSheet(); requestGps(); };
@@ -1085,7 +1149,9 @@ function saveDraft(){
     protocol:f.get("protocol")||"",step:currentStep,
     lat:pickedLocation?pickedLocation.lat:null,lng:pickedLocation?pickedLocation.lng:null,
     locationSource:pickedLocation?pickedLocation.source:null,
-    gpsAccuracy:pickedLocation&&pickedLocation.source==="gps"?pickedLocation.accuracy:null,
+    gpsAccuracy:pickedLocation?pickedLocation.accuracy:null,
+    gpsLat:pickedLocation?pickedLocation.gpsLat:null,
+    gpsLng:pickedLocation?pickedLocation.gpsLng:null,
     photoDataUrls:regPhotos.map(p=>p.dataUrl),ts:Date.now()};
   const hasContent=draft.category||draft.title||draft.neighborhood||draft.address||draft.photoDataUrls.length||draft.lat!=null;
   if(!hasContent){ try{ localStorage.removeItem(LS_DRAFT); }catch(e){} return; }
@@ -1253,10 +1319,16 @@ function restoreDraft(silent){
       regPhotos.forEach(p=>fetch(p.dataUrl).then(r=>r.blob())
         .then(b=>{ p.blob=b; }).catch(()=>{}));
     }
-    if(draft.lat!=null&&draft.lng!=null)
+    if(draft.lat!=null&&draft.lng!=null){
+      // Rascunho antigo com source "gps": o pino salvo era o próprio
+      // ponto GPS. Novo: gpsLat/gpsLng guardam a presença mesmo com
+      // o pino ajustado (ou longe, sem selo até voltar pra perto).
+      const gp=draft.gpsLat!=null&&draft.gpsLng!=null
+        ?{lat:draft.gpsLat,lng:draft.gpsLng}
+        :(draft.locationSource==="gps"?{lat:draft.lat,lng:draft.lng}:null);
       setPickedLocation(draft.lat,draft.lng,
-        draft.locationSource==="gps"?"gps":"mapa",
-        draft.locationSource==="gps"?draft.gpsAccuracy:null,false);
+        gp?"gps":"mapa",gp?draft.gpsAccuracy:null,false,gp);
+    }
     checkDuplicates();
     goToStep(Math.min(3,Math.max(1,draft.step||1)));
   };
@@ -1335,7 +1407,11 @@ $("#occurrence-form").addEventListener("submit",(ev)=>{
     lat:pickedLocation?pickedLocation.lat:null,lng:pickedLocation?pickedLocation.lng:null,
     locationSource:pickedLocation?pickedLocation.source:null,
     gpsAccuracy:pickedLocation&&pickedLocation.source==="gps"&&pickedLocation.accuracy!=null
-      ?Math.round(pickedLocation.accuracy*10)/10:null};
+      ?Math.round(pickedLocation.accuracy*10)/10:null,
+    // Presença só vai pro banco quando o pino final está perto do
+    // ponto capturado; longe, nada de selo (nem coordenadas GPS).
+    gpsLat:pickedLocation&&pickedLocation.source==="gps"?pickedLocation.gpsLat:null,
+    gpsLng:pickedLocation&&pickedLocation.source==="gps"?pickedLocation.gpsLng:null};
   const submitBtn=$("#occurrence-submit");
   submitBtn.disabled=true; submitBtn.textContent="Registrando…";
   const done=()=>{ submitBtn.disabled=false; submitBtn.textContent="Registrar demanda"; };
@@ -1350,14 +1426,24 @@ $("#occurrence-form").addEventListener("submit",(ev)=>{
         latitude:base.lat, longitude:base.lng,
         existing_for:base.existingFor||null,
         location_source:base.locationSource,
-        gps_accuracy:base.gpsAccuracy
+        gps_accuracy:base.gpsAccuracy,
+        gps_latitude:base.gpsLat,
+        gps_longitude:base.gpsLng
       };
       let {data,error}=await sb.from("occurrences").insert(insertRow).select().single();
       // SQL pendente (contador honesto / selo GPS): tira só a coluna
       // que falta e registra mesmo assim — sem selo, nunca travado.
-      for(const col of ["existing_for","location_source","gps_accuracy"]){
+      // Sem as colunas do ponto GPS, pino ajustado NÃO pode ir como
+      // "gps" puro (pareceria ponto intocado): degrada pra "mapa".
+      for(const col of ["existing_for","gps_latitude","gps_longitude","location_source","gps_accuracy"]){
         if(error && new RegExp(col,"i").test(error.message||"")){
           delete insertRow[col];
+          if((col==="gps_latitude"||col==="gps_longitude")&&
+             base.gpsLat!=null&&
+             distanceMeters(base.lat,base.lng,base.gpsLat,base.gpsLng)>10){
+            insertRow.location_source="mapa"; insertRow.gps_accuracy=null;
+            delete insertRow.gps_latitude; delete insertRow.gps_longitude;
+          }
           ({data,error}=await sb.from("occurrences").insert(insertRow).select().single());
         }
       }
@@ -1394,7 +1480,8 @@ $("#occurrence-form").addEventListener("submit",(ev)=>{
     forwardedAt:null,respondedAt:null,status:"open",resolvedAt:null,
     author:user.name,authorEmail:user.email,
     lastConfirmedAt:Date.now(),lat:base.lat,lng:base.lng,locExact:base.lat!=null,
-    locationSource:base.locationSource||"",gpsAccuracy:base.gpsAccuracy});
+    locationSource:base.locationSource||"",gpsAccuracy:base.gpsAccuracy,
+    gpsLat:base.gpsLat,gpsLng:base.gpsLng});
   save(); clearDraft(); duplicateAcknowledged=false; renderAll(); done();
   showRegisterSuccess(base);
 });
@@ -1664,8 +1751,9 @@ function renderEditPhotos(){
 function setEditLocation(lat,lng,manual=false){
   if(!editState) return;
   editState.lat=lat; editState.lng=lng;
-  // Mexeu no pino na mão: o ponto deixa de ser "confirmado por GPS"
-  // e o selo sai ao salvar. Abrir o diálogo não conta como mexer.
+  // Mexeu no pino na mão: perto do ponto GPS capturado (até
+  // GPS_PRESENCE_RADIUS_M) o selo de presença continua como "ponto
+  // ajustado"; longe, sai ao salvar. Abrir o diálogo não é mexer.
   if(manual) editState.locationTouched=true;
   const note=$("#edit-location-note");
   if(lat==null||lng==null){
@@ -1702,6 +1790,11 @@ function openEditOccurrence(id){
     photos:items.map(p=>({path:p.path||null,url:p.url,blob:null,dataUrl:null})),
     originalPaths:(o.photoPaths||[]).slice(),
     lat:(o.lat!=null?o.lat:null), lng:(o.lng!=null?o.lng:null),
+    // Presença GPS: ponto capturado no registro (demanda antiga
+    // "gps" sem coordenadas: o pino original era o próprio GPS).
+    gpsLat:o.gpsLat!=null?o.gpsLat:(o.locationSource==="gps"?o.lat:null),
+    gpsLng:o.gpsLng!=null?o.gpsLng:(o.locationSource==="gps"?o.lng:null),
+    gpsAccuracy:o.gpsAccuracy!=null?o.gpsAccuracy:null,
     locationTouched:false,
     map:null, marker:null};
   editError("");
@@ -1755,13 +1848,25 @@ async function saveEditOccurrence(ev){
   if(!title){ editError("O título não pode ficar vazio — é como o vizinho reconhece a demanda."); form.elements.title.focus(); return; }
   if(!category){ editError("Escolha a categoria da demanda."); return; }
   if(!neighborhood){ editError("O bairro não pode ficar vazio."); form.elements.neighborhood.focus(); return; }
+  // Selo de presença na edição: corrigir o pino perto do ponto GPS
+  // capturado mantém o selo (ajustado); longe ou sem pino, sai.
+  const editAdjust=editState.gpsLat!=null&&editState.lat!=null
+    ?distanceMeters(editState.lat,editState.lng,editState.gpsLat,editState.gpsLng)
+    :null;
+  const keepPresence=editState.locationTouched&&editAdjust!=null&&
+    editAdjust<=GPS_PRESENCE_RADIUS_M;
   const patch={title,category,
     description:String(f.get("description")||"").trim(),
     existing_for:String(f.get("existingFor")||"")||null,
     neighborhood,address:String(f.get("address")||"").trim(),
     latitude:editState.lat,longitude:editState.lng,
     ...(editState.locationTouched
-      ?{location_source:editState.lat!=null?"mapa":null,gps_accuracy:null}:{})};
+      ?(keepPresence
+        ?{location_source:"gps",gps_accuracy:editState.gpsAccuracy,
+          gps_latitude:editState.gpsLat,gps_longitude:editState.gpsLng}
+        :{location_source:editState.lat!=null?"mapa":null,gps_accuracy:null,
+          gps_latitude:null,gps_longitude:null})
+      :{})};
   const btn=$("#edit-save");
   btn.disabled=true; btn.textContent="Salvando…";
   const done=()=>{ btn.disabled=false; btn.textContent="Salvar alterações"; };
@@ -1779,9 +1884,15 @@ async function saveEditOccurrence(ev){
       let res=await sb.from("occurrences").update(updatePatch)
         .eq("id",o.id).select("id");
       // Coluna ainda não criada (SQL pendente): tira só ela e tenta de novo.
-      for(const col of ["existing_for","edited_at","location_source","gps_accuracy"]){
+      for(const col of ["existing_for","edited_at","gps_latitude","gps_longitude","location_source","gps_accuracy"]){
         if(res.error && new RegExp(col,"i").test(res.error.message||"")){
           delete updatePatch[col];
+          // Sem coluna do ponto GPS, pino ajustado não vai como "gps"
+          // puro (pareceria intocado): degrada pra "mapa", sem selo.
+          if((col==="gps_latitude"||col==="gps_longitude")&&keepPresence&&editAdjust>10){
+            updatePatch.location_source="mapa"; updatePatch.gps_accuracy=null;
+            delete updatePatch.gps_latitude; delete updatePatch.gps_longitude;
+          }
           res=await sb.from("occurrences").update(updatePatch)
             .eq("id",o.id).select("id");
         }
@@ -1827,7 +1938,10 @@ async function saveEditOccurrence(ev){
     // Modo local (demonstração): atualiza no aparelho.
     Object.assign(o,patch,{existingFor:patch.existing_for||"",
       ...(editState.locationTouched
-        ?{locationSource:patch.location_source||"",gpsAccuracy:null}:{}),
+        ?{locationSource:patch.location_source||"",
+          gpsAccuracy:patch.gps_accuracy!=null?patch.gps_accuracy:null,
+          gpsLat:patch.gps_latitude!=null?patch.gps_latitude:null,
+          gpsLng:patch.gps_longitude!=null?patch.gps_longitude:null}:{}),
       lat:patch.latitude,lng:patch.longitude,
       locExact:patch.latitude!=null,editedAt:Date.now(),
       photos:editState.photos.map(p=>p.dataUrl||p.url),
@@ -2515,7 +2629,7 @@ function mapPopupHtml(o){
     o.supports>0?`👀 ${o.supports} apoio${o.supports===1?"":"s"}`:""]
     .filter(Boolean).map(esc).join(" · ");
   const extra=[
-    hasGpsSeal(o)?"📍 GPS no local":(!o.locExact?"📍 Local aproximado":""),
+    hasGpsSeal(o)?gpsSealShort(o):(!o.locExact?"📍 Local aproximado":""),
     !resolved&&o.cityStatus&&o.cityStatus!=="deolho"&&CITY_STATUS[o.cityStatus]
       ?CITY_STATUS[o.cityStatus].label:""
   ].filter(Boolean).map(esc).join(" · ");
@@ -2833,7 +2947,7 @@ function renderHomePreview(){
       ${o.photo?`<img src="${esc(o.photo)}" alt="" loading="lazy" decoding="async">`
         :`<span class="preview-art" aria-hidden="true">${categoryIcon(o.category)}</span>`}
       <div class="preview-body">
-        <p class="preview-meta"><span class="badge">${esc(o.category)}</span>${hasGpsSeal(o)?` <span class="badge gps">📍 GPS no local</span>`:""}${o.status==="resolved"?` <span class="badge resolved">Resolvida</span>`:""}</p>
+        <p class="preview-meta"><span class="badge">${esc(o.category)}</span>${hasGpsSeal(o)?` <span class="badge gps">${gpsSealShort(o)}</span>`:""}${o.status==="resolved"?` <span class="badge resolved">Resolvida</span>`:""}</p>
         <h3>${esc(o.title)}</h3>
         <p class="hint"><strong>${esc(o.neighborhood)}</strong> · ${counterLabel(o)} · 👁️ ${supportCountLabel(o)}</p>
         <button type="button" class="preview-open" data-open-occurrence="${esc(o.id)}">Ver demanda</button>
