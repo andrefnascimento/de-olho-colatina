@@ -2481,20 +2481,36 @@ document.querySelectorAll("[data-map-mode]").forEach(btn=>{
     renderMap(lastMapList);
   };
 });
-// Balão compacto do pin: foto (a mesma já comprimida do card, sem baixar
-// original pesado), título, categoria, bairro, dias e apoios. Sem foto,
-// nenhum buraco visual. O botão leva direto ao card completo.
+// Balão enxuto do pin (CQ Andre 15/12/2026): foto pequena, título em
+// até 2 linhas e UMA linha resumida — bairro, tempo e apoios. Nada de
+// repetir a categoria que já está no título nem o contador longo com
+// data (isso fica no card/detalhes). Segunda linha só quando importa:
+// selo GPS, local aproximado ou situação na prefeitura além de "Só no
+// De Olho". Assim o "Ver demanda" cabe sem rolagem no celular.
 function mapPopupHtml(o){
-  const days=counterLabel(o);
-  const supports=o.supports===1?"1 apoio":`${o.supports} apoios`;
+  const d=daysOpen(o);
+  const resolved=o.status==="resolved";
+  const when=resolved
+    ?`✅ Resolvida${o.resolvedAt?` · levou no máximo ${d} dia(s)`:""}`
+    :d===0?"registrada hoje":d===1?"há 1 dia":`há ${d} dias`;
+  // Categoria só aparece se o título ainda não a disser.
+  const norm=s=>String(s||"").toLowerCase();
+  const catInTitle=norm(o.title).includes(norm(o.category));
+  const meta=[catInTitle?"":o.category,o.neighborhood,when,
+    o.supports>0?`👀 ${o.supports} apoio${o.supports===1?"":"s"}`:""]
+    .filter(Boolean).map(esc).join(" · ");
+  const extra=[
+    hasGpsSeal(o)?"📍 GPS no local":(!o.locExact?"📍 Local aproximado":""),
+    !resolved&&o.cityStatus&&o.cityStatus!=="deolho"&&CITY_STATUS[o.cityStatus]
+      ?CITY_STATUS[o.cityStatus].label:""
+  ].filter(Boolean).map(esc).join(" · ");
   return `<div class="map-popup">
     ${o.photo?`<img class="map-popup-photo" src="${esc(o.photo)}" alt="Foto da demanda" loading="lazy" decoding="async" onerror="this.remove()">`:""}
     <div class="map-popup-body">
       ${o.example?`<span class="badge example">EXEMPLO</span>`:""}
       <strong class="map-popup-title">${categoryIcon(o.category)} ${esc(o.title)}</strong>
-      <p>${esc(o.category)} · ${esc(o.neighborhood)}</p>
-      <p>${days} · 👀 ${supports}</p>
-      <p class="map-popup-meta">${hasGpsSeal(o)?"📍 Local confirmado por GPS":o.locExact?"📍 Local exato":"📍 Local aproximado"}${o.status==="open"?` · ${esc(CITY_STATUS[o.cityStatus].label)}`:""}</p>
+      <p class="map-popup-meta${resolved?" is-resolved":""}">${meta}</p>
+      ${extra?`<p class="map-popup-meta">${extra}</p>`:""}
       <button type="button" class="map-popup-open" data-open-occurrence="${esc(o.id)}">Ver demanda</button>
     </div>
   </div>`;
@@ -2615,7 +2631,9 @@ function renderMap(list){
   const signature=pinStyle+"|"+(dataLoading?"loading":"")+
     (dataLoadError?"error":"")+(showingExamples?"examples":"")+"|"+
     points.map(p=>[p.o.id,p.coords[0],p.coords[1],p.o.status,
-      p.o.supports,p.o.photo?"f":"",p.o.title].join(":")).join("|");
+      p.o.supports,p.o.photo?"f":"",p.o.title,p.o.category,
+      p.o.neighborhood,p.o.cityStatus,p.o.locationSource||"",
+      p.o.locExact?"e":"a"].join(":")).join("|");
   const unchanged=signature===lastMapSignature;
   if(!unchanged){
     lastMapSignature=signature;
@@ -2640,7 +2658,7 @@ function renderMap(list){
       // maxHeight inicial já limitado: o primeiro autoPan (antes do
       // ajuste fino do fitDemandPopup) não pode empurrar o pin pra
       // fora do mapa; no mapa expandido o ajuste libera a altura.
-      const popupOptions={maxWidth:250,minWidth:200,maxHeight:240,
+      const popupOptions={maxWidth:240,minWidth:190,maxHeight:220,
         className:"demand-popup",
         autoPan:true,autoPanPaddingTopLeft:[20,48],
         autoPanPaddingBottomRight:[20,16],keepInView:true};
