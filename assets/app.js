@@ -100,6 +100,7 @@ const sb = REMOTE ? window.supabase.createClient(CFG.SUPABASE_URL, CFG.SUPABASE_
 // vazio de verdade — nunca antes da primeira resposta do Supabase.
 let showingExamples=false;
 let dataLoading=REMOTE; // só até a primeira resposta do banco
+let pendingDemandId=new URLSearchParams(location.search).get("demanda"); // link direto ?demanda=id (texto do lote)
 let dataLoadError=false;
 let supportedOnly=false; // filtro "👀 apoios" vindo dos números da home
 let occurrences = REMOTE ? [] : load(LS_OCC, null);
@@ -2244,28 +2245,53 @@ function renderIdeas(){
   document.querySelectorAll("[data-idea-status]").forEach(s=>s.onchange=()=>setIdeaStatus(s.dataset.ideaStatus,s.value));
 }
 
-// ---------- Resumo para a prefeitura (lotes, sem periodicidade prometida) ----------
-function weeklyPriorities(){
-  return visibleOccurrences().filter(o=>!o.example&&o.status==="open"&&o.cityStatus!=="respondida")
-    .sort((a,b)=>priorityScore(b)-priorityScore(a)).slice(0,10);
+// ---------- Lote para a prefeitura (mini-lote do moderador) ----------
+// Só master/moderador vê (Andre 16/12/2026): selecionar as demandas
+// abertas ainda não encaminhadas, copiar o texto pronto pra Ouvidoria
+// e marcar as incluídas de uma vez. Público não muda.
+let batchDeselected = new Set(); // desmarcadas na mão; resto entra
+function batchEligible(){
+  return visibleOccurrences()
+    .filter(o=>!o.example&&o.status==="open"&&o.cityStatus==="deolho")
+    .sort((a,b)=>priorityScore(b)-priorityScore(a));
 }
-function weeklySummaryText(){
-  const list=weeklyPriorities();
+function batchSelected(){
+  return batchEligible().filter(o=>!batchDeselected.has(String(o.id)));
+}
+function demandLink(o){ return canonicalSiteUrl()+"?demanda="+encodeURIComponent(o.id); }
+function mapPointLink(o){
+  const lat=Number(o.lat), lng=Number(o.lng);
+  if(!o.locExact||!Number.isFinite(lat)||!Number.isFinite(lng)) return "";
+  return "https://www.google.com/maps?q="+lat+","+lng;
+}
+function batchText(){
+  const list=batchSelected();
   const today=new Date().toLocaleDateString("pt-BR");
-  const lines=[`DE OLHO COLATINA — Resumo de demandas da comunidade (${today})`,
-    "A cidade cuidando da cidade. Demandas prioritárias da comunidade, agrupadas para a Ouvidoria.",
-    "Postar no De Olho não substitui o protocolo oficial; este resumo organiza a demanda para encaminhamento em lote.",""];
+  const lines=[`DE OLHO COLATINA — Lote de demandas da comunidade (${today})`,
+    "A cidade cuidando da cidade. Demandas registradas por moradores, organizadas por bairro e categoria para encaminhamento à Ouvidoria.",
+    "Registrar no De Olho acompanha com transparência e não substitui o protocolo oficial; este lote organiza as demandas para a Prefeitura registrar e responder pelos canais oficiais.",""];
   const byNeighborhood={};
-  list.forEach(o=>{ (byNeighborhood[o.neighborhood]??=[]).push(o); });
-  Object.entries(byNeighborhood).forEach(([nb,items])=>{
+  list.forEach(o=>{ (byNeighborhood[o.neighborhood]??={})[o.category]??=[];
+    byNeighborhood[o.neighborhood][o.category].push(o); });
+  Object.entries(byNeighborhood).forEach(([nb,cats])=>{
     lines.push(`BAIRRO: ${nb}`);
-    items.forEach(o=>{
-      lines.push(`- [${o.category}] ${o.title}${o.address?" — "+o.address:""} | ${counterLabel(o)} | ${o.supports} morador(es) confirmaram (“eu também vi”)${o.resolvedSignals?` | ${o.resolvedSignals} morador(es) sinalizaram que viram resolvido (aguardando confirmação)`:""} | situação: ${CITY_STATUS[o.cityStatus].label}${o.protocol?" | protocolo "+o.protocol:""}`);
+    Object.entries(cats).forEach(([cat,items])=>{
+      lines.push(`  ${cat}:`);
+      items.forEach(o=>{
+        const d=daysOpen(o);
+        const counter=d===0?"registrado hoje":d===1?"há 1 dia":`há ${d} dias`;
+        lines.push(`  - ${o.title}`);
+        lines.push(`    Contador: ${counter} (registrado em ${fmtDate(o.createdAt)}) · Apoios: ${o.supports} morador(es) confirmaram (“eu também vi”)`);
+        lines.push(`    Endereço/referência: ${o.address&&o.address.trim()?o.address.trim():"sem endereço escrito — ver ponto no mapa"}`);
+        const mp=mapPointLink(o);
+        if(mp) lines.push(`    Ponto no mapa: ${mp}`);
+        lines.push(`    Demanda no De Olho: ${demandLink(o)}`);
+      });
     });
     lines.push("");
   });
-  if(!list.length) lines.push("Nenhuma demanda prioritária em aberto no momento.");
-  lines.push(`Total: ${list.length} demanda(s) prioritária(s). Gerado pelo De Olho Colatina.`);
+  if(!list.length) lines.push("Nenhuma demanda selecionada para este lote.","");
+  lines.push(`Total: ${list.length} demanda(s) neste lote. Gerado pelo De Olho Colatina — projeto piloto da comunidade, sem prazo garantido de resposta ou solução.`);
   return lines.join("\n");
 }
 
@@ -2288,47 +2314,67 @@ function renderBatchHistory(){
     : `<p class="hint">Nenhum lote encaminhado ainda. Quando o primeiro lote for enviado, ele aparece aqui com data e quantidade de demandas.</p>`;
 }
 const isMaster = () => userRole==="master";
+function batchFeedback(msg){
+  const el=$("#batch-feedback"); if(el) el.textContent=msg;
+}
 function renderSummary(){
-  // Resumo de copiar/colar: só o master vê (decisão do Andre
-  // 14/12/2026). Morador, moderador e visitante nem veem a seção.
+  // Lote de copiar/colar: só master/moderador vê. Morador e visitante
+  // nem veem a seção; o público segue igual.
   const panel=$("#summary-panel");
-  if(panel) panel.hidden=!isMaster();
-  if(!isMaster()){
+  if(panel) panel.hidden=!isModerator();
+  if(!isModerator()){
     const ta=$("#weekly-summary"); if(ta) ta.value="";
     const sl=$("#summary-list"); if(sl) sl.innerHTML="";
     return;
   }
-  $("#weekly-summary").value=weeklySummaryText();
-  const list=weeklyPriorities();
+  const list=batchEligible();
+  // Limpa desmarcações de demandas que saíram da fila (encaminhadas etc.)
+  const ids=new Set(list.map(o=>String(o.id)));
+  batchDeselected=new Set([...batchDeselected].filter(id=>ids.has(id)));
+  $("#weekly-summary").value=batchText();
   $("#summary-list").innerHTML=list.length?list.map(o=>`
-    <p>• <strong>${esc(o.title)}</strong> — ${esc(o.neighborhood)} · ${esc(o.category)}
-    · ${counterLabel(o)} · ${o.supports} apoio(s)
-    · <span class="badge city-${o.cityStatus}">${CITY_STATUS[o.cityStatus].label}</span></p>`).join("")
-    :`<p class="hint">Nenhuma demanda prioritária em aberto.</p>`;
+    <label class="batch-row">
+      <input type="checkbox" data-batch-pick="${esc(o.id)}" ${batchDeselected.has(String(o.id))?"":"checked"}>
+      <span><strong>${esc(o.title)}</strong> — ${esc(o.neighborhood)} · ${esc(o.category)}
+      · ${counterLabel(o)} · ${o.supports} apoio(s)${o.address&&o.address.trim()?"":" · 📍 sem endereço escrito"}</span>
+    </label>`).join("")
+    :`<p class="hint">Nenhuma demanda em aberto aguardando encaminhamento. 🎉</p>`;
+  document.querySelectorAll("[data-batch-pick]").forEach(cb=>cb.onchange=()=>{
+    if(cb.checked) batchDeselected.delete(cb.dataset.batchPick);
+    else batchDeselected.add(cb.dataset.batchPick);
+    $("#weekly-summary").value=batchText();
+    batchFeedback(`${batchSelected().length} demanda(s) selecionada(s) para o lote.`);
+  });
 }
 $("#copy-summary").onclick=async()=>{
-  if(!isMaster()) return;
+  if(!isModerator()) return;
+  const btn=$("#copy-summary"), label=btn.textContent;
   const text=$("#weekly-summary").value;
-  try{ await navigator.clipboard.writeText(text); alert("Resumo copiado! É só colar no WhatsApp/e-mail da Ouvidoria."); }
-  catch{ $("#weekly-summary").select(); document.execCommand("copy"); alert("Resumo copiado!"); }
+  try{ await navigator.clipboard.writeText(text); }
+  catch{ $("#weekly-summary").select(); document.execCommand("copy"); }
+  btn.textContent="✓ Lote copiado!";
+  batchFeedback("✓ Lote copiado — é só colar no WhatsApp/e-mail da Ouvidoria. Depois de enviar, marque as selecionadas como encaminhadas.");
+  setTimeout(()=>{ btn.textContent=label; },2600);
 };
-$("#print-summary").onclick=()=>{ if(isMaster()) window.print(); };
+$("#print-summary").onclick=()=>{ if(isModerator()) window.print(); };
 $("#mark-forwarded").onclick=async()=>{
-  if(!isMaster()) return;
-  const list=weeklyPriorities().filter(o=>o.cityStatus==="deolho");
-  if(!list.length){ alert("Nenhuma demanda nova para marcar: as prioritárias já foram encaminhadas ou protocoladas."); return; }
-  if(!confirm(`Marcar ${list.length} demanda(s) como “Encaminhada em lote”? Isso também registra o lote no histórico público.`)) return;
+  if(!isModerator()) return;
+  const list=batchSelected();
+  if(!list.length){ batchFeedback("Nenhuma demanda selecionada para marcar."); return; }
+  if(!confirm(`Marcar ${list.length} demanda(s) selecionada(s) como “Encaminhada em lote”? Isso registra o lote no histórico público. Se marcar por engano, o botão “Corrigir situação” no card desfaz.`)) return;
   if(REMOTE){
     const {error}=await sb.from("occurrences")
       .update({city_status:"lote",forwarded_at:new Date().toISOString()})
       .in("id",list.map(o=>o.id));
     if(remoteError(error,"Não consegui marcar o lote")) return;
+    batchDeselected.clear();
     await fetchRemote();
   } else {
     list.forEach(o=>{ o.cityStatus="lote"; o.forwardedAt=Date.now(); });
+    batchDeselected.clear();
     save(); renderAll();
   }
-  alert("Pronto: demandas marcadas como encaminhadas em lote e lote registrado no histórico público.");
+  batchFeedback(`✓ ${list.length} demanda(s) marcada(s) como encaminhada(s) em lote e lote registrado no histórico público.`);
 };
 
 // ---------- Mapa (pinos / agrupado / calor) e gráfico por bairro ----------
@@ -3097,6 +3143,11 @@ function renderAll(){
     },{passive:true});
   });
   renderHomePreview();
+  if(pendingDemandId&&!dataLoading){
+    const target=occurrences.find(o=>String(o.id)===pendingDemandId&&!o.hidden);
+    if(target){ const id=pendingDemandId; pendingDemandId=null; openOccurrenceFromMap(id); }
+    else if(!REMOTE||occurrences.length) pendingDemandId=null;
+  }
   renderMap(list);
   renderNeighborhoodChart();
   renderIdeas();
@@ -3351,7 +3402,13 @@ function renderModeration(){
     filter==="todas" ? true :
     filter==="ocultas" ? o.hidden :
     filter==="visiveis" ? !o.hidden :
-    filter==="abertas" ? o.status==="open" : true);
+    filter==="abertas" ? o.status==="open" :
+    filter==="antigas" ? o.status==="open"&&!o.hidden :
+    filter==="com-apoio" ? o.status==="open"&&!o.hidden&&o.supports>0 :
+    filter==="sem-endereco" ? o.status==="open"&&!o.hidden&&!(o.address&&o.address.trim()) : true);
+  if(filter==="antigas") list.sort((a,b)=>a.createdAt-b.createdAt);
+  if(filter==="com-apoio") list.sort((a,b)=>b.supports-a.supports||a.createdAt-b.createdAt);
+  if(filter==="sem-endereco") list.sort((a,b)=>a.createdAt-b.createdAt);
   document.getElementById("mod-list").innerHTML=list.length?list.map(o=>`
     <article class="card mod-card ${o.hidden?"is-hidden-card":""}">
       ${o.photo?`<img src="${o.photo}" alt="Foto da demanda">`:""}

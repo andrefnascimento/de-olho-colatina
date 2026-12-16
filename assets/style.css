@@ -841,3 +841,9 @@ button.card-photo-count{border:none;cursor:pointer;min-height:36px;font:inherit}
    Azul-celeste, nunca verde (verde e so resolvida de verdade). */
 .badge.gps{background:#e8f5fd;color:var(--celeste-dark);white-space:nowrap}
 @media(prefers-color-scheme:dark){.badge.gps{background:#123a56;color:#bfe3f7}}
+
+/* Mini-lote do moderador (16/12/2026): selecao com toque grande. */
+.batch-row{display:flex;gap:.6rem;align-items:flex-start;padding:.55rem 0;border-bottom:1px solid var(--border);cursor:pointer}
+.batch-row input[type=checkbox]{width:22px;height:22px;flex:0 0 auto;margin-top:.1rem;accent-color:var(--rosa)}
+.batch-row span{flex:1;min-width:0;overflow-wrap:anywhere}
+#batch-feedback{font-weight:700}
