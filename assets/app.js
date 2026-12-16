@@ -1266,7 +1266,7 @@ function showRegisterSuccess(o){
   successPending=true;
   const form=$("#occurrence-form"); form.hidden=true;
   const box=$("#register-success"); box.hidden=false;
-  const shareText=`Registrei um problema no meu bairro no De Olho Colatina: ${o.title} (${o.neighborhood}). Apoia aí com “Eu também vi”: ${canonicalSiteUrl()}`;
+  const shareText=demandShareText(o,{justRegistered:true});
   box.innerHTML=`
     <p class="success-emoji" aria-hidden="true">🎉</p>
     <h3>Pronto! Sua demanda está no mapa</h3>
@@ -1278,6 +1278,7 @@ function showRegisterSuccess(o){
       <button type="button" id="success-again" class="primary big success-again">＋ Registrar outro</button>
       <a class="big whatsapp-btn" target="_blank" rel="noopener"
         href="https://wa.me/?text=${encodeURIComponent(shareText)}">💬 Compartilhar no WhatsApp</a>
+      ${navigator.share?`<button type="button" id="success-share-native">↗ Compartilhar…</button>`:""}
       <button type="button" id="success-map-btn">🗺️ Ver no mapa</button>
       <button type="button" id="success-details">Adicionar detalhes</button>
     </div>`;
@@ -1290,6 +1291,8 @@ function showRegisterSuccess(o){
     L.marker(center).addTo(sm).bindPopup(esc(o.title)).openPopup();
     setTimeout(()=>sm.invalidateSize(),80);
   }
+  const nativeBtn=$("#success-share-native");
+  if(nativeBtn) nativeBtn.onclick=()=>shareDemandNative(o);
   $("#success-map-btn").onclick=()=>showScreen("mapa");
   $("#success-details").onclick=()=>showScreen("demandas");
   $("#success-again").onclick=resetRegisterForm;
@@ -1466,11 +1469,17 @@ $("#occurrence-form").addEventListener("submit",(ev)=>{
       if(photosFailed) alert(photosFailed+" foto(s) não subiram, mas a demanda foi registrada. Dá para excluir e registrar de novo se a foto for essencial.");
       clearDraft(); duplicateAcknowledged=false;
       await fetchRemote(); done();
+      // O compartilhar do sucesso precisa do id real pra mandar o
+      // link direto desta demanda, não o link geral do site.
+      base.id=data.id;
+      base.createdAt=Date.parse(data.created_at)||Date.now();
+      base.status="open";
       showRegisterSuccess(base);
     })();
     return;
   }
-  occurrences.unshift({id:"o"+Date.now(),example:false,category:base.category,title:base.title,
+  base.id="o"+Date.now(); base.createdAt=Date.now(); base.status="open";
+  occurrences.unshift({id:base.id,example:false,category:base.category,title:base.title,
     description:base.description,neighborhood:base.neighborhood,address:base.address,
     photo:regPhotos[0]?regPhotos[0].dataUrl:null,
     photos:regPhotos.map(p=>p.dataUrl),
@@ -2259,6 +2268,47 @@ function batchSelected(){
   return batchEligible().filter(o=>!batchDeselected.has(String(o.id)));
 }
 function demandLink(o){ return canonicalSiteUrl()+"?demanda="+encodeURIComponent(o.id); }
+// Compartilhar demanda específica (Andre 16/12/2026, passeando com o
+// Heitor): o link cai no card certo (?demanda=id), com frase curta —
+// título, bairro e contador — pra quem vê o problema todo dia no
+// bairro reforçar com "Eu também vi". Sem promessa de prazo.
+function demandShareText(o,opts={}){
+  const {includeLink=true,justRegistered=false}=opts;
+  const d=daysOpen(o);
+  const counter=d===0?"registrado hoje"
+    :d===1?"registrado há 1 dia":`registrado há ${d} dias`;
+  let text;
+  if(o.status==="resolved"){
+    text=`✅ Boa notícia: ${o.title} — ${o.neighborhood} foi resolvida${o.resolvedAt?`, levando no máximo ${d} dia(s) desde o registro`:""} no De Olho Colatina 👁️ A cidade cuidando da cidade. Veja aqui:`;
+  }else if(justRegistered||isOwnOccurrence(o)){
+    // Voz de quem registrou (refino do Andre 16/12/2026): quem recebe
+    // entende onde foi registrado, há quanto tempo e por quê.
+    text=`Eu já fiz meu registro pra monitoramento 👁️ ${o.title} — ${o.neighborhood}, ${counter} no De Olho Colatina. Se você também vê esse problema, reforça aqui:`;
+  }else{
+    text=`Registro pra monitoramento 👁️ ${o.title} — ${o.neighborhood}, ${counter} no De Olho Colatina. Se você também vê esse problema, reforça aqui:`;
+  }
+  return includeLink?text+" "+demandLink(o):text;
+}
+function shareDemandWhatsApp(o){
+  window.open("https://wa.me/?text="+encodeURIComponent(demandShareText(o)),"_blank","noopener");
+}
+async function shareDemandNative(o){
+  try{
+    await navigator.share({title:"De Olho Colatina",
+      text:demandShareText(o,{includeLink:false}),url:demandLink(o)});
+  }catch(e){
+    // Cancelar a folha de compartilhar não é erro; qualquer outra
+    // falha cai no WhatsApp, que é o caminho principal do bairro.
+    if(e&&e.name!=="AbortError") shareDemandWhatsApp(o);
+  }
+}
+function shareRowHtml(o){
+  if(o.example) return ""; // exemplo fictício não se compartilha
+  return `<div class="share-row">
+    <button type="button" class="share-btn share-whats" data-share-whats="${esc(o.id)}">💬 Compartilhar no WhatsApp</button>
+    ${navigator.share?`<button type="button" class="share-btn" data-share-native="${esc(o.id)}">↗ Compartilhar…</button>`:""}
+  </div>`;
+}
 function mapPointLink(o){
   const lat=Number(o.lat), lng=Number(o.lng);
   if(!o.locExact||!Number.isFinite(lat)||!Number.isFinite(lng)) return "";
@@ -2648,6 +2698,18 @@ document.addEventListener("click",ev=>{
   if(!btn) return;
   ev.preventDefault();
   openOccurrenceFromMap(btn.dataset.openOccurrence);
+});
+// Compartilhar demanda específica do card: delegação, porque o card
+// é re-renderizado e o bloco de apoio troca sozinho no apoio leve.
+document.addEventListener("click",ev=>{
+  const whats=ev.target.closest("[data-share-whats]");
+  const nat=ev.target.closest("[data-share-native]");
+  const btn=whats||nat;
+  if(!btn) return;
+  const id=btn.dataset.shareWhats||btn.dataset.shareNative;
+  const o=occurrences.find(x=>String(x.id)===String(id));
+  if(!o) return;
+  if(whats) shareDemandWhatsApp(o); else shareDemandNative(o);
 });
 document.querySelectorAll("[data-map-mode]").forEach(btn=>{
   btn.onclick=()=>{
@@ -3057,6 +3119,7 @@ function renderAll(){
       <p class="days">${counterLabel(o)}</p>
       ${o.status==="open"&&o.resolvedSignals?`<p class="signal-note">👀 ${o.resolvedSignals} morador(es) sinalizaram que viram resolvido — demanda ainda em aberto, aguardando confirmação do autor ou da moderação.</p>`:""}
       <div data-support-wrap="${esc(o.id)}">${supportBlockHtml(o)}</div>
+      ${shareRowHtml(o)}
       <details><summary>Ver detalhes</summary>
       ${(o.photos||[]).length>1?`<div class="photo-gallery" data-gallery>
         <div class="photo-gallery-track">${o.photos.map((src,i)=>`<img src="${esc(src)}" alt="Foto ${i+1} de ${o.photos.length} da demanda" loading="lazy" decoding="async">`).join("")}</div>
