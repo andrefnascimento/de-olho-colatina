@@ -2277,15 +2277,20 @@ function demandShareText(o,opts={}){
   const d=daysOpen(o);
   const counter=d===0?"registrado hoje"
     :d===1?"registrado há 1 dia":`registrado há ${d} dias`;
+  // Título automático já traz o bairro ("Limpeza / lixo — Vista do
+  // Sol"): não repetir (CQ Andre 16/12/2026, screenshot no grupo).
+  const nb=(o.neighborhood||"").trim();
+  const place=nb&&!(o.title||"").toLowerCase().includes(nb.toLowerCase())
+    ?` — ${nb}`:"";
   let text;
   if(o.status==="resolved"){
-    text=`✅ Boa notícia: ${o.title} — ${o.neighborhood} foi resolvida${o.resolvedAt?`, levando no máximo ${d} dia(s) desde o registro`:""} no De Olho Colatina 👁️ A cidade cuidando da cidade. Veja aqui:`;
+    text=`✅ Boa notícia: ${o.title}${place} foi resolvida${o.resolvedAt?`, levando no máximo ${d} dia(s) desde o registro`:""} no De Olho Colatina 👁️ A cidade cuidando da cidade. Veja aqui:`;
   }else if(justRegistered||isOwnOccurrence(o)){
     // Voz de quem registrou (refino do Andre 16/12/2026): quem recebe
     // entende onde foi registrado, há quanto tempo e por quê.
-    text=`Eu já fiz meu registro pra monitoramento 👁️ ${o.title} — ${o.neighborhood}, ${counter} no De Olho Colatina. Se você também vê esse problema, reforça aqui:`;
+    text=`Eu já fiz meu registro pra monitoramento 👁️ ${o.title}${place}, ${counter} no De Olho Colatina. Se você também vê esse problema, reforça aqui:`;
   }else{
-    text=`Registro pra monitoramento 👁️ ${o.title} — ${o.neighborhood}, ${counter} no De Olho Colatina. Se você também vê esse problema, reforça aqui:`;
+    text=`Registro pra monitoramento 👁️ ${o.title}${place}, ${counter} no De Olho Colatina. Se você também vê esse problema, reforça aqui:`;
   }
   return includeLink?text+" "+demandLink(o):text;
 }
