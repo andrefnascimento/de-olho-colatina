@@ -2976,9 +2976,11 @@ function renderCategoryLegend(){
   }</div>`;
 }
 function renderNeighborhoodChart(){
-  const category=$("#filter-category").value;
+  // Mesmo vazamento do mapa (CQ Andre 16/12/2026): o gráfico por
+  // bairro é da cidade toda, não herda o filtro de categoria da
+  // aba Demandas.
   const by={};
-  visibleOccurrences().filter(o=>!category||o.category===category).forEach(o=>{
+  visibleOccurrences().forEach(o=>{
     by[o.neighborhood]=by[o.neighborhood]||{open:0,resolved:0,total:0};
     by[o.neighborhood].total++;
     by[o.neighborhood][o.status==="resolved"?"resolved":"open"]++;
@@ -2991,7 +2993,7 @@ function renderNeighborhoodChart(){
     return;
   }
   if(!rows.length){
-    box.innerHTML=`<p class="hint">Ainda não há demandas registradas${category?" nesta categoria":""}. Conforme a cidade for registrando, o gráfico mostra de relance quais bairros mais precisam de atenção — e quais já estão sendo resolvidos.</p>`;
+    box.innerHTML=`<p class="hint">Ainda não há demandas registradas. Conforme a cidade for registrando, o gráfico mostra de relance quais bairros mais precisam de atenção — e quais já estão sendo resolvidos.</p>`;
     return;
   }
   const max=Math.max(...rows.map(([,v])=>v.total));
@@ -3216,7 +3218,11 @@ function renderAll(){
     if(target){ const id=pendingDemandId; pendingDemandId=null; openOccurrenceFromMap(id); }
     else if(!REMOTE||occurrences.length) pendingDemandId=null;
   }
-  renderMap(list);
+  // CQ Andre 16/12/2026: filtro da aba Demandas (Minhas, status,
+  // categoria, só com apoio) vale só na lista de Demandas. O mapa —
+  // no Início e na aba Mapa — mostra sempre todas as demandas
+  // visíveis; voltar pra Demandas respeita a escolha, sem vazar.
+  renderMap(visibleOccurrences());
   renderNeighborhoodChart();
   renderIdeas();
   renderSummary();
