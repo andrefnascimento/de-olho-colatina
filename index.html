@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
-<script>/* Recarregar abre no topo da Inicio (CQ Andre 15/12/2026): sem o navegador restaurar a rolagem antiga (mapa/fim da aba) nem pular com o carregamento. Link direto intencional (?registrar, retorno de login) e respeitado. */(function(){try{if("scrollRestoration" in history)history.scrollRestoration="manual";var q=location.search,h=location.hash;var intentional=/[?&]registrar\b/.test(q)||h==="#registrar"||/[#&?](access_token|error|error_description|code)=/.test(q+h);try{intentional=intentional||!!sessionStorage.getItem("deolho.afterLoginScreen")||sessionStorage.getItem("deolho.publishAfterLogin")==="1";}catch(e){}window.__deOlhoIntentionalEntry=intentional;if(!intentional)window.scrollTo(0,0);}catch(e){}})();</script>
+<script>/* Recarregar abre no topo da Inicio (CQ Andre 15/12/2026): sem o navegador restaurar a rolagem antiga (mapa/fim da aba) nem pular com o carregamento. Link direto intencional (?registrar, retorno de login) e respeitado. */(function(){try{if("scrollRestoration" in history)history.scrollRestoration="manual";var q=location.search,h=location.hash;var intentional=/[?&](registrar|demanda=)/.test(q)||h==="#registrar"||/[#&?](access_token|error|error_description|code)=/.test(q+h);try{intentional=intentional||!!sessionStorage.getItem("deolho.afterLoginScreen")||sessionStorage.getItem("deolho.publishAfterLogin")==="1";}catch(e){}window.__deOlhoIntentionalEntry=intentional;if(!intentional)window.scrollTo(0,0);}catch(e){}})();</script>
 <title>De Olho Colatina — A cidade cuidando da cidade</title>
 <meta name="description" content="Moradores de Colatina/ES registram demandas de manutenção urbana com foto, localização e contador de dias desde o registro.">
 <meta property="og:type" content="website">
@@ -27,7 +27,7 @@
 <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css">
 <link rel="stylesheet" href="https://unpkg.com/leaflet.markercluster@1.5.3/dist/MarkerCluster.css">
 <link rel="stylesheet" href="https://unpkg.com/leaflet.markercluster@1.5.3/dist/MarkerCluster.Default.css">
-<link rel="stylesheet" href="assets/style.css?v=20261217-lote-respirado">
+<link rel="stylesheet" href="assets/style.css?v=20261217-link-demanda">
 </head>
 <body>
 <div class="tricolor" aria-hidden="true"><span></span><span></span><span></span></div>
@@ -556,7 +556,7 @@
 <script src="https://unpkg.com/leaflet.heat@0.2.0/dist/leaflet-heat.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
 <script src="assets/config.js?v=20261214-balao-manutencao"></script>
-<script src="assets/app.js?v=20261217-lote-respirado"></script>
+<script src="assets/app.js?v=20261217-link-demanda"></script>
 <script>
 (function(){
   // Instalar como aplicativo (PWA) + service worker — 14/12/2026

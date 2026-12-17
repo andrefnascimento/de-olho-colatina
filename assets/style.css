@@ -666,6 +666,8 @@ body.map-expanded-lock{overflow:hidden}
   .map-popup-photo{height:52px}
 }
 .map-popup-open:active{transform:scale(.98)}
+/* Link direto pousa no topo do card, sem ficar atrás do topo fixo */
+.card{scroll-margin-top:88px}
 .card.is-highlighted{outline:3px solid var(--rosa);outline-offset:2px;
   box-shadow:0 0 0 6px rgba(231,84,128,.18),var(--shadow)}
 .card:focus{outline:none}

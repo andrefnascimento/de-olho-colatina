@@ -101,6 +101,36 @@ const sb = REMOTE ? window.supabase.createClient(CFG.SUPABASE_URL, CFG.SUPABASE_
 let showingExamples=false;
 let dataLoading=REMOTE; // só até a primeira resposta do banco
 let pendingDemandId=new URLSearchParams(location.search).get("demanda"); // link direto ?demanda=id (texto do lote)
+// Link direto (CQ Andre 17/12/2026): abrir o card uma vez só não basta.
+// Login (getSession/onAuthStateChange) e a chegada dos dados re-renderizam
+// a lista DEPOIS da abertura e fechavam os detalhes, apagavam o destaque e
+// deslocavam a rolagem — a pessoa caía "no card e ficava assim apenas".
+// Por isso o alvo fica ativo por alguns segundos e é reaplicado a cada
+// render, até a pessoa navegar/rolar por conta própria.
+let directDemandId=pendingDemandId;
+let directDemandUserMoved=false;
+let directDemandTimersFor=null;
+let applyingDirectDemand=false;
+let highlightedDemandId=null;
+// Detalhes abertos sobrevivem a re-render (login, dados, apoio etc.).
+const openDetailsIds=new Set();
+document.addEventListener("toggle",ev=>{
+  const d=ev.target;
+  if(!d||d.tagName!=="DETAILS") return;
+  const card=d.closest&&d.closest("[data-occurrence-card]");
+  if(!card) return;
+  const id=card.dataset.occurrenceCard;
+  if(d.open) openDetailsIds.add(id);
+  else{ openDetailsIds.delete(id);
+    if(id===directDemandId) directDemandUserMoved=true; }
+},true);
+["wheel","touchmove"].forEach(evt=>window.addEventListener(evt,()=>{
+  if(directDemandId) directDemandUserMoved=true;
+},{passive:true}));
+window.addEventListener("keydown",ev=>{
+  if(directDemandId&&["ArrowDown","ArrowUp","PageDown","PageUp","Home","End"," "].includes(ev.key))
+    directDemandUserMoved=true;
+});
 let dataLoadError=false;
 let supportedOnly=false; // filtro "👀 apoios" vindo dos números da home
 let occurrences = REMOTE ? [] : load(LS_OCC, null);
@@ -393,7 +423,8 @@ function restoreAfterLogin(){
     showFormError("Pronto, você entrou! Seu rascunho está intacto — toque em “Registrar demanda” para publicar.","ok");
     return;
   }
-  if(dest && dest!=="inicio" && user) showScreen(dest,{scroll:"instant"});
+  // Link direto de demanda tem prioridade sobre a tela de retorno do login.
+  if(dest && dest!=="inicio" && user && !directDemandId) showScreen(dest,{scroll:"instant"});
   let pendingReport=null;
   try{ pendingReport=sessionStorage.getItem("deolho.pendingReport");
     sessionStorage.removeItem("deolho.pendingReport"); }catch(e){}
@@ -590,7 +621,11 @@ function showScreen(name,options={}){
   if(name==="moderacao"&&isModerator()) fetchModerationData();
 }
 document.querySelectorAll("[data-screen-nav]").forEach(btn=>{
-  btn.onclick=()=>showScreen(btn.dataset.screenNav);
+  btn.onclick=()=>{
+    // Navegou por conta própria: o link direto não puxa a pessoa de volta.
+    if(btn.dataset.screenNav!=="demandas"){ directDemandId=null; pendingDemandId=null; }
+    showScreen(btn.dataset.screenNav);
+  };
 });
 
 $("#google-login").onclick=googleLogin;
@@ -2694,7 +2729,8 @@ function findOccurrenceCard(id){
   return [...document.querySelectorAll("[data-occurrence-card]")]
     .find(card=>card.dataset.occurrenceCard===String(id))||null;
 }
-function openOccurrenceFromMap(id){
+function openOccurrenceFromMap(id,opts={}){
+  const direct=!!opts.direct;
   if(mapExpanded) setMapExpanded(false);
   if(map) map.closePopup();
   let card=findOccurrenceCard(id);
@@ -2707,19 +2743,56 @@ function openOccurrenceFromMap(id){
     renderAll();
     card=findOccurrenceCard(id);
   }
-  if(!card) return;
+  if(!card) return false;
   showScreen("demandas",{scroll:false});
+  openDetailsIds.add(String(id));
   const details=card.querySelector("details");
   if(details) details.open=true;
+  highlightedDemandId=String(id);
   document.querySelectorAll(".card.is-highlighted")
     .forEach(el=>el.classList.remove("is-highlighted"));
   card.classList.add("is-highlighted");
   const reduceMotion=window.matchMedia("(prefers-reduced-motion: reduce)").matches;
-  setTimeout(()=>{
-    card.scrollIntoView({behavior:reduceMotion?"auto":"smooth",block:"center"});
+  // Topo do card (foto, contador e "Eu também vi" visíveis), não o centro
+  // de um card alto expandido. Link direto pousa instantâneo, sem rolagem
+  // longa atravessando a lista.
+  const scrollToCard=()=>{
+    const c=findOccurrenceCard(id);
+    if(!c||currentScreen!=="demandas") return;
+    const d=c.querySelector("details"); if(d) d.open=true;
+    c.classList.add("is-highlighted");
+    c.scrollIntoView({behavior:(direct||reduceMotion)?"auto":"smooth",block:"start"});
+  };
+  if(direct){
+    scrollToCard();
     card.focus({preventScroll:true});
-  },90);
-  setTimeout(()=>card.classList.remove("is-highlighted"),2600);
+    // Reaplica a rolagem enquanto login/dados/fotos assentam e a lista é
+    // re-renderizada; para na hora se a pessoa rolar/navegar por conta.
+    if(directDemandTimersFor!==String(id)){
+      directDemandTimersFor=String(id);
+      [300,900,2000,4000].forEach(ms=>setTimeout(()=>{
+        if(directDemandId===String(id)&&!directDemandUserMoved) scrollToCard();
+      },ms));
+      setTimeout(()=>{
+        if(directDemandId===String(id)){ directDemandId=null; pendingDemandId=null; }
+        if(highlightedDemandId===String(id)){
+          highlightedDemandId=null;
+          const c=findOccurrenceCard(id);
+          if(c) c.classList.remove("is-highlighted");
+        }
+      },6000);
+    }
+  }else{
+    setTimeout(()=>{ scrollToCard(); card.focus({preventScroll:true}); },90);
+    setTimeout(()=>{
+      if(highlightedDemandId===String(id)){
+        highlightedDemandId=null;
+        const c=findOccurrenceCard(id);
+        if(c) c.classList.remove("is-highlighted");
+      }
+    },4000);
+  }
+  return true;
 }
 document.addEventListener("click",ev=>{
   const btn=ev.target.closest("[data-open-occurrence]");
@@ -3130,7 +3203,7 @@ function renderAll(){
     :priorityScore(b)-priorityScore(a));
   const prio=priorityIds();
   $("#occurrences").innerHTML=list.length?list.map(o=>`
-    <article class="card" data-occurrence-card="${esc(o.id)}" tabindex="-1">
+    <article class="card${highlightedDemandId===String(o.id)?" is-highlighted":""}" data-occurrence-card="${esc(o.id)}" tabindex="-1">
       ${o.status==="resolved"&&o.afterPhoto
         ?`<div class="before-after">
             ${o.photo?`<figure><img src="${esc(o.photo)}" alt="Foto de antes, do problema"><figcaption>Antes</figcaption></figure>`
@@ -3150,7 +3223,7 @@ function renderAll(){
       ${o.status==="open"&&o.resolvedSignals?`<p class="signal-note">👀 ${o.resolvedSignals} morador(es) sinalizaram que viram resolvido — demanda ainda em aberto, aguardando confirmação do autor ou da moderação.</p>`:""}
       <div data-support-wrap="${esc(o.id)}">${supportBlockHtml(o)}</div>
       ${shareRowHtml(o)}
-      <details><summary>Ver detalhes</summary>
+      <details${openDetailsIds.has(String(o.id))?" open":""}><summary>Ver detalhes</summary>
       ${(o.photos||[]).length>1?`<div class="photo-gallery" data-gallery>
         <div class="photo-gallery-track">${o.photos.map((src,i)=>`<img src="${esc(src)}" alt="Foto ${i+1} de ${o.photos.length} da demanda" loading="lazy" decoding="async">`).join("")}</div>
         <button type="button" class="gallery-btn gallery-prev" aria-label="Foto anterior">‹</button>
@@ -3236,11 +3309,6 @@ function renderAll(){
     },{passive:true});
   });
   renderHomePreview();
-  if(pendingDemandId&&!dataLoading){
-    const target=occurrences.find(o=>String(o.id)===pendingDemandId&&!o.hidden);
-    if(target){ const id=pendingDemandId; pendingDemandId=null; openOccurrenceFromMap(id); }
-    else if(!REMOTE||occurrences.length) pendingDemandId=null;
-  }
   // CQ Andre 16/12/2026: filtro da aba Demandas (Minhas, status,
   // categoria, só com apoio) vale só na lista de Demandas. O mapa —
   // no Início e na aba Mapa — mostra sempre todas as demandas
@@ -3250,6 +3318,18 @@ function renderAll(){
   renderIdeas();
   renderSummary();
   renderModeration();
+  // Link direto por último, depois de tudo renderizado — e reaplicado a
+  // cada render enquanto estiver ativo (login/dados chegando depois não
+  // desfazem a abertura). Guarda evita recursão quando o filtro esconde
+  // o card e openOccurrenceFromMap re-renderiza para limpar os filtros.
+  if(pendingDemandId&&!dataLoading&&!applyingDirectDemand){
+    const target=occurrences.find(o=>String(o.id)===pendingDemandId&&!o.hidden);
+    if(target){
+      applyingDirectDemand=true;
+      try{ openOccurrenceFromMap(pendingDemandId,{direct:true}); }
+      finally{ applyingDirectDemand=false; }
+    }else if(!REMOTE||occurrences.length){ pendingDemandId=null; directDemandId=null; }
+  }
 }
 
 // ---------- Painel de moderação (master/moderador) ----------
@@ -3558,10 +3638,16 @@ function renderModeration(){
 const modFilter=document.getElementById("mod-filter");
 if(modFilter) modFilter.addEventListener("change",renderModeration);
 
-["filter-status","filter-category","filter-sort","filter-mine"].forEach(id=>$("#"+id).addEventListener("change",renderAll));
+["filter-status","filter-category","filter-sort","filter-mine"].forEach(id=>$("#"+id).addEventListener("change",()=>{
+  directDemandId=null; pendingDemandId=null; renderAll();
+}));
 renderAll();
 // Link direto para a ação (bio do Instagram, WhatsApp): ?registrar ou #registrar.
-if(/[?&]registrar\b/.test(location.search)||location.hash==="#registrar"){
+if(pendingDemandId){
+  // Link direto de demanda: já nasce na aba Demandas (carregando ali),
+  // sem passar pela inicial e pular depois.
+  restoreDraft(false); showScreen("demandas",{scroll:"instant"});
+} else if(/[?&]registrar\b/.test(location.search)||location.hash==="#registrar"){
   restoreDraft(true); showScreen("registrar",{scroll:"instant"});
 } else { restoreDraft(false); showScreen("inicio",{scroll:"instant"}); }
 if(REMOTE){
