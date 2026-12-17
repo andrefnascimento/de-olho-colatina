@@ -27,7 +27,7 @@
 <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css">
 <link rel="stylesheet" href="https://unpkg.com/leaflet.markercluster@1.5.3/dist/MarkerCluster.css">
 <link rel="stylesheet" href="https://unpkg.com/leaflet.markercluster@1.5.3/dist/MarkerCluster.Default.css">
-<link rel="stylesheet" href="assets/style.css?v=20261216-compartilhar-demanda">
+<link rel="stylesheet" href="assets/style.css?v=20261217-lote-na-moderacao">
 </head>
 <body>
 <div class="tricolor" aria-hidden="true"><span></span><span></span><span></span></div>
@@ -249,24 +249,6 @@
   </section>
   </div>
 
-  <div id="tab-resumo" data-screen="prefeitura" hidden>
-  <section class="panel" id="summary-panel" hidden>
-    <h2>📦 Lote para a prefeitura</h2>
-    <p>Demandas em aberto ainda <strong>não encaminhadas</strong>, por peso (apoios + dias). Desmarque o que não vai neste lote, copie o texto pronto e cole na Ouvidoria. Prefeitura recebe pauta organizada, não enxurrada.</p>
-    <label>Bairro do lote
-      <select id="batch-neighborhood"><option value="">Todos os bairros</option></select>
-    </label>
-    <div id="summary-list"></div>
-    <label>Texto do lote, pronto para copiar e enviar
-      <textarea id="weekly-summary" rows="14" readonly></textarea>
-    </label>
-    <button type="button" class="primary" id="copy-summary">📋 Copiar lote pronto</button>
-    <button type="button" id="print-summary">Imprimir</button>
-    <button type="button" id="mark-forwarded">Marcar selecionadas como encaminhadas em lote</button>
-    <p class="hint" id="batch-feedback" role="status" aria-live="polite"></p>
-    <p class="hint">Depois de enviar à Ouvidoria, marque as selecionadas: os cards passam a mostrar “Encaminhada em lote” e o lote entra no histórico público abaixo. Marcou por engano? O botão “Corrigir situação” no card desfaz. Quando sair o número de protocolo, avance a situação no card da demanda.</p>
-  </section>
-  </div>
 
   <section class="panel how-work" data-screen="prefeitura" hidden>
     <p class="objective-eyebrow">Como trabalhamos</p>
@@ -367,6 +349,22 @@
   <section class="panel" id="moderacao" data-screen="moderacao" hidden>
     <h2>🛡️ Painel de moderação</h2>
     <p class="hint" id="mod-role-note">Área restrita da equipe de moderação. Toda ação fica registrada com quem fez, quando e o motivo.</p>
+    <section class="panel" id="summary-panel" hidden>
+      <h3>📦 Lote para a prefeitura</h3>
+      <p>Demandas em aberto ainda <strong>não encaminhadas</strong>, por peso (apoios + dias). Desmarque o que não vai neste lote, copie o texto pronto e cole na Ouvidoria. Prefeitura recebe pauta organizada, não enxurrada.</p>
+      <label>Bairro do lote
+        <select id="batch-neighborhood"><option value="">Todos os bairros</option></select>
+      </label>
+      <div id="summary-list"></div>
+      <label>Texto do lote, pronto para copiar e enviar
+        <textarea id="weekly-summary" rows="14" readonly></textarea>
+      </label>
+      <button type="button" class="primary" id="copy-summary">📋 Copiar lote pronto</button>
+      <button type="button" id="print-summary">Imprimir</button>
+      <button type="button" id="mark-forwarded">Marcar selecionadas como encaminhadas em lote</button>
+      <p class="hint" id="batch-feedback" role="status" aria-live="polite"></p>
+      <p class="hint">Depois de enviar à Ouvidoria, marque as selecionadas: os cards passam a mostrar “Encaminhada em lote” e o lote entra no histórico público da tela de Transparência. Marcou por engano? O botão “Corrigir situação” no card desfaz. Quando sair o número de protocolo, avance a situação no card da demanda.</p>
+    </section>
     <div id="mod-users" hidden>
       <h3>Equipe de moderação (só o master)</h3>
       <p class="hint">Promova um morador cadastrado a moderador ou rebaixe quem não modera mais. Cada pessoa entra com o próprio login — nada de senha compartilhada.</p>
@@ -558,7 +556,7 @@
 <script src="https://unpkg.com/leaflet.heat@0.2.0/dist/leaflet-heat.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
 <script src="assets/config.js?v=20261214-balao-manutencao"></script>
-<script src="assets/app.js?v=20261217-filtro-bairro-lote"></script>
+<script src="assets/app.js?v=20261217-lote-na-moderacao"></script>
 <script>
 (function(){
   // Instalar como aplicativo (PWA) + service worker — 14/12/2026

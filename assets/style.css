@@ -42,7 +42,7 @@ dialog::backdrop{background:rgba(23,50,74,.45)}
 .badge.idea-inviavel{background:#fde8e8;color:#a33}
 .city-status{margin:.4rem 0}
 #weekly-summary{font-family:ui-monospace,Menlo,monospace;font-size:.9rem}
-@media print{body>*{display:none}main{display:block}main>*{display:none}#tab-resumo{display:block!important}}
+@media print{body>*{display:none}main{display:block}main>*{display:none}#moderacao{display:block!important;border:0;box-shadow:none}#moderacao>*{display:none}#moderacao>#summary-panel{display:block!important}}
 
 .map-controls{display:flex;gap:.5rem;flex-wrap:wrap;margin:.5rem 0}
 .map-controls button{font-weight:700}
