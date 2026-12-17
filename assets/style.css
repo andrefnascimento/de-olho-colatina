@@ -734,6 +734,8 @@ body.pwa-standalone #install-panel{display:none!important}
 .official-link{display:inline-flex;align-items:center;min-height:44px;font-weight:800;
   color:var(--celeste-dark);text-decoration:underline;text-underline-offset:3px}
 .official-actions{font-size:.92rem;line-height:1.7}
+.work-status{display:inline-block;background:#e8f3fb;border:1px solid #b9d9ee;color:var(--celeste-dark);
+  font-weight:800;font-size:.88rem;padding:.28rem .7rem;border-radius:999px}
 .official-list{list-style:none;padding:0;margin:.6rem 0 1.1rem;display:grid;gap:.55rem}
 .official-list li{display:flex;flex-wrap:wrap;gap:.25rem .6rem;align-items:baseline;
   border-bottom:1px solid var(--border);padding:.55rem 0}
