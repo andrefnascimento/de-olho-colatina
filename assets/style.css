@@ -707,6 +707,7 @@ body.map-expanded-lock{overflow:hidden}
 /* Até 3 fotos por demanda (Andre 14/12/2026): miniaturas com remover,
    "+ adicionar outra foto" discreto, capa com selo de contagem e
    galeria deslizável nos detalhes. Fluxo rápido intacto. */
+.photo-file-input{position:absolute;width:1px;height:1px;opacity:0;overflow:hidden;pointer-events:none}
 .photo-thumbs{display:grid;grid-template-columns:repeat(3,1fr);gap:.55rem}
 .photo-thumb{position:relative;margin:0}
 .photo-thumb img{width:100%;height:104px;object-fit:cover;border-radius:14px;display:block;background:#e8f3fb}

@@ -1284,17 +1284,29 @@ function renderPhotoPreview(info){
 async function compressPhoto(file){
   // Comprime no aparelho: máx. ~1600px, JPEG mirando ~300KB — menos dados
   // de quem registra na rua, envio rápido em 4G fraco.
-  let bmp=null;
-  try{ bmp=await createImageBitmap(file); }catch(e){}
+  // Foto da galeria (relato 17/12/2026: "fica tudo preto"): respeitar a
+  // orientação EXIF e pintar fundo branco antes — JPEG de imagem com
+  // transparência/HEIC convertido saía preto no canvas transparente.
+  let bmp=null, objectUrl=null;
+  try{ bmp=await createImageBitmap(file,{imageOrientation:"from-image"}); }
+  catch(e){ try{ bmp=await createImageBitmap(file); }catch(e2){} }
   if(!bmp){
     bmp=await new Promise((res,rej)=>{ const img=new Image();
+      objectUrl=URL.createObjectURL(file);
       img.onload=()=>res(img); img.onerror=rej;
-      img.src=URL.createObjectURL(file); });
+      img.src=objectUrl; });
   }
-  const w0=bmp.width,h0=bmp.height,scale=Math.min(1,1600/Math.max(w0,h0));
+  const w0=bmp.naturalWidth||bmp.width,h0=bmp.naturalHeight||bmp.height;
+  if(!w0||!h0) throw new Error("foto sem dimensões legíveis");
+  const scale=Math.min(1,1600/Math.max(w0,h0));
   const canvas=document.createElement("canvas");
-  canvas.width=Math.round(w0*scale); canvas.height=Math.round(h0*scale);
-  canvas.getContext("2d").drawImage(bmp,0,0,canvas.width,canvas.height);
+  canvas.width=Math.max(1,Math.round(w0*scale));
+  canvas.height=Math.max(1,Math.round(h0*scale));
+  const ctx=canvas.getContext("2d");
+  ctx.fillStyle="#ffffff"; ctx.fillRect(0,0,canvas.width,canvas.height);
+  ctx.drawImage(bmp,0,0,canvas.width,canvas.height);
+  if(bmp.close) bmp.close();
+  if(objectUrl) URL.revokeObjectURL(objectUrl);
   let quality=0.82, blob=null;
   for(let i=0;i<4;i++){
     blob=await new Promise(r=>canvas.toBlob(r,"image/jpeg",quality));
@@ -1303,24 +1315,48 @@ async function compressPhoto(file){
   }
   if(!blob) throw new Error("compressão falhou");
   const dataUrl=await new Promise(r=>{ const fr=new FileReader();
-    fr.onload=()=>r(fr.result); fr.readAsDataURL(blob); });
+    fr.onload=()=>r(fr.result); fr.onerror=()=>r(null); fr.readAsDataURL(blob); });
+  if(!dataUrl) throw new Error("leitura da foto falhou");
   return {blob,dataUrl};
 }
-async function handlePhotoFile(file){
-  if(!file||!file.size||regPhotos.length>=MAX_PHOTOS) return;
-  renderPhotoPreview("Preparando a foto…");
-  try{
-    const {blob,dataUrl}=await compressPhoto(file);
-    regPhotos.push({blob,dataUrl});
-  }catch(e){
-    const dataUrl=await new Promise(r=>{ const fr=new FileReader();
-      fr.onload=()=>r(fr.result); fr.onerror=()=>r(null);
-      fr.readAsDataURL(file); });
-    if(dataUrl) regPhotos.push({blob:file,dataUrl});
+// Prepara foto de câmera OU galeria. Se o aparelho entregar formato que
+// o navegador não decodifica (ex.: HEIC fora do Safari), NÃO empurra
+// preview quebrado/preto: avisa em linguagem simples pra tentar outra.
+async function preparePhoto(file){
+  try{ return await compressPhoto(file); }
+  catch(e){
+    const okType=/^image\/(jpeg|png|webp|gif)$/i.test(file.type||"");
+    if(okType&&file.size<=8*1024*1024){
+      const dataUrl=await new Promise(r=>{ const fr=new FileReader();
+        fr.onload=()=>r(fr.result); fr.onerror=()=>r(null);
+        fr.readAsDataURL(file); });
+      const loads=dataUrl&&await new Promise(r=>{ const img=new Image();
+        img.onload=()=>r(img.naturalWidth>0); img.onerror=()=>r(false);
+        img.src=dataUrl; });
+      if(loads) return {blob:file,dataUrl};
+    }
+    throw new Error("formato não legível neste aparelho");
   }
-  photoActionsOpen=false;
-  renderPhotoPreview(); saveDraft();
 }
+const PHOTO_FAIL_MSG="Não consegui abrir essa foto aqui (formato do aparelho). Tente outra da galeria — ou abra a foto, tire uma captura de tela dela e escolha a captura.";
+async function handlePhotoFiles(files){
+  const list=[...(files||[])].filter(f=>f&&f.size)
+    .slice(0,Math.max(0,MAX_PHOTOS-regPhotos.length));
+  if(!list.length) return;
+  renderPhotoPreview("Preparando a foto…");
+  let failed=0;
+  for(const file of list){
+    try{
+      const {blob,dataUrl}=await preparePhoto(file);
+      regPhotos.push({blob,dataUrl});
+    }catch(e){ failed++; }
+  }
+  if(regPhotos.length) photoActionsOpen=false;
+  renderPhotoPreview(failed?PHOTO_FAIL_MSG:"");
+  if(!regPhotos.length&&failed) $("#photo-actions").hidden=false;
+  saveDraft();
+}
+async function handlePhotoFile(file){ return handlePhotoFiles(file?[file]:[]); }
 function resetRegisterForm(){
   const form=$("#occurrence-form"); form.reset();
   regPhotos=[]; photoActionsOpen=true;
@@ -1434,7 +1470,7 @@ function restoreDraft(silent){
   $("#photo-gallery").onclick=()=>$("#photo-input-gallery").click();
   ["photo-input-camera","photo-input-gallery"].forEach(id=>{
     document.getElementById(id).addEventListener("change",ev=>{
-      handlePhotoFile(ev.target.files&&ev.target.files[0]); ev.target.value="";
+      handlePhotoFiles(ev.target.files); ev.target.value="";
     });
   });
   $("#photo-add").onclick=()=>$("#photo-input-camera").click();
@@ -1909,20 +1945,22 @@ function closeEditDialog(){
   if(typeof dlg.close==="function"&&dlg.open) dlg.close();
   else dlg.removeAttribute("open");
 }
-async function handleEditPhotoFile(file){
-  if(!file||!file.size||!editState||editState.photos.length>=MAX_PHOTOS) return;
+async function handleEditPhotoFiles(files){
+  const list=[...(files||[])].filter(f=>f&&f.size)
+    .slice(0,Math.max(0,MAX_PHOTOS-(editState?editState.photos.length:0)));
+  if(!list.length||!editState) return;
   $("#edit-photo-info").textContent="Preparando a foto…";
-  try{
-    const {blob,dataUrl}=await compressPhoto(file);
-    editState.photos.push({path:null,url:null,blob,dataUrl});
-  }catch(e){
-    const dataUrl=await new Promise(r=>{ const fr=new FileReader();
-      fr.onload=()=>r(fr.result); fr.onerror=()=>r(null);
-      fr.readAsDataURL(file); });
-    if(dataUrl) editState.photos.push({path:null,url:null,blob:file,dataUrl});
+  let failed=0;
+  for(const file of list){
+    try{
+      const {blob,dataUrl}=await preparePhoto(file);
+      editState.photos.push({path:null,url:null,blob,dataUrl});
+    }catch(e){ failed++; }
   }
   renderEditPhotos();
+  if(failed) $("#edit-photo-info").textContent=PHOTO_FAIL_MSG;
 }
+async function handleEditPhotoFile(file){ return handleEditPhotoFiles(file?[file]:[]); }
 async function saveEditOccurrence(ev){
   ev.preventDefault();
   if(!editState) return;
@@ -2048,7 +2086,7 @@ async function saveEditOccurrence(ev){
   $("#edit-photo-gallery").onclick=()=>$("#edit-photo-input-gallery").click();
   ["edit-photo-input-camera","edit-photo-input-gallery"].forEach(id=>{
     document.getElementById(id).addEventListener("change",ev=>{
-      handleEditPhotoFile(ev.target.files&&ev.target.files[0]); ev.target.value="";
+      handleEditPhotoFiles(ev.target.files); ev.target.value="";
     });
   });
   $("#edit-clear-location").onclick=()=>setEditLocation(null,null,true);
@@ -2177,13 +2215,9 @@ async function handleAfterPhotoFile(file){
   if(!file||!file.size||!id) return;
   const o=occurrences.find(x=>x.id===id);
   if(!o||!canAfterPhoto(o)) return;
-  let blob=file,dataUrl=null;
-  try{ ({blob,dataUrl}=await compressPhoto(file)); }
-  catch(e){
-    dataUrl=await new Promise(r=>{ const fr=new FileReader();
-      fr.onload=()=>r(fr.result); fr.onerror=()=>r(null);
-      fr.readAsDataURL(file); });
-  }
+  let blob,dataUrl;
+  try{ ({blob,dataUrl}=await preparePhoto(file)); }
+  catch(e){ alert(PHOTO_FAIL_MSG); return; }
   if(REMOTE){
     const path=await uploadPhoto(blob,"occurrences",true);
     if(!path){ alert("A foto do depois não subiu. Tente de novo — a demanda continua resolvida do mesmo jeito."); return; }
