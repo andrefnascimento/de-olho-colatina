@@ -724,20 +724,9 @@ body.map-expanded-lock{overflow:hidden}
   font:inherit;font-size:.92rem;font-weight:700;text-decoration:underline;
   text-underline-offset:3px;cursor:pointer;min-height:44px;padding:.55rem .3rem}
 .card-media{position:relative}
-.card-photo-count{position:absolute;right:.55rem;bottom:.55rem;background:rgba(20,40,60,.72);color:#fff;
-  font-size:.8rem;font-weight:800;padding:.18rem .6rem;border-radius:999px}
-.photo-gallery{position:relative;margin:.4rem 0 .6rem}
-.photo-gallery-track{display:flex;overflow-x:auto;scroll-snap-type:x mandatory;border-radius:14px;
-  scrollbar-width:none;-webkit-overflow-scrolling:touch}
-.photo-gallery-track::-webkit-scrollbar{display:none}
-.card .photo-gallery-track img{flex:0 0 100%;width:100%;height:230px;object-fit:cover;
-  scroll-snap-align:start;border-radius:0;background:#e8f3fb}
-.gallery-btn{position:absolute;top:50%;transform:translateY(-50%);width:38px;height:38px;border:none;
-  border-radius:50%;background:rgba(20,40,60,.62);color:#fff;font-size:1.35rem;line-height:1;
-  cursor:pointer;display:flex;align-items:center;justify-content:center;padding:0}
-.gallery-prev{left:.45rem}.gallery-next{right:.45rem}
-.gallery-counter{position:absolute;right:.55rem;bottom:.55rem;background:rgba(20,40,60,.72);color:#fff;
-  font-size:.78rem;font-weight:800;padding:.15rem .55rem;border-radius:999px}
+.card-photo-count{position:absolute;right:.6rem;bottom:.6rem;background:rgba(20,40,60,.82);color:#fff;
+  font-size:.92rem;font-weight:800;padding:.45rem .85rem;border-radius:999px;
+  box-shadow:0 2px 10px rgba(8,20,32,.35);display:inline-flex;align-items:center;gap:.3rem}
 @media(prefers-reduced-motion:reduce){.photo-thumb-remove:active,.photo-add:active{transform:none}}
 
 /* Editar demanda + denúncias (14/12/2026) */
@@ -842,7 +831,12 @@ body.pwa-standalone #install-panel{display:none!important}
 .still-prompt p{margin:.1rem 0 .6rem}
 .still-actions{display:grid;grid-template-columns:1fr 1fr;gap:.6rem}
 .still-actions button{min-height:52px;font-weight:800;margin:0}
-button.card-photo-count{border:none;cursor:pointer;min-height:36px;font:inherit}
+button.card-photo-count{border:2px solid rgba(255,255,255,.85);cursor:pointer;min-height:44px;font:inherit}
+button.card-photo-count:hover{background:rgba(20,40,60,.95)}
+button.card-photo-count:focus-visible{outline:3px solid var(--celeste);outline-offset:2px}
+.before-after-zoom{position:absolute;right:.45rem;top:.45rem;background:rgba(20,40,60,.82);color:#fff;
+  border:2px solid rgba(255,255,255,.85);border-radius:999px;padding:.2rem .5rem;font-size:.9rem;
+  box-shadow:0 2px 10px rgba(8,20,32,.35);pointer-events:none}
 @media(prefers-color-scheme:dark){
   .preview-card{background:#14304a}
   .filters-more>summary{background:#14304a}
@@ -850,8 +844,6 @@ button.card-photo-count{border:none;cursor:pointer;min-height:36px;font:inherit}
 
 
 /* CQ Andre 15/12/2026: carrossel sem branco + avancar p/ prefeitura */
-.photo-gallery-track{gap:0;overscroll-behavior-x:contain}
-.card .photo-gallery-track img{flex:0 0 100%;min-width:0;max-width:100%;display:block;scroll-snap-stop:always}
 #advance-dialog{max-width:min(94vw,560px);max-height:92vh;overflow:auto}
 #advance-dialog .step-label{margin:.8rem 0 .2rem}
 #advance-channels table{width:100%;font-size:.92rem}

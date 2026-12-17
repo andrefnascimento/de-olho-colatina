@@ -3185,7 +3185,8 @@ function supportBlockHtml(o){
 // aqui como se fosse de verdade; sem real, a secao some.
 
 // ---------- Foto grande / lightbox (Andre 17/12/2026) ----------
-// No computador a foto do card nao abria: clicar na capa/galeria
+// Capa no topo e a galeria unica (selo com lupa); detalhes sem foto
+// repetida, so texto/localizacao/historico. Clicar na capa
 // abre visualizacao grande com carrossel (setas, teclado, toque),
 // contador e fechar facil. A foto grande so carrega ao abrir.
 let lightboxState=null, lightboxEl=null, lightboxLastFocus=null;
@@ -3374,11 +3375,11 @@ function renderAll(){
     <article class="card${highlightedDemandId===String(o.id)?" is-highlighted":""}" data-occurrence-card="${esc(o.id)}" tabindex="-1">
       ${o.status==="resolved"&&o.afterPhoto
         ?`<div class="before-after">
-            ${o.photo?`<figure><img src="${esc(o.photo)}" alt="Foto de antes, do problema" class="photo-zoomable" data-open-lightbox="${esc(o.id)}" data-photo-index="0" title="Clique para ampliar a foto"><figcaption>Antes</figcaption></figure>`
+            ${o.photo?`<figure><img src="${esc(o.photo)}" alt="Foto de antes, do problema" class="photo-zoomable" data-open-lightbox="${esc(o.id)}" data-photo-index="0" title="Clique para ampliar a foto"><figcaption>Antes</figcaption><span class="before-after-zoom" aria-hidden="true">🔍</span></figure>`
               :`<figure class="before-after-empty"><span aria-hidden="true">${categoryIcon(o.category)}</span><figcaption>Antes</figcaption></figure>`}
-            <figure><img src="${esc(o.afterPhoto)}" alt="Foto do depois, já resolvido" class="photo-zoomable" data-open-lightbox="${esc(o.id)}" data-photo-index="${(o.photos||[]).length}" title="Clique para ampliar a foto"><figcaption>Depois ✓</figcaption></figure>
+            <figure><img src="${esc(o.afterPhoto)}" alt="Foto do depois, já resolvido" class="photo-zoomable" data-open-lightbox="${esc(o.id)}" data-photo-index="${(o.photos||[]).length}" title="Clique para ampliar a foto"><figcaption>Depois ✓</figcaption><span class="before-after-zoom" aria-hidden="true">🔍</span></figure>
           </div>`
-        :o.photo?`<div class="card-media"><button type="button" class="card-media-btn" data-open-lightbox="${esc(o.id)}" data-photo-index="0" aria-label="Ampliar foto da demanda" title="Clique para ampliar a foto"><img src="${esc(o.photo)}" alt="Foto da demanda" decoding="async"${exclusiveDemandId?' fetchpriority="high"':""}></button>${(o.photos||[]).length>1?`<button type="button" class="card-photo-count" data-open-lightbox="${esc(o.id)}" data-photo-index="0" aria-label="Ver as ${o.photos.length} fotos desta demanda em tamanho grande">📸 ${o.photos.length} fotos</button>`:`<span class="card-photo-count" aria-hidden="true">🔍 ampliar</span>`}</div>`
+        :o.photo?`<div class="card-media"><button type="button" class="card-media-btn" data-open-lightbox="${esc(o.id)}" data-photo-index="0" aria-label="Ampliar foto da demanda" title="Clique para ampliar a foto"><img src="${esc(o.photo)}" alt="Foto da demanda" decoding="async"${exclusiveDemandId?' fetchpriority="high"':""}></button><button type="button" class="card-photo-count" data-open-lightbox="${esc(o.id)}" data-photo-index="0" aria-label="${(o.photos||[]).length>1?`Ver as ${o.photos.length} fotos desta demanda em tamanho grande`:"Ampliar foto da demanda"}" title="Clique para ampliar">${(o.photos||[]).length>1?`🔍 📸 ${o.photos.length} fotos`:"🔍 ampliar"}</button></div>`
         :`<div class="card-art" aria-hidden="true">${categoryIcon(o.category)}</div>`}
       <p><span class="badge">${esc(o.category)}</span>${gpsBadgeHtml(o)}
       ${o.example?`<span class="badge example">EXEMPLO</span>`:""}
@@ -3392,12 +3393,6 @@ function renderAll(){
       <div data-support-wrap="${esc(o.id)}">${supportBlockHtml(o)}</div>
       ${shareRowHtml(o)}
       <details${openDetailsIds.has(String(o.id))?" open":""}><summary>Ver detalhes</summary>
-      ${(o.photos||[]).length>1?`<div class="photo-gallery" data-gallery>
-        <div class="photo-gallery-track">${o.photos.map((src,i)=>`<img src="${esc(src)}" alt="Foto ${i+1} de ${o.photos.length} da demanda" loading="lazy" decoding="async" class="photo-zoomable" data-open-lightbox="${esc(o.id)}" data-photo-index="${i}" title="Clique para ampliar a foto">`).join("")}</div>
-        <button type="button" class="gallery-btn gallery-prev" aria-label="Foto anterior">‹</button>
-        <button type="button" class="gallery-btn gallery-next" aria-label="Próxima foto">›</button>
-        <span class="gallery-counter">1/${o.photos.length}</span>
-      </div>`:""}
       <p>${esc(o.description)}</p>
       <p class="hint">Registrado no De Olho por ${esc(o.author)} em ${fmtDate(o.createdAt)}.</p>
       ${existingForLabel(o)?`<p class="hint">🕰️ ${existingForLabel(o)}</p>`:""}
@@ -3446,34 +3441,6 @@ function renderAll(){
     document.getElementById("after-photo-input-gallery").click();
   });
   document.querySelectorAll("[data-after-remove]").forEach(b=>b.onclick=()=>removeAfterPhoto(b.dataset.afterRemove));
-  document.querySelectorAll("[data-gallery]").forEach(g=>{
-    const track=g.querySelector(".photo-gallery-track");
-    const counter=g.querySelector(".gallery-counter");
-    const total=track.children.length;
-    if(!total) return;
-    // CQ Andre 15/12/2026: avançar além da última caía num branco e
-    // travava. Agora é circular (última -> primeira, primeira -> última),
-    // com índice controlado e correção de posição ao parar de rolar:
-    // nenhum slide fantasma, contador sempre coerente.
-    let idx=0, settleTimer=null;
-    const width=()=>Math.max(1,track.clientWidth);
-    const show=i=>{
-      idx=((i%total)+total)%total;
-      counter.textContent=(idx+1)+"/"+total;
-      track.scrollTo({left:idx*width(),behavior:"smooth"});
-    };
-    g.querySelector(".gallery-prev").onclick=()=>show(idx-1);
-    g.querySelector(".gallery-next").onclick=()=>show(idx+1);
-    track.addEventListener("scroll",()=>{
-      const i=Math.min(total-1,Math.max(0,Math.round(track.scrollLeft/width())));
-      idx=i; counter.textContent=(i+1)+"/"+total;
-      clearTimeout(settleTimer);
-      settleTimer=setTimeout(()=>{ // parou fora de foto (branco/overscroll): encaixa na foto válida
-        const target=Math.min(total-1,Math.max(0,Math.round(track.scrollLeft/width())))*width();
-        if(Math.abs(track.scrollLeft-target)>2) track.scrollTo({left:target,behavior:"smooth"});
-      },140);
-    },{passive:true});
-  });
   // Fluidez na visao exclusiva: mapa/grafico/ideias/lote/moderacao
   // nao seguram o card do link; renderizam ao voltar pra lista.
   if(exclusiveDemandId){
