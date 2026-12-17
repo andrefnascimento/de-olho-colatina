@@ -859,3 +859,13 @@ button.card-photo-count{border:none;cursor:pointer;min-height:36px;font:inherit}
 .batch-row input[type=checkbox]{width:22px;height:22px;flex:0 0 auto;margin-top:.1rem;accent-color:var(--rosa)}
 .batch-row span{flex:1;min-width:0;overflow-wrap:anywhere}
 #batch-feedback{font-weight:700}
+
+/* Visao exclusiva da demanda (Andre 17/12/2026): link ?demanda=id
+   mostra so aquela demanda, tipo aba exclusiva; barra com volta
+   clara pra lista. PC e celular, toque grande. */
+.exclusive-demand-bar{display:flex;align-items:center;justify-content:space-between;gap:.7rem;flex-wrap:wrap;background:#fff;border:1px solid var(--border);border-radius:16px;padding:.6rem .6rem .6rem 1rem;margin:.2rem 0 1rem;font-weight:700;box-shadow:var(--shadow-sm)}
+.exclusive-demand-bar button{border:none;background:var(--rosa);color:#fff;border-radius:999px;padding:.65rem 1.1rem;font:inherit;font-weight:800;cursor:pointer;min-height:44px;white-space:nowrap}
+.exclusive-demand-bar button:active{transform:scale(.98)}
+#occurrences .card:only-child{max-width:760px;margin-inline:auto;width:100%}
+@media(prefers-color-scheme:dark){.exclusive-demand-bar{background:#14304a}}
+@media(prefers-reduced-motion:reduce){.exclusive-demand-bar button:active{transform:none}}

@@ -108,6 +108,20 @@ let pendingDemandId=new URLSearchParams(location.search).get("demanda"); // link
 // Por isso o alvo fica ativo por alguns segundos e é reaplicado a cada
 // render, até a pessoa navegar/rolar por conta própria.
 let directDemandId=pendingDemandId;
+// Visao exclusiva (Andre 17/12/2026, testando no PC como a Ouvidoria):
+// link ?demanda=id mostra SOMENTE aquela demanda na tela, tipo aba
+// exclusiva — sem cair no meio da lista com marcacao que some ao rolar.
+// Botao "Ver todas as demandas" volta pra lista normal.
+let exclusiveDemandId=pendingDemandId;
+if(!exclusiveDemandId){ try{ exclusiveDemandId=sessionStorage.getItem("deolho.exclusiveAfterLogin");
+  sessionStorage.removeItem("deolho.exclusiveAfterLogin");
+  if(exclusiveDemandId) pendingDemandId=exclusiveDemandId; }catch(e){} }
+function exitExclusiveDemand(){
+  exclusiveDemandId=null; pendingDemandId=null; directDemandId=null;
+  highlightedDemandId=null;
+  try{ const u=new URL(location.href); u.searchParams.delete("demanda");
+    history.replaceState(null,"",u.pathname+u.search+u.hash); }catch(e){}
+}
 let directDemandUserMoved=false;
 let directDemandTimersFor=null;
 let applyingDirectDemand=false;
@@ -122,7 +136,7 @@ document.addEventListener("toggle",ev=>{
   const id=card.dataset.occurrenceCard;
   if(d.open) openDetailsIds.add(id);
   else{ openDetailsIds.delete(id);
-    if(id===directDemandId) directDemandUserMoved=true; }
+    if(id===directDemandId&&id!==exclusiveDemandId) directDemandUserMoved=true; }
 },true);
 ["wheel","touchmove"].forEach(evt=>window.addEventListener(evt,()=>{
   if(directDemandId) directDemandUserMoved=true;
@@ -209,34 +223,9 @@ function visibleOccurrences(){ return occurrences.filter(o=>!o.hidden); }
 function photoUrl(path){
   return path ? sb.storage.from("occurrence-photos").getPublicUrl(path).data.publicUrl : null;
 }
-async function fetchRemote(){
-  let occ, sup, photos, id, votes, signals;
-  try{ [occ, sup, photos, id, votes, signals] = await Promise.all([
-    sb.from("occurrences").select("*, profiles!occurrences_author_id_fkey(display_name)").order("created_at",{ascending:false}),
-    sb.from("supports").select("occurrence_id,user_id,still_there"),
-    sb.from("occurrence_photos").select("*")
-      .order("created_at",{ascending:true}),
-    sb.from("ideas").select("*, profiles!ideas_author_id_fkey(display_name)").order("created_at",{ascending:false}),
-    sb.from("idea_votes").select("idea_id,user_id"),
-    // Opcional até rodar supabase/contador-honesto.sql: erro aqui
-    // não derruba o carregamento, só esconde as sinalizações.
-    sb.from("resolved_signals").select("occurrence_id,user_id,created_at")
-  ]); }catch(e){
-    console.error("Supabase:", e);
-    if(dataLoading){ dataLoading=false; dataLoadError=true; renderAll(); }
-    alert("Não consegui carregar os dados do banco agora. Tente recarregar a página.");
-    return;
-  }
-  const err = occ.error || sup.error || photos.error || id.error || votes.error;
-  if(err){ console.error("Supabase:", err.message);
-    if(dataLoading){ dataLoading=false; dataLoadError=true; renderAll(); }
-    alert("Não consegui carregar os dados do banco agora ("+err.message+"). Tente recarregar a página."); return; }
-  dataLoading=false; dataLoadError=false;
-  occurrences = occ.data.map(o=>{
-    const mySup = sup.data.filter(x=>x.occurrence_id===o.id);
-    // Até 3 fotos (14/12/2026): ordem de envio = ordem da galeria;
-    // a primeira é a capa do card e do balão do mapa.
-    const mine = photos.data.filter(x=>x.occurrence_id===o.id)
+function mapRemoteOccurrence(o,supData,photosData,signalsData){
+    const mySup = supData.filter(x=>x.occurrence_id===o.id);
+    const mine = photosData.filter(x=>x.occurrence_id===o.id)
       .sort((a,b)=>((a.sort_order??999)-(b.sort_order??999))
         || String(a.created_at).localeCompare(String(b.created_at))
         || a.storage_path.localeCompare(b.storage_path));
@@ -246,8 +235,7 @@ async function fetchRemote(){
     const ph = gallery[0]||null;
     const after = mine.filter(x=>x.is_after_photo)
       .sort((a,b)=>String(b.created_at).localeCompare(String(a.created_at)))[0]||null;
-    const mySignals = (signals&&!signals.error&&signals.data?signals.data:[])
-      .filter(x=>x.occurrence_id===o.id);
+    const mySignals = signalsData.filter(x=>x.occurrence_id===o.id);
     const photoPaths = mine.map(x=>x.storage_path);
     return { id:o.id, example:false, category:o.category, title:o.title,
       description:o.description||"", neighborhood:o.neighborhood, address:o.address||"",
@@ -273,7 +261,54 @@ async function fetchRemote(){
       gpsLng:o.gps_longitude!=null?Number(o.gps_longitude):null,
       locExact:o.latitude!=null&&o.longitude!=null,
       hidden:!!o.is_hidden, hiddenReason:o.hidden_reason||"", photoPaths };
-  });
+}
+// Link direto rapido (Andre 17/12/2026, atraso apos o clique): busca
+// SO a demanda do link primeiro e renderiza o card exclusivo, sem
+// esperar lista/mapa/ideias. A carga completa vem logo depois, em
+// segundo plano, e substitui os dados sem sair da visao exclusiva.
+async function fetchExclusiveDemandFirst(){
+  if(!REMOTE||!exclusiveDemandId) return;
+  const id=exclusiveDemandId;
+  try{
+    const [occ,sup,photos,signals]=await Promise.all([
+      sb.from("occurrences").select("*, profiles!occurrences_author_id_fkey(display_name)").eq("id",id).maybeSingle(),
+      sb.from("supports").select("occurrence_id,user_id,still_there").eq("occurrence_id",id),
+      sb.from("occurrence_photos").select("*").eq("occurrence_id",id).order("created_at",{ascending:true}),
+      sb.from("resolved_signals").select("occurrence_id,user_id,created_at").eq("occurrence_id",id)
+    ]);
+    if(exclusiveDemandId!==id) return; // pessoa ja saiu da visao exclusiva
+    if(occ.error||!occ.data||occ.data.is_hidden) return; // carga completa decide
+    occurrences=[mapRemoteOccurrence(occ.data,sup.data||[],photos.data||[],
+      signals&&!signals.error&&signals.data?signals.data:[])];
+    showingExamples=false;
+    renderAll(); // card ja na tela; dataLoading segue ate a carga completa
+  }catch(e){ /* carga completa logo abaixo resolve */ }
+}
+async function fetchRemote(){
+  let occ, sup, photos, id, votes, signals;
+  try{ [occ, sup, photos, id, votes, signals] = await Promise.all([
+    sb.from("occurrences").select("*, profiles!occurrences_author_id_fkey(display_name)").order("created_at",{ascending:false}),
+    sb.from("supports").select("occurrence_id,user_id,still_there"),
+    sb.from("occurrence_photos").select("*")
+      .order("created_at",{ascending:true}),
+    sb.from("ideas").select("*, profiles!ideas_author_id_fkey(display_name)").order("created_at",{ascending:false}),
+    sb.from("idea_votes").select("idea_id,user_id"),
+    // Opcional até rodar supabase/contador-honesto.sql: erro aqui
+    // não derruba o carregamento, só esconde as sinalizações.
+    sb.from("resolved_signals").select("occurrence_id,user_id,created_at")
+  ]); }catch(e){
+    console.error("Supabase:", e);
+    if(dataLoading){ dataLoading=false; dataLoadError=true; renderAll(); }
+    alert("Não consegui carregar os dados do banco agora. Tente recarregar a página.");
+    return;
+  }
+  const err = occ.error || sup.error || photos.error || id.error || votes.error;
+  if(err){ console.error("Supabase:", err.message);
+    if(dataLoading){ dataLoading=false; dataLoadError=true; renderAll(); }
+    alert("Não consegui carregar os dados do banco agora ("+err.message+"). Tente recarregar a página."); return; }
+  dataLoading=false; dataLoadError=false;
+  occurrences = occ.data.map(o=>mapRemoteOccurrence(o,sup.data,photos.data,
+    signals&&!signals.error&&signals.data?signals.data:[]));
   showingExamples = occurrences.length===0;
   if(showingExamples) occurrences = EXAMPLES;
   ideas = id.data.map(i=>{
@@ -424,7 +459,7 @@ function restoreAfterLogin(){
     return;
   }
   // Link direto de demanda tem prioridade sobre a tela de retorno do login.
-  if(dest && dest!=="inicio" && user && !directDemandId) showScreen(dest,{scroll:"instant"});
+  if(dest && dest!=="inicio" && user && !directDemandId && !exclusiveDemandId) showScreen(dest,{scroll:"instant"});
   let pendingReport=null;
   try{ pendingReport=sessionStorage.getItem("deolho.pendingReport");
     sessionStorage.removeItem("deolho.pendingReport"); }catch(e){}
@@ -445,7 +480,8 @@ function showAuthErrorFromUrl(){
 }
 async function googleLogin(){
   if(!REMOTE){ const n=$("#google-note"); if(n) n.hidden=false; $("#login-dialog").showModal(); return; }
-  try{ sessionStorage.setItem(LS_AFTER_LOGIN, currentScreen||"inicio"); }catch(e){}
+  try{ sessionStorage.setItem(LS_AFTER_LOGIN, currentScreen||"inicio");
+    if(exclusiveDemandId) sessionStorage.setItem("deolho.exclusiveAfterLogin",exclusiveDemandId); }catch(e){}
   const {error}=await sb.auth.signInWithOAuth({provider:"google",
     options:{redirectTo:canonicalSiteUrl()}});
   if(error){ const n=$("#google-note"); $("#login-dialog").showModal();
@@ -563,6 +599,7 @@ function renderStats(){
   });
 }
 function openDemandsFiltered(kind){
+  if(exclusiveDemandId) exitExclusiveDemand();
   $("#filter-category").value="";
   $("#filter-mine").checked=false;
   if(kind==="supports"){
@@ -577,6 +614,7 @@ function openDemandsFiltered(kind){
   showScreen("demandas");
 }
 function clearDemandFilters(){
+  if(exclusiveDemandId) exitExclusiveDemand();
   supportedOnly=false;
   $("#filter-status").value="";
   $("#filter-category").value="";
@@ -622,9 +660,13 @@ function showScreen(name,options={}){
 }
 document.querySelectorAll("[data-screen-nav]").forEach(btn=>{
   btn.onclick=()=>{
-    // Navegou por conta própria: o link direto não puxa a pessoa de volta.
-    if(btn.dataset.screenNav!=="demandas"){ directDemandId=null; pendingDemandId=null; }
+    // Navegou por conta própria: sai da visao exclusiva; tocar em
+    // Demandas no menu mostra a lista toda, como o rotulo promete.
+    const wasExclusive=!!exclusiveDemandId;
+    if(wasExclusive) exitExclusiveDemand();
+    else { directDemandId=null; pendingDemandId=null; }
     showScreen(btn.dataset.screenNav);
+    if(wasExclusive) renderAll();
   };
 });
 
@@ -2730,69 +2772,19 @@ function findOccurrenceCard(id){
     .find(card=>card.dataset.occurrenceCard===String(id))||null;
 }
 function openOccurrenceFromMap(id,opts={}){
-  const direct=!!opts.direct;
   if(mapExpanded) setMapExpanded(false);
   if(map) map.closePopup();
-  let card=findOccurrenceCard(id);
-  if(!card){
-    // Filtro atual escondendo a demanda não pode virar beco sem saída.
-    supportedOnly=false;
-    $("#filter-status").value="";
-    $("#filter-category").value="";
-    $("#filter-mine").checked=false;
-    renderAll();
-    card=findOccurrenceCard(id);
-  }
-  if(!card) return false;
-  showScreen("demandas",{scroll:false});
+  // Visao exclusiva: so esta demanda na tela, expandida, com botao
+  // claro pra voltar a lista. Vale pro link direto (?demanda=id, o que
+  // a Ouvidoria clica no computador), pro balao do mapa e pra previa.
+  exclusiveDemandId=String(id);
+  pendingDemandId=null; directDemandId=null; highlightedDemandId=null;
   openDetailsIds.add(String(id));
-  const details=card.querySelector("details");
-  if(details) details.open=true;
-  highlightedDemandId=String(id);
-  document.querySelectorAll(".card.is-highlighted")
-    .forEach(el=>el.classList.remove("is-highlighted"));
-  card.classList.add("is-highlighted");
-  const reduceMotion=window.matchMedia("(prefers-reduced-motion: reduce)").matches;
-  // Topo do card (foto, contador e "Eu também vi" visíveis), não o centro
-  // de um card alto expandido. Link direto pousa instantâneo, sem rolagem
-  // longa atravessando a lista.
-  const scrollToCard=()=>{
-    const c=findOccurrenceCard(id);
-    if(!c||currentScreen!=="demandas") return;
-    const d=c.querySelector("details"); if(d) d.open=true;
-    c.classList.add("is-highlighted");
-    c.scrollIntoView({behavior:(direct||reduceMotion)?"auto":"smooth",block:"start"});
-  };
-  if(direct){
-    scrollToCard();
-    card.focus({preventScroll:true});
-    // Reaplica a rolagem enquanto login/dados/fotos assentam e a lista é
-    // re-renderizada; para na hora se a pessoa rolar/navegar por conta.
-    if(directDemandTimersFor!==String(id)){
-      directDemandTimersFor=String(id);
-      [300,900,2000,4000].forEach(ms=>setTimeout(()=>{
-        if(directDemandId===String(id)&&!directDemandUserMoved) scrollToCard();
-      },ms));
-      setTimeout(()=>{
-        if(directDemandId===String(id)){ directDemandId=null; pendingDemandId=null; }
-        if(highlightedDemandId===String(id)){
-          highlightedDemandId=null;
-          const c=findOccurrenceCard(id);
-          if(c) c.classList.remove("is-highlighted");
-        }
-      },6000);
-    }
-  }else{
-    setTimeout(()=>{ scrollToCard(); card.focus({preventScroll:true}); },90);
-    setTimeout(()=>{
-      if(highlightedDemandId===String(id)){
-        highlightedDemandId=null;
-        const c=findOccurrenceCard(id);
-        if(c) c.classList.remove("is-highlighted");
-      }
-    },4000);
-  }
-  return true;
+  showScreen("demandas",{scroll:"instant"});
+  renderAll();
+  const card=findOccurrenceCard(id);
+  if(card) card.focus({preventScroll:true});
+  return !!card;
 }
 document.addEventListener("click",ev=>{
   const btn=ev.target.closest("[data-open-occurrence]");
@@ -3191,7 +3183,25 @@ function renderAll(){
     const clearBtn=$("#clear-filter");
     if(clearBtn) clearBtn.onclick=clearDemandFilters;
   }
-  let list=visibleOccurrences().filter(o=>
+  // Visao exclusiva: esconde filtros, titulo vira singular e a lista
+  // tem so a demanda do link. Carregando/missing tratados abaixo.
+  const exclusiveBar=$("#exclusive-demand-bar");
+  const filtersBox=$("#demand-filters");
+  const demandasTitle=$("#demandas-title");
+  if(exclusiveDemandId){
+    openDetailsIds.add(String(exclusiveDemandId));
+    if(exclusiveBar) exclusiveBar.hidden=false;
+    if(filtersBox) filtersBox.hidden=true;
+    if(chip) chip.hidden=true;
+    if(demandasTitle) demandasTitle.textContent="Demanda";
+  }else{
+    if(exclusiveBar) exclusiveBar.hidden=true;
+    if(filtersBox) filtersBox.hidden=false;
+    if(demandasTitle) demandasTitle.textContent="Demandas da cidade";
+  }
+  let list=exclusiveDemandId
+    ? visibleOccurrences().filter(o=>String(o.id)===String(exclusiveDemandId))
+    : visibleOccurrences().filter(o=>
     (!supportedOnly||(o.supports||0)>=1)&&
     (!$("#filter-status").value||o.status===$("#filter-status").value)&&
     (!sel.value||o.category===sel.value)&&
@@ -3210,7 +3220,7 @@ function renderAll(){
               :`<figure class="before-after-empty"><span aria-hidden="true">${categoryIcon(o.category)}</span><figcaption>Antes</figcaption></figure>`}
             <figure><img src="${esc(o.afterPhoto)}" alt="Foto do depois, já resolvido"><figcaption>Depois ✓</figcaption></figure>
           </div>`
-        :o.photo?`<div class="card-media"><img src="${esc(o.photo)}" alt="Foto da demanda">${(o.photos||[]).length>1?`<button type="button" class="card-photo-count" data-open-gallery="${o.id}" aria-label="Ver as ${o.photos.length} fotos desta demanda">📸 ${o.photos.length} fotos</button>`:""}</div>`
+        :o.photo?`<div class="card-media"><img src="${esc(o.photo)}" alt="Foto da demanda" decoding="async"${exclusiveDemandId?' fetchpriority="high"':""}>${(o.photos||[]).length>1?`<button type="button" class="card-photo-count" data-open-gallery="${o.id}" aria-label="Ver as ${o.photos.length} fotos desta demanda">📸 ${o.photos.length} fotos</button>`:""}</div>`
         :`<div class="card-art" aria-hidden="true">${categoryIcon(o.category)}</div>`}
       <p><span class="badge">${esc(o.category)}</span>${gpsBadgeHtml(o)}
       ${o.example?`<span class="badge example">EXEMPLO</span>`:""}
@@ -3256,8 +3266,11 @@ function renderAll(){
     </article>`).join("")
     :dataLoading?`<p class="hint" role="status">Carregando demandas da cidade…</p>`
     :dataLoadError&&!occurrences.length?`<p class="hint">Não consegui carregar as demandas agora. Tente recarregar a página.</p>`
+    :exclusiveDemandId?`<p class="hint">Não encontrei esta demanda — ela pode ter sido removida ou ocultada pela moderação. Toque em “Ver todas as demandas” para ver as demais.</p>`
     :`<p class="hint">Nenhuma demanda neste filtro.</p>`;
   bindSupportButtons($("#occurrences"));
+  const exitBtn=$("#exit-exclusive-demand");
+  if(exitBtn) exitBtn.onclick=()=>{ exitExclusiveDemand(); renderAll(); showScreen("demandas",{scroll:"instant"}); };
   document.querySelectorAll("#occurrences [data-open-gallery]").forEach(b=>b.onclick=()=>{
     const card=b.closest("[data-occurrence-card]"); if(!card) return;
     const details=card.querySelector("details"); if(details) details.open=true;
@@ -3308,6 +3321,15 @@ function renderAll(){
       },140);
     },{passive:true});
   });
+  // Fluidez na visao exclusiva: mapa/grafico/ideias/lote/moderacao
+  // nao seguram o card do link; renderizam ao voltar pra lista.
+  if(exclusiveDemandId){
+    if(pendingDemandId&&!dataLoading){
+      pendingDemandId=null; directDemandId=null;
+      if(currentScreen!=="demandas") showScreen("demandas",{scroll:"instant"});
+    }
+    return;
+  }
   renderHomePreview();
   // CQ Andre 16/12/2026: filtro da aba Demandas (Minhas, status,
   // categoria, só com apoio) vale só na lista de Demandas. O mapa —
@@ -3322,13 +3344,13 @@ function renderAll(){
   // cada render enquanto estiver ativo (login/dados chegando depois não
   // desfazem a abertura). Guarda evita recursão quando o filtro esconde
   // o card e openOccurrenceFromMap re-renderiza para limpar os filtros.
-  if(pendingDemandId&&!dataLoading&&!applyingDirectDemand){
-    const target=occurrences.find(o=>String(o.id)===pendingDemandId&&!o.hidden);
-    if(target){
-      applyingDirectDemand=true;
-      try{ openOccurrenceFromMap(pendingDemandId,{direct:true}); }
-      finally{ applyingDirectDemand=false; }
-    }else if(!REMOTE||occurrences.length){ pendingDemandId=null; directDemandId=null; }
+  if(pendingDemandId&&!dataLoading){
+    // Dados chegaram: a visao exclusiva ja esta renderizada acima;
+    // so garante a tela de Demandas e encerra o estado pendente.
+    // Demanda inexistente/oculta mostra o aviso exclusivo, sem jogar
+    // a pessoa na lista geral sem explicacao.
+    pendingDemandId=null; directDemandId=null;
+    if(currentScreen!=="demandas") showScreen("demandas",{scroll:"instant"});
   }
 }
 
@@ -3639,9 +3661,13 @@ const modFilter=document.getElementById("mod-filter");
 if(modFilter) modFilter.addEventListener("change",renderModeration);
 
 ["filter-status","filter-category","filter-sort","filter-mine"].forEach(id=>$("#"+id).addEventListener("change",()=>{
+  if(exclusiveDemandId) exitExclusiveDemand();
   directDemandId=null; pendingDemandId=null; renderAll();
 }));
 renderAll();
+document.addEventListener("DOMContentLoaded",()=>{
+  if(typeof L!=="undefined"&&!exclusiveDemandId) renderMap(visibleOccurrences());
+});
 // Link direto para a ação (bio do Instagram, WhatsApp): ?registrar ou #registrar.
 if(pendingDemandId){
   // Link direto de demanda: já nasce na aba Demandas (carregando ali),
@@ -3656,7 +3682,8 @@ if(REMOTE){
   // setTimeout: chamar o Supabase dentro do callback de auth pode travar
   // a sessão (lock interno), sobretudo no Safari do iPhone.
   sb.auth.onAuthStateChange((_event,session)=>{ setTimeout(()=>setRemoteUser(session),0); });
-  fetchRemote();
+  if(exclusiveDemandId) fetchExclusiveDemandFirst().then(()=>fetchRemote());
+  else fetchRemote();
 }
 
 /* Mascote: voz só ao tocar; animação leve carregada depois da tela abrir. */
