@@ -2327,31 +2327,36 @@ function mapPointLink(o){
 function batchText(){
   const list=batchSelected();
   const today=new Date().toLocaleDateString("pt-BR");
-  const lines=[`DE OLHO COLATINA — Lote de demandas da comunidade (${today})`,
-    "A cidade cuidando da cidade. Demandas registradas por moradores, organizadas por bairro e categoria para encaminhamento à Ouvidoria.",
-    "Registrar no De Olho acompanha com transparência e não substitui o protocolo oficial; este lote organiza as demandas para a Prefeitura registrar e responder pelos canais oficiais.",""];
+  // Formato respirado pra e-mail (CQ Andre 17/12/2026, Gmail): demanda
+  // numerada, detalhe curto numa linha, links rotulados e linha em
+  // branco entre demandas — quem recebe lê sem caçar onde uma acaba.
+  const lines=[`DE OLHO COLATINA — Lote de demandas (${today})`,
+    "Demandas de moradores organizadas por bairro e categoria, para encaminhamento à Ouvidoria. Registrar no De Olho não substitui o protocolo oficial.",""];
   const byNeighborhood={};
   list.forEach(o=>{ (byNeighborhood[o.neighborhood]??={})[o.category]??=[];
     byNeighborhood[o.neighborhood][o.category].push(o); });
+  let n=0;
   Object.entries(byNeighborhood).forEach(([nb,cats])=>{
-    lines.push(`BAIRRO: ${nb}`);
+    lines.push(`BAIRRO: ${nb}`,"");
     Object.entries(cats).forEach(([cat,items])=>{
-      lines.push(`  ${cat}:`);
+      lines.push(`${cat}:`,"");
       items.forEach(o=>{
+        n++;
         const d=daysOpen(o);
-        const counter=d===0?"registrado hoje":d===1?"há 1 dia":`há ${d} dias`;
-        lines.push(`  - ${o.title}`);
-        lines.push(`    Contador: ${counter} (registrado em ${fmtDate(o.createdAt)}) · Apoios: ${o.supports} morador(es) confirmaram (“eu também vi”)`);
-        lines.push(`    Endereço/referência: ${o.address&&o.address.trim()?o.address.trim():"sem endereço escrito — ver ponto no mapa"}`);
+        const counter=d===0?"Registrado hoje":d===1?"Há 1 dia":`Há ${d} dias`;
+        const supports=o.supports===1?"1 apoio":`${o.supports} apoios`;
+        const ref=o.address&&o.address.trim()?o.address.trim():"ver ponto no mapa";
+        lines.push(`${n}. ${o.title}`);
+        lines.push(`${counter} (desde ${fmtDate(o.createdAt)}) · ${supports} · Referência: ${ref}`);
+        lines.push(`Foto e localização: ${demandLink(o)}`);
         const mp=mapPointLink(o);
-        if(mp) lines.push(`    Ponto no mapa: ${mp}`);
-        lines.push(`    Demanda no De Olho: ${demandLink(o)}`);
+        if(mp) lines.push(`Ponto no mapa: ${mp}`);
+        lines.push("");
       });
     });
-    lines.push("");
   });
   if(!list.length) lines.push("Nenhuma demanda selecionada para este lote.","");
-  lines.push(`Total: ${list.length} demanda(s) neste lote. Gerado pelo De Olho Colatina — projeto piloto da comunidade, sem prazo garantido de resposta ou solução.`);
+  lines.push(`Total: ${list.length} demanda(s). De Olho Colatina — projeto piloto da comunidade, sem prazo garantido de resposta ou solução.`);
   return lines.join("\n");
 }
 
