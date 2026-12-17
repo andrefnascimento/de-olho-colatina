@@ -28,7 +28,7 @@
 <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css">
 <link rel="stylesheet" href="https://unpkg.com/leaflet.markercluster@1.5.3/dist/MarkerCluster.css">
 <link rel="stylesheet" href="https://unpkg.com/leaflet.markercluster@1.5.3/dist/MarkerCluster.Default.css">
-<link rel="stylesheet" href="assets/style.css?v=20261217-tema-claro">
+<link rel="stylesheet" href="assets/style.css?v=20261217-aviso-foto">
 </head>
 <body>
 <div class="tricolor" aria-hidden="true"><span></span><span></span><span></span></div>
@@ -152,6 +152,7 @@
 
       <fieldset class="form-step" data-step="1">
         <legend>📸 Fotos do problema <span class="optional">(opcional, mas dá peso — até 3)</span></legend>
+        <p class="hint">👀 Dica rápida: evite rosto e placa na foto — foque no problema.</p>
         <div class="photo-actions" id="photo-actions">
           <button type="button" id="photo-camera" class="primary big photo-btn">📸 Tirar foto do problema</button>
           <button type="button" id="photo-gallery" class="photo-btn">🖼️ Escolher da galeria</button>
@@ -491,6 +492,7 @@
     <p class="hint" id="edit-location-note"></p>
     <button type="button" id="edit-clear-location" class="location-alt">Remover pino exato</button>
     <p class="step-label">📸 Fotos <span class="optional">(até 3 — a primeira é a capa)</span></p>
+    <p class="hint">👀 Dica rápida: evite rosto e placa na foto — foque no problema.</p>
     <div id="edit-photo-thumbs" class="photo-thumbs"></div>
     <p id="edit-photo-info" class="hint" role="status"></p>
     <div class="photo-add-row" id="edit-photo-add-row">
@@ -561,7 +563,7 @@
 <script defer src="https://unpkg.com/leaflet.heat@0.2.0/dist/leaflet-heat.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
 <script src="assets/config.js?v=20261214-balao-manutencao"></script>
-<script src="assets/app.js?v=20261217-tema-claro"></script>
+<script src="assets/app.js?v=20261217-aviso-foto"></script>
 <script>
 (function(){
   // Instalar como aplicativo (PWA) + service worker — 14/12/2026
