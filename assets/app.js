@@ -3138,6 +3138,118 @@ function supportBlockHtml(o){
 // Previa de demandas reais na home (15/12/2026): prova antes do
 // mapa/grafico. So demanda real — exemplo ficticio nunca aparece
 // aqui como se fosse de verdade; sem real, a secao some.
+
+// ---------- Foto grande / lightbox (Andre 17/12/2026) ----------
+// No computador a foto do card nao abria: clicar na capa/galeria
+// abre visualizacao grande com carrossel (setas, teclado, toque),
+// contador e fechar facil. A foto grande so carrega ao abrir.
+let lightboxState=null, lightboxEl=null, lightboxLastFocus=null;
+function ensureLightbox(){
+  if(lightboxEl) return lightboxEl;
+  lightboxEl=document.createElement("div");
+  lightboxEl.className="photo-lightbox"; lightboxEl.hidden=true;
+  lightboxEl.setAttribute("role","dialog");
+  lightboxEl.setAttribute("aria-modal","true");
+  lightboxEl.setAttribute("aria-label","Foto da demanda em tamanho grande");
+  lightboxEl.innerHTML=`
+    <div class="photo-lightbox-top">
+      <span class="photo-lightbox-counter" aria-live="polite"></span>
+      <button type="button" class="photo-lightbox-close" aria-label="Fechar foto grande">✕</button>
+    </div>
+    <figure class="photo-lightbox-figure">
+      <img class="photo-lightbox-img" alt="">
+      <figcaption class="photo-lightbox-caption"></figcaption>
+    </figure>
+    <button type="button" class="photo-lightbox-btn photo-lightbox-prev" aria-label="Foto anterior">‹</button>
+    <button type="button" class="photo-lightbox-btn photo-lightbox-next" aria-label="Próxima foto">›</button>`;
+  document.body.appendChild(lightboxEl);
+  lightboxEl.querySelector(".photo-lightbox-close").onclick=closePhotoLightbox;
+  lightboxEl.querySelector(".photo-lightbox-prev").onclick=e=>{e.stopPropagation();stepPhotoLightbox(-1);};
+  lightboxEl.querySelector(".photo-lightbox-next").onclick=e=>{e.stopPropagation();stepPhotoLightbox(1);};
+  // Fechar clicando fora da foto (fundo/top/legenda), nunca na foto/setas.
+  lightboxEl.addEventListener("click",e=>{
+    if(e.target===lightboxEl||e.target.classList.contains("photo-lightbox-figure")
+      ||e.target.classList.contains("photo-lightbox-top")
+      ||e.target.classList.contains("photo-lightbox-caption")) closePhotoLightbox();
+  });
+  // Toque: arrastar pro lado troca de foto (celular); clique simples nao.
+  let touchX=null,touchY=null;
+  lightboxEl.addEventListener("touchstart",e=>{
+    const t=e.changedTouches[0]; touchX=t.clientX; touchY=t.clientY;
+  },{passive:true});
+  lightboxEl.addEventListener("touchend",e=>{
+    if(touchX==null) return;
+    const t=e.changedTouches[0], dx=t.clientX-touchX, dy=t.clientY-touchY;
+    touchX=touchY=null;
+    if(Math.abs(dx)>48&&Math.abs(dx)>Math.abs(dy)*1.4) stepPhotoLightbox(dx<0?1:-1);
+  },{passive:true});
+  document.addEventListener("keydown",e=>{
+    if(!lightboxState) return;
+    if(e.key==="Escape") closePhotoLightbox();
+    else if(e.key==="ArrowLeft") stepPhotoLightbox(-1);
+    else if(e.key==="ArrowRight") stepPhotoLightbox(1);
+    else if(e.key==="Home") showPhotoLightbox(0);
+    else if(e.key==="End") showPhotoLightbox(lightboxState.items.length-1);
+    else return;
+    e.preventDefault();
+  });
+  return lightboxEl;
+}
+function showPhotoLightbox(i){
+  if(!lightboxState) return;
+  const items=lightboxState.items, n=items.length;
+  lightboxState.idx=((i%n)+n)%n;
+  const item=items[lightboxState.idx], el=ensureLightbox();
+  const img=el.querySelector(".photo-lightbox-img");
+  img.src=item.src; // grande so agora, ao abrir/navegar
+  img.alt=item.label||("Foto "+(lightboxState.idx+1)+" de "+n+" da demanda");
+  el.querySelector(".photo-lightbox-counter").textContent=(lightboxState.idx+1)+"/"+n;
+  el.querySelector(".photo-lightbox-caption").textContent=
+    [lightboxState.title,item.caption].filter(Boolean).join(" · ");
+  const multi=n>1;
+  el.querySelector(".photo-lightbox-prev").hidden=!multi;
+  el.querySelector(".photo-lightbox-next").hidden=!multi;
+}
+function stepPhotoLightbox(d){ if(lightboxState) showPhotoLightbox(lightboxState.idx+d); }
+function openPhotoLightbox(items,idx,title){
+  const clean=(items||[]).filter(x=>x&&x.src);
+  if(!clean.length) return;
+  lightboxLastFocus=document.activeElement;
+  lightboxState={items:clean,idx:0,title:title||""};
+  const el=ensureLightbox();
+  el.hidden=false;
+  document.body.classList.add("photo-lightbox-open");
+  showPhotoLightbox(idx||0);
+  el.querySelector(".photo-lightbox-close").focus({preventScroll:true});
+}
+function closePhotoLightbox(){
+  if(!lightboxState) return;
+  lightboxState=null;
+  if(lightboxEl){
+    lightboxEl.hidden=true;
+    lightboxEl.querySelector(".photo-lightbox-img").removeAttribute("src");
+  }
+  document.body.classList.remove("photo-lightbox-open");
+  if(lightboxLastFocus&&lightboxLastFocus.focus) lightboxLastFocus.focus({preventScroll:true});
+  lightboxLastFocus=null;
+}
+// Fotos de uma demanda no formato do lightbox (antes/depois rotulado).
+function demandLightboxItems(o){
+  const items=(o.photos&&o.photos.length?o.photos:(o.photo?[o.photo]:[]))
+    .map(src=>({src,caption:o.afterPhoto?"Antes":""}));
+  if(o.afterPhoto) items.push({src:o.afterPhoto,caption:"Depois ✓"});
+  return items;
+}
+function bindPhotoLightbox(root){
+  (root||document).querySelectorAll("[data-open-lightbox]").forEach(el=>{
+    el.onclick=()=>{
+      const o=occurrences.find(x=>String(x.id)===String(el.dataset.openLightbox));
+      if(o) openPhotoLightbox(demandLightboxItems(o),
+        Number(el.dataset.photoIndex||0),o.title);
+    };
+  });
+}
+
 function renderHomePreview(){
   const sec=$("#home-preview"), list=$("#home-preview-list");
   if(!sec||!list) return;
@@ -3147,7 +3259,7 @@ function renderHomePreview(){
   sec.dataset.hasReal=real.length?"1":"";
   list.innerHTML=real.map(o=>`
     <article class="preview-card">
-      ${o.photo?`<img src="${esc(o.photo)}" alt="" loading="lazy" decoding="async">`
+      ${o.photo?`<img src="${esc(o.photo)}" alt="" loading="lazy" decoding="async" class="photo-zoomable" data-open-lightbox="${esc(o.id)}" data-photo-index="0" title="Clique para ampliar a foto">`
         :`<span class="preview-art" aria-hidden="true">${categoryIcon(o.category)}</span>`}
       <div class="preview-body">
         <p class="preview-meta"><span class="badge">${esc(o.category)}</span>${hasGpsSeal(o)?` <span class="badge gps">${gpsSealShort(o)}</span>`:""}${o.status==="resolved"?` <span class="badge resolved">Resolvida</span>`:""}</p>
@@ -3156,6 +3268,7 @@ function renderHomePreview(){
         <button type="button" class="preview-open" data-open-occurrence="${esc(o.id)}">Ver demanda</button>
       </div>
     </article>`).join("");
+  bindPhotoLightbox(list);
   updateHomePreviewVisibility();
 }
 function updateHomePreviewVisibility(){
@@ -3216,11 +3329,11 @@ function renderAll(){
     <article class="card${highlightedDemandId===String(o.id)?" is-highlighted":""}" data-occurrence-card="${esc(o.id)}" tabindex="-1">
       ${o.status==="resolved"&&o.afterPhoto
         ?`<div class="before-after">
-            ${o.photo?`<figure><img src="${esc(o.photo)}" alt="Foto de antes, do problema"><figcaption>Antes</figcaption></figure>`
+            ${o.photo?`<figure><img src="${esc(o.photo)}" alt="Foto de antes, do problema" class="photo-zoomable" data-open-lightbox="${esc(o.id)}" data-photo-index="0" title="Clique para ampliar a foto"><figcaption>Antes</figcaption></figure>`
               :`<figure class="before-after-empty"><span aria-hidden="true">${categoryIcon(o.category)}</span><figcaption>Antes</figcaption></figure>`}
-            <figure><img src="${esc(o.afterPhoto)}" alt="Foto do depois, já resolvido"><figcaption>Depois ✓</figcaption></figure>
+            <figure><img src="${esc(o.afterPhoto)}" alt="Foto do depois, já resolvido" class="photo-zoomable" data-open-lightbox="${esc(o.id)}" data-photo-index="${(o.photos||[]).length}" title="Clique para ampliar a foto"><figcaption>Depois ✓</figcaption></figure>
           </div>`
-        :o.photo?`<div class="card-media"><img src="${esc(o.photo)}" alt="Foto da demanda" decoding="async"${exclusiveDemandId?' fetchpriority="high"':""}>${(o.photos||[]).length>1?`<button type="button" class="card-photo-count" data-open-gallery="${o.id}" aria-label="Ver as ${o.photos.length} fotos desta demanda">📸 ${o.photos.length} fotos</button>`:""}</div>`
+        :o.photo?`<div class="card-media"><button type="button" class="card-media-btn" data-open-lightbox="${esc(o.id)}" data-photo-index="0" aria-label="Ampliar foto da demanda" title="Clique para ampliar a foto"><img src="${esc(o.photo)}" alt="Foto da demanda" decoding="async"${exclusiveDemandId?' fetchpriority="high"':""}></button>${(o.photos||[]).length>1?`<button type="button" class="card-photo-count" data-open-lightbox="${esc(o.id)}" data-photo-index="0" aria-label="Ver as ${o.photos.length} fotos desta demanda em tamanho grande">📸 ${o.photos.length} fotos</button>`:`<span class="card-photo-count" aria-hidden="true">🔍 ampliar</span>`}</div>`
         :`<div class="card-art" aria-hidden="true">${categoryIcon(o.category)}</div>`}
       <p><span class="badge">${esc(o.category)}</span>${gpsBadgeHtml(o)}
       ${o.example?`<span class="badge example">EXEMPLO</span>`:""}
@@ -3235,7 +3348,7 @@ function renderAll(){
       ${shareRowHtml(o)}
       <details${openDetailsIds.has(String(o.id))?" open":""}><summary>Ver detalhes</summary>
       ${(o.photos||[]).length>1?`<div class="photo-gallery" data-gallery>
-        <div class="photo-gallery-track">${o.photos.map((src,i)=>`<img src="${esc(src)}" alt="Foto ${i+1} de ${o.photos.length} da demanda" loading="lazy" decoding="async">`).join("")}</div>
+        <div class="photo-gallery-track">${o.photos.map((src,i)=>`<img src="${esc(src)}" alt="Foto ${i+1} de ${o.photos.length} da demanda" loading="lazy" decoding="async" class="photo-zoomable" data-open-lightbox="${esc(o.id)}" data-photo-index="${i}" title="Clique para ampliar a foto">`).join("")}</div>
         <button type="button" class="gallery-btn gallery-prev" aria-label="Foto anterior">‹</button>
         <button type="button" class="gallery-btn gallery-next" aria-label="Próxima foto">›</button>
         <span class="gallery-counter">1/${o.photos.length}</span>
@@ -3271,12 +3384,7 @@ function renderAll(){
   bindSupportButtons($("#occurrences"));
   const exitBtn=$("#exit-exclusive-demand");
   if(exitBtn) exitBtn.onclick=()=>{ exitExclusiveDemand(); renderAll(); showScreen("demandas",{scroll:"instant"}); };
-  document.querySelectorAll("#occurrences [data-open-gallery]").forEach(b=>b.onclick=()=>{
-    const card=b.closest("[data-occurrence-card]"); if(!card) return;
-    const details=card.querySelector("details"); if(details) details.open=true;
-    const gallery=card.querySelector("[data-gallery]");
-    if(gallery) gallery.scrollIntoView({behavior:"smooth",block:"center"});
-  });
+  bindPhotoLightbox($("#occurrences"));
   document.querySelectorAll("[data-resolve]").forEach(b=>b.onclick=()=>resolveOcc(b.dataset.resolve));
   document.querySelectorAll("[data-advance]").forEach(b=>b.onclick=()=>advanceCityStatus(b.dataset.advance));
   document.querySelectorAll("[data-revert-status]").forEach(b=>b.onclick=()=>revertCityStatus(b.dataset.revertStatus));
