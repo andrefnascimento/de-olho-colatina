@@ -1295,32 +1295,71 @@ function renderPhotoPreview(info){
   $("#photo-add-row").hidden=!(n>0&&n<MAX_PHOTOS);
   $("#photo-camera").textContent=n?"📸 Tirar outra foto":"📸 Tirar foto do problema";
 }
+// Canvas saiu vazio? Amostra uma grade de pixels: foto de verdade tem
+// variação; canvas não desenhado é branco (fundo) ou preto uniformes.
+// Relato real 17/12/2026 (Android, foto da galeria): createImageBitmap
+// devolveu dimensões mas drawImage não pintou nada — subiram 3 JPEGs
+// 720x1600 branco puro, idênticos. Nunca subir foto vazia sem conferir.
+function canvasLooksBlank(canvas){
+  try{
+    const ctx=canvas.getContext("2d",{willReadFrequently:true});
+    const cols=24, rows=24;
+    let min=255, max=0;
+    for(let y=0;y<rows;y++) for(let x=0;x<cols;x++){
+      const px=Math.min(canvas.width-1,Math.floor((x+0.5)*canvas.width/cols));
+      const py=Math.min(canvas.height-1,Math.floor((y+0.5)*canvas.height/rows));
+      const d=ctx.getImageData(px,py,1,1).data;
+      const lum=(d[0]+d[1]+d[2])/3;
+      if(lum<min) min=lum;
+      if(lum>max) max=lum;
+    }
+    return max-min<8; // praticamente uma cor só: não desenhou
+  }catch(e){ return false; } // sem leitura, não bloqueia o fluxo normal
+}
 async function compressPhoto(file){
   // Comprime no aparelho: máx. ~1600px, JPEG mirando ~300KB — menos dados
   // de quem registra na rua, envio rápido em 4G fraco.
-  // Foto da galeria (relato 17/12/2026: "fica tudo preto"): respeitar a
-  // orientação EXIF e pintar fundo branco antes — JPEG de imagem com
-  // transparência/HEIC convertido saía preto no canvas transparente.
-  let bmp=null, objectUrl=null;
-  try{ bmp=await createImageBitmap(file,{imageOrientation:"from-image"}); }
-  catch(e){ try{ bmp=await createImageBitmap(file); }catch(e2){} }
-  if(!bmp){
-    bmp=await new Promise((res,rej)=>{ const img=new Image();
-      objectUrl=URL.createObjectURL(file);
-      img.onload=()=>res(img); img.onerror=rej;
-      img.src=objectUrl; });
+  // Foto da galeria (relato 17/12/2026: "fica tudo preto", depois branco):
+  // respeitar a orientação EXIF, pintar fundo branco antes e CONFERIR os
+  // pixels depois. Se um caminho de decodificação entregar canvas vazio,
+  // tenta o próximo; se todos falharem, preparePhoto sobe o original.
+  const attempts=[
+    async()=>createImageBitmap(file,{imageOrientation:"from-image"}),
+    async()=>createImageBitmap(file),
+    async()=>{ // <img> + decode(): caminho diferente do ImageBitmap
+      const url=URL.createObjectURL(file);
+      try{
+        const img=new Image();
+        img.src=url;
+        if(img.decode) await img.decode();
+        else await new Promise((res,rej)=>{ img.onload=res; img.onerror=rej; });
+        return {img,url};
+      }catch(e){ URL.revokeObjectURL(url); throw e; }
+    }
+  ];
+  let canvas=null, lastError=null;
+  for(const attempt of attempts){
+    let src=null, objectUrl=null;
+    try{
+      const got=await attempt();
+      if(got&&got.img){ src=got.img; objectUrl=got.url; } else src=got;
+      const w0=src.naturalWidth||src.width,h0=src.naturalHeight||src.height;
+      if(!w0||!h0) throw new Error("foto sem dimensões legíveis");
+      const scale=Math.min(1,1600/Math.max(w0,h0));
+      const c=document.createElement("canvas");
+      c.width=Math.max(1,Math.round(w0*scale));
+      c.height=Math.max(1,Math.round(h0*scale));
+      const ctx=c.getContext("2d",{willReadFrequently:true});
+      ctx.fillStyle="#ffffff"; ctx.fillRect(0,0,c.width,c.height);
+      ctx.drawImage(src,0,0,c.width,c.height);
+      if(canvasLooksBlank(c)) throw new Error("foto saiu vazia na compressão");
+      canvas=c;
+    }catch(e){ lastError=e; canvas=null; }
+    if(src&&src.close) src.close();
+    if(objectUrl) URL.revokeObjectURL(objectUrl);
+    if(canvas) break;
   }
-  const w0=bmp.naturalWidth||bmp.width,h0=bmp.naturalHeight||bmp.height;
-  if(!w0||!h0) throw new Error("foto sem dimensões legíveis");
-  const scale=Math.min(1,1600/Math.max(w0,h0));
-  const canvas=document.createElement("canvas");
-  canvas.width=Math.max(1,Math.round(w0*scale));
-  canvas.height=Math.max(1,Math.round(h0*scale));
-  const ctx=canvas.getContext("2d");
-  ctx.fillStyle="#ffffff"; ctx.fillRect(0,0,canvas.width,canvas.height);
-  ctx.drawImage(bmp,0,0,canvas.width,canvas.height);
-  if(bmp.close) bmp.close();
-  if(objectUrl) URL.revokeObjectURL(objectUrl);
+  if(!canvas) throw lastError||new Error("compressão falhou");
   let quality=0.82, blob=null;
   for(let i=0;i<4;i++){
     blob=await new Promise(r=>canvas.toBlob(r,"image/jpeg",quality));
@@ -1340,12 +1379,24 @@ async function preparePhoto(file){
   try{ return await compressPhoto(file); }
   catch(e){
     const okType=/^image\/(jpeg|png|webp|gif)$/i.test(file.type||"");
-    if(okType&&file.size<=8*1024*1024){
+    if(okType&&file.size<=12*1024*1024){
       const dataUrl=await new Promise(r=>{ const fr=new FileReader();
         fr.onload=()=>r(fr.result); fr.onerror=()=>r(null);
         fr.readAsDataURL(file); });
+      // Só sobe o original se ele realmente aparece neste aparelho —
+      // foto vazia/branca nunca entra (relato 17/12/2026).
       const loads=dataUrl&&await new Promise(r=>{ const img=new Image();
-        img.onload=()=>r(img.naturalWidth>0); img.onerror=()=>r(false);
+        img.onload=()=>{
+          if(!img.naturalWidth) return r(false);
+          const c=document.createElement("canvas");
+          c.width=Math.min(96,img.naturalWidth);
+          c.height=Math.max(1,Math.round(c.width*img.naturalHeight/img.naturalWidth));
+          const ctx=c.getContext("2d",{willReadFrequently:true});
+          ctx.fillStyle="#ffffff"; ctx.fillRect(0,0,c.width,c.height);
+          ctx.drawImage(img,0,0,c.width,c.height);
+          r(!canvasLooksBlank(c));
+        };
+        img.onerror=()=>r(false);
         img.src=dataUrl; });
       if(loads) return {blob:file,dataUrl};
     }
