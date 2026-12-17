@@ -253,6 +253,9 @@
   <section class="panel" id="summary-panel" hidden>
     <h2>📦 Lote para a prefeitura</h2>
     <p>Demandas em aberto ainda <strong>não encaminhadas</strong>, por peso (apoios + dias). Desmarque o que não vai neste lote, copie o texto pronto e cole na Ouvidoria. Prefeitura recebe pauta organizada, não enxurrada.</p>
+    <label>Bairro do lote
+      <select id="batch-neighborhood"><option value="">Todos os bairros</option></select>
+    </label>
     <div id="summary-list"></div>
     <label>Texto do lote, pronto para copiar e enviar
       <textarea id="weekly-summary" rows="14" readonly></textarea>
@@ -555,7 +558,7 @@
 <script src="https://unpkg.com/leaflet.heat@0.2.0/dist/leaflet-heat.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
 <script src="assets/config.js?v=20261214-balao-manutencao"></script>
-<script src="assets/app.js?v=20261216-filtro-so-demandas"></script>
+<script src="assets/app.js?v=20261217-filtro-bairro-lote"></script>
 <script>
 (function(){
   // Instalar como aplicativo (PWA) + service worker — 14/12/2026

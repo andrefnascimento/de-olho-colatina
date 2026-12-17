@@ -2259,10 +2259,15 @@ function renderIdeas(){
 // abertas ainda não encaminhadas, copiar o texto pronto pra Ouvidoria
 // e marcar as incluídas de uma vez. Público não muda.
 let batchDeselected = new Set(); // desmarcadas na mão; resto entra
-function batchEligible(){
+let batchNeighborhood = ""; // "" = todos; filtro por bairro (Andre 17/12/2026)
+function batchEligibleAll(){
   return visibleOccurrences()
     .filter(o=>!o.example&&o.status==="open"&&o.cityStatus==="deolho")
     .sort((a,b)=>priorityScore(b)-priorityScore(a));
+}
+function batchEligible(){
+  const all=batchEligibleAll();
+  return batchNeighborhood?all.filter(o=>((o.neighborhood||"").trim()||"Sem bairro")===batchNeighborhood):all;
 }
 function batchSelected(){
   return batchEligible().filter(o=>!batchDeselected.has(String(o.id)));
@@ -2382,10 +2387,23 @@ function renderSummary(){
     const sl=$("#summary-list"); if(sl) sl.innerHTML="";
     return;
   }
-  const list=batchEligible();
+  const all=batchEligibleAll();
   // Limpa desmarcações de demandas que saíram da fila (encaminhadas etc.)
-  const ids=new Set(list.map(o=>String(o.id)));
+  const ids=new Set(all.map(o=>String(o.id)));
   batchDeselected=new Set([...batchDeselected].filter(id=>ids.has(id)));
+  // Seletor de bairro: só bairros com demanda elegível, com contagem.
+  const counts={};
+  all.forEach(o=>{ const nb=(o.neighborhood||"").trim()||"Sem bairro"; counts[nb]=(counts[nb]||0)+1; });
+  if(batchNeighborhood&&!counts[batchNeighborhood]) batchNeighborhood="";
+  const sel=$("#batch-neighborhood");
+  if(sel){
+    sel.innerHTML=`<option value="">Todos os bairros (${all.length})</option>`+
+      Object.keys(counts).sort((x,y)=>x.localeCompare(y,"pt-BR"))
+        .map(nb=>`<option value="${esc(nb)}"${nb===batchNeighborhood?" selected":""}>${esc(nb)} (${counts[nb]})</option>`).join("");
+    sel.onchange=()=>{ batchNeighborhood=sel.value; renderSummary();
+      batchFeedback(`${batchSelected().length} demanda(s) selecionada(s) para o lote${batchNeighborhood?` — ${batchNeighborhood}`:""}.`); };
+  }
+  const list=batchEligible();
   $("#weekly-summary").value=batchText();
   $("#summary-list").innerHTML=list.length?list.map(o=>`
     <label class="batch-row">
@@ -2393,7 +2411,7 @@ function renderSummary(){
       <span><strong>${esc(o.title)}</strong> — ${esc(o.neighborhood)} · ${esc(o.category)}
       · ${counterLabel(o)} · ${o.supports} apoio(s)${o.address&&o.address.trim()?"":" · 📍 sem endereço escrito"}</span>
     </label>`).join("")
-    :`<p class="hint">Nenhuma demanda em aberto aguardando encaminhamento. 🎉</p>`;
+    :`<p class="hint">${batchNeighborhood?`Nenhuma demanda aguardando encaminhamento em ${esc(batchNeighborhood)}.`:"Nenhuma demanda em aberto aguardando encaminhamento. 🎉"}</p>`;
   document.querySelectorAll("[data-batch-pick]").forEach(cb=>cb.onchange=()=>{
     if(cb.checked) batchDeselected.delete(cb.dataset.batchPick);
     else batchDeselected.add(cb.dataset.batchPick);
