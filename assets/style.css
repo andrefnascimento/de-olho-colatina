@@ -1,4 +1,4 @@
-:root{--celeste:#7ec3e8;--celeste-dark:#2f7fb8;--rosa:#e75480;--ink:#17324a;--muted:#5b7183;--bg:#f4fafe;--card:#fff;--border:#cfe6f4}
+:root{color-scheme:light;--celeste:#7ec3e8;--celeste-dark:#2f7fb8;--rosa:#e75480;--ink:#17324a;--muted:#5b7183;--bg:#f4fafe;--card:#fff;--border:#cfe6f4}
 *{box-sizing:border-box}body{margin:0;font-family:system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;color:var(--ink);background:var(--bg)}
 .tricolor{display:flex;height:8px}.tricolor span{flex:1}.tricolor span:nth-child(1){background:var(--celeste)}.tricolor span:nth-child(2){background:#fff}.tricolor span:nth-child(3){background:var(--rosa)}
 .hero{display:flex;gap:1.5rem;align-items:center;flex-wrap:wrap;padding:2rem clamp(1rem,5vw,4rem);background:linear-gradient(180deg,#dff2fd,#fff)}
@@ -27,7 +27,6 @@ table{width:100%;border-collapse:collapse}th,td{padding:.5rem;border-bottom:1px 
 footer{text-align:center;padding:2rem 1rem;color:var(--muted)}
 dialog{border:1px solid var(--border);border-radius:16px;max-width:min(92vw,420px);padding:1.25rem}
 dialog::backdrop{background:rgba(23,50,74,.45)}
-@media(prefers-color-scheme:dark){:root{--bg:#0d2233;--card:#14304a;--ink:#eaf6fe;--muted:#a9c6da;--border:#27506e}.card{background:#14304a}button{background:#14304a;color:var(--ink)}input,select,textarea{background:#0d2233;color:var(--ink)}}
 
 .tabs{display:flex;gap:.5rem;flex-wrap:wrap}
 .tabs button{font-weight:700}
@@ -57,7 +56,6 @@ dialog::backdrop{background:rgba(23,50,74,.45)}
 .chart-bar .seg-open{background:var(--rosa);height:100%}
 .chart-bar .seg-resolved{background:#2eab66;height:100%}
 .chart-total{color:var(--muted);font-size:.92rem;white-space:nowrap}
-@media(prefers-color-scheme:dark){.chart-bar{background:#0d2233}}
 @media(max-width:560px){.chart-row{grid-template-columns:1fr;gap:.2rem}.chart-total{white-space:normal}}
 
 /* Layout 13/12/2026: mapa em destaque, Cristo no topo, menu de app */
@@ -96,7 +94,6 @@ section[id]{scroll-margin-top:84px}
   .bottom-nav button.register{color:#fff;background:var(--rosa)}
   .tabs{display:none}
 }
-@media(prefers-color-scheme:dark){.topbar{background:linear-gradient(90deg,#14304a,#0d2233 55%,#3a1f2e)}.city-stats .stat{background:#14304a}}
 
 /* Ajuste 13/12/2026: Cristo só em curvas suaves de fundo, nome uma vez, Ideias oculto */
 .topbar{position:sticky;overflow:hidden;min-height:64px}
@@ -161,12 +158,6 @@ dialog{border:none;border-radius:24px;box-shadow:var(--shadow);padding:1.6rem}
   .hero{gap:.4rem}
   .mascot{flex-basis:96px}
 }
-@media(prefers-color-scheme:dark){
-  body{background:linear-gradient(180deg,#14304a 0,#0d2233 340px)}
-  .tabs button,.city-stats .stat,button.big{background:#14304a}
-  input,select,textarea{background:#0d2233}
-  .filters select{background:#14304a}
-}
 
 /* Ideias "Em breve" visível com exemplos (13/12/2026) */
 #tab-ideias{display:block}
@@ -207,7 +198,6 @@ button[disabled]{opacity:.65;cursor:not-allowed}
   .hero-cta{grid-template-columns:1fr 1fr 1fr;align-items:stretch}
   .mascot{flex-basis:130px}.mascot svg{width:130px}
 }
-@media(prefers-color-scheme:dark){.how{background:#14304a}.hero-cta #auth-area button{background:#14304a}}
 
 /* Correção 13/12/2026 23:30 — print do Andre: mascote gigante, menu sem ícones, mapa fora da dobra.
    Regras finais com limites explícitos (vencem as anteriores). */
@@ -250,7 +240,6 @@ main{padding-top:.4rem}
 .mascot{flex:0 0 120px}
 .mascot img{width:120px!important;height:150px!important;max-width:120px;object-fit:cover;object-position:top;border-radius:20px}
 @media(min-width:760px){.hero-cover img{height:360px}.hero-cover figcaption strong{font-size:2.4rem}.mascot{flex-basis:140px}.mascot img{width:140px!important;height:175px!important;max-width:140px}}
-@media(prefers-color-scheme:dark){.hero-top{background:#14304a}}
 
 .examples-banner{margin:12px auto;max-width:980px;background:#fff3d6;border:2px dashed #e8a13a;color:#5b4300;border-radius:16px;padding:12px 16px;font-size:15px}
 .card-art{font-size:54px;text-align:center;padding:18px 0 6px;background:linear-gradient(180deg,#dff2fd,#ffe3ee);border-radius:14px;margin-bottom:10px}
@@ -288,7 +277,6 @@ main{padding-top:.4rem}
 .location-actions button{flex:1 1 160px;min-height:48px}
 #pick-map{height:260px;border-radius:14px;overflow:hidden;margin:.5rem 0;z-index:0}
 #location-status{font-weight:600}
-@media(prefers-color-scheme:dark){.location-box{background:#10283d}}
 
 /* Objetivo (14/12/2026): texto leve para comunidade e gestão pública */
 .objective-teaser{border-left:6px solid var(--rosa)}
@@ -390,10 +378,6 @@ body{background:linear-gradient(165deg,#fdf1f6 0%,#f8f3f8 30%,#f2f9fd 62%,#e9f5f
 .topbar{background:linear-gradient(90deg,rgba(233,245,252,.94),rgba(255,255,255,.94) 55%,rgba(253,241,246,.94))}
 .topbar-brand{display:flex;align-items:center;gap:.55rem}
 .brand-logo{width:36px!important;height:36px!important;max-width:36px!important;max-height:36px!important;object-fit:contain;border-radius:50%;display:block;flex:0 0 36px;box-shadow:0 2px 8px rgba(23,50,74,.14)}
-@media(prefers-color-scheme:dark){
-  body{background:linear-gradient(165deg,#241826 0%,#12283c 45%,#0d2233 100%) fixed}
-  .topbar{background:linear-gradient(90deg,rgba(20,48,74,.94),rgba(13,34,51,.94) 55%,rgba(42,27,42,.94))}
-}
 
 /* GPS no cadastro — correção 14/12/2026 (relato do Andre na rua, iPhone:
    "não autorizado" sem janela de permissão e registro não saiu).
@@ -412,14 +396,6 @@ body{background:linear-gradient(165deg,#fdf1f6 0%,#f8f3f8 30%,#f2f9fd 62%,#e9f5f
 .location-status.is-error{background:#fff4e5;border-color:#f0b35e}
 .location-status.is-info{background:#eef7fd;border-color:#bcdcf2}
 .location-help{margin:.55rem 0 0;padding:.75rem .85rem;border-radius:12px;background:#fff;border:1px dashed #f0b35e;line-height:1.55;font-size:.95rem}
-@media(prefers-color-scheme:dark){
-  .location-box{background:linear-gradient(160deg,#10283d,#2a1b2c)}
-  .location-status{background:#12283c}
-  .location-status.is-loading,.location-status.is-info{background:#123049}
-  .location-status.is-success{background:#123324}
-  .location-status.is-error{background:#3a2a12}
-  .location-help{background:#12283c}
-}
 
 /* Lote CQ 14/12/2026 — login no Registrar, botão Google, Eu também vi,
    autopreenchimento, calor com aviso, ícones por categoria, gráfico top 5 */
@@ -456,7 +432,6 @@ body{background:linear-gradient(165deg,#fdf1f6 0%,#f8f3f8 30%,#f2f9fd 62%,#e9f5f
   padding:.6rem .8rem;cursor:pointer}
 .share-btn:active{transform:scale(.99)}
 .share-whats{background:#25d366;border-color:#25d366;color:#08351a}
-@media(prefers-color-scheme:dark){.share-btn{background:#14304a}.share-whats{background:#25d366;color:#08351a}}
 /* Localização visível no card (Andre 17/12/2026): endereço/referência
    ou "sem endereço escrito" + botão pro ponto exato, sem caçar nos
    detalhes. Link leve — mapa só abre ao clicar. */
@@ -470,8 +445,6 @@ body{background:linear-gradient(165deg,#fdf1f6 0%,#f8f3f8 30%,#f2f9fd 62%,#e9f5f
   text-decoration:none;text-align:center}
 .map-point-btn.secondary{background:#fff;font-weight:700}
 .map-point-btn:active{transform:scale(.99)}
-@media(prefers-color-scheme:dark){.map-point-btn{background:#14304a}.map-point-btn.secondary{background:#102f47}}
-@media(prefers-color-scheme:dark){.support-btn{background:#14304a}.support-btn.is-supported{background:var(--rosa)}}
 /* Autonomia do autor (14/12/2026): indicação discreta no lugar do
    botão de apoio na própria demanda; excluir/cancelar sem gritar. */
 .own-demand{font-weight:700;color:var(--muted);margin:.4rem 0}
@@ -542,13 +515,6 @@ body.map-expanded-lock{overflow:hidden}
 #map.map-shake{animation:map-shake .35s ease-in-out}
 @media(prefers-reduced-motion:reduce){#map.map-shake{animation:none}}
 .chart-toggle{margin-top:.6rem;width:100%;min-height:46px;border-radius:999px;font-weight:800}
-@media(prefers-color-scheme:dark){
-  .register-login{background:linear-gradient(160deg,#10283d,#2a1b2c)}
-  .address-suggestions{background:#14304a}
-  .address-suggestion{background:#14304a;color:var(--ink);border-bottom-color:#1d425f}
-  .address-suggestion:active{background:#1d425f}
-  .map-note{background:#3a2a12}
-}
 
 /* Home enxuta 14/12/2026 (print do Andre): rótulos curtos sem cortar,
    aviso de exemplos discreto. */
@@ -617,18 +583,6 @@ body.map-expanded-lock{overflow:hidden}
   display:flex;align-items:center;justify-content:center;text-decoration:none;font-weight:700}
 .success-actions .success-again{min-height:58px;font-size:1.08rem;border-radius:16px}
 .whatsapp-btn{background:#25d366;color:#08351a}
-@media(prefers-color-scheme:dark){
-  .steps-progress li{background:#16324a;color:#bcd7ea;border-color:#27506f}
-  .category-btn{background:#14293d;border-color:#27506f;color:#e8f2f9}
-  .category-btn.selected{background:#3a1f2d}
-  .review-summary{background:#10283d;border-color:#27506f}
-  .title-field input{background:#2a1a24;color:#f6e8ef}
-  .title-hint{color:#a9bfd1}
-  .details-box{border-color:#27506f}
-  .draft-banner{background:#3a3115;border-color:#8a742a}
-  .form-error{background:#3d1a1a;color:#f6c9c9;border-color:#7a3434}
-  .form-error.is-ok{background:#14301f;color:#b9e8c8;border-color:#2c6b42}
-}
 
 /* Telinha de explicação antes do GPS (14/12/2026): sobe de baixo no
    celular, prepara a pessoa para o pop-up do sistema. */
@@ -686,12 +640,6 @@ body.map-expanded-lock{overflow:hidden}
   box-shadow:0 0 0 6px rgba(231,84,128,.18),var(--shadow)}
 .card:focus{outline:none}
 .card.is-highlighted:focus{outline:3px solid var(--rosa)}
-@media(prefers-color-scheme:dark){
-  .demand-popup .leaflet-popup-content-wrapper{background:var(--card);color:var(--ink)}
-  .demand-popup .leaflet-popup-tip{background:var(--card)}
-  .demand-popup .leaflet-popup-close-button{color:var(--ink)!important}
-  .map-popup-meta.is-resolved{color:#7fd6a4}
-}
 @media(prefers-reduced-motion:reduce){.map-popup-open:active{transform:none}}
 
 /* Números da home tocáveis: setinha discreta + reação ao toque, sem poluir */
@@ -701,7 +649,6 @@ body.map-expanded-lock{overflow:hidden}
 .city-stats button.stat:focus-visible{outline:3px solid var(--celeste);outline-offset:2px}
 .active-filter{display:flex;align-items:center;justify-content:space-between;gap:.6rem;background:#fff;border:1px solid var(--border);border-radius:999px;padding:.45rem .5rem .45rem .9rem;margin:.2rem 0 .7rem;font-size:.88rem;font-weight:700}
 .active-filter button{border:none;background:var(--rosa);color:#fff;border-radius:999px;padding:.35rem .8rem;font:inherit;font-size:.82rem;font-weight:800;cursor:pointer;white-space:nowrap}
-@media(prefers-color-scheme:dark){.active-filter{background:#14304a}}
 @media(prefers-reduced-motion:reduce){.city-stats button.stat{transition:none}.city-stats button.stat:active{transform:none}}
 
 /* Até 3 fotos por demanda (Andre 14/12/2026): miniaturas com remover,
@@ -743,7 +690,6 @@ body.map-expanded-lock{overflow:hidden}
 .dialog-actions button{width:100%;margin:0;min-height:48px}
 .photo-cover-btn{position:absolute;left:.35rem;bottom:.35rem;margin:0;padding:.25rem .6rem;font-size:.78rem;font-weight:700;background:rgba(255,255,255,.94)}
 .report-card{border:1px solid var(--border)}
-@media(prefers-color-scheme:dark){.badge.edited{background:#4a3a14;color:#ffd98a}.photo-cover-btn{background:#14304a}}
 
 /* Instalar como aplicativo (PWA) — 14/12/2026 */
 .install-panel{border-left:6px solid var(--celeste)}
@@ -776,12 +722,6 @@ body.pwa-standalone #install-panel{display:none!important}
   background:#e8f3fb;font-size:2.6rem}
 .after-photo-actions{display:flex;gap:.45rem;flex-wrap:wrap;align-items:center}
 .after-photo-actions button{min-height:44px}
-@media(prefers-color-scheme:dark){
-  .stale-reminder{background:#3a2f10;border-color:#8a6d1f}
-  .signal-note{background:#102f47;color:#d8eefb;border-color:#27506e}
-  .signal-btn{background:#102f47;color:#bfe3f7;border-color:#27506e}
-  .before-after-empty{background:#14304a}
-}
 
 /* Transparência e canais oficiais (15/12/2026): caminho oficial organizado,
    sem carregar home nem menu inferior. */
@@ -803,10 +743,6 @@ body.pwa-standalone #install-panel{display:none!important}
 @media(max-width:720px){
   .official-grid{grid-template-columns:1fr}
   .official table a{white-space:normal}
-}
-@media(prefers-color-scheme:dark){
-  .official-card{background:linear-gradient(160deg,#102f47,#14304a)}
-  .official-link,.official-list a{color:#bfe3f7}
 }
 
 /* Fluidez lote leve (15/12/2026): previa na home, filtros recolhidos,
@@ -838,10 +774,6 @@ button.card-photo-count:focus-visible{outline:3px solid var(--celeste);outline-o
 .before-after-zoom{position:absolute;right:.45rem;top:.45rem;background:rgba(20,40,60,.82);color:#fff;
   border:2px solid rgba(255,255,255,.85);border-radius:999px;padding:.2rem .5rem;font-size:.9rem;
   box-shadow:0 2px 10px rgba(8,20,32,.35);pointer-events:none}
-@media(prefers-color-scheme:dark){
-  .preview-card{background:#14304a}
-  .filters-more>summary{background:#14304a}
-}
 
 
 /* CQ Andre 15/12/2026: carrossel sem branco + avancar p/ prefeitura */
@@ -859,7 +791,6 @@ button.card-photo-count:focus-visible{outline:3px solid var(--celeste);outline-o
 /* Selo GPS (CQ Andre 15/12/2026): presenca rapida no card/balao.
    Azul-celeste, nunca verde (verde e so resolvida de verdade). */
 .badge.gps{background:#e8f5fd;color:var(--celeste-dark);white-space:nowrap}
-@media(prefers-color-scheme:dark){.badge.gps{background:#123a56;color:#bfe3f7}}
 
 /* Mini-lote do moderador (16/12/2026): selecao com toque grande. */
 .batch-row{display:flex;gap:.6rem;align-items:flex-start;padding:.55rem 0;border-bottom:1px solid var(--border);cursor:pointer}
@@ -874,7 +805,6 @@ button.card-photo-count:focus-visible{outline:3px solid var(--celeste);outline-o
 .exclusive-demand-bar button{border:none;background:var(--rosa);color:#fff;border-radius:999px;padding:.65rem 1.1rem;font:inherit;font-weight:800;cursor:pointer;min-height:44px;white-space:nowrap}
 .exclusive-demand-bar button:active{transform:scale(.98)}
 #occurrences .card:only-child{max-width:760px;margin-inline:auto;width:100%}
-@media(prefers-color-scheme:dark){.exclusive-demand-bar{background:#14304a}}
 @media(prefers-reduced-motion:reduce){.exclusive-demand-bar button:active{transform:none}}
 
 /* Foto grande / lightbox (Andre 17/12/2026): clicar na foto abre
