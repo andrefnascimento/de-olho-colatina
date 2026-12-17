@@ -2239,6 +2239,20 @@ async function removeAfterPhoto(id){
   });
 })();
 
+// Selo curto de status (Andre 17/12/2026): só aparece com status real
+// além de "Só no De Olho" — sem envio, silêncio honesto, sem selo vazio.
+// Resolvida já tem o selo verde próprio; exemplo fictício não ganha selo.
+const CITY_STATUS_BADGE = {
+  lote:"📦 Encaminhada à prefeitura",
+  protocolada:"🏛️ Protocolada",
+  respondida:"💬 Prefeitura respondeu"
+};
+function cityStatusBadgeHtml(o){
+  if(!o||o.example||o.status==="resolved") return "";
+  const label=CITY_STATUS_BADGE[o.cityStatus];
+  return label?` <span class="badge city-${o.cityStatus}">${label}</span>`:"";
+}
+
 function cityStatusHtml(o){
   if(o.status==="resolved")
     return o.protocol?`<p class="hint">Protocolo ${esc(o.protocol)}</p>`:"";
@@ -3308,7 +3322,7 @@ function renderHomePreview(){
       ${o.photo?`<img src="${esc(o.photo)}" alt="" loading="lazy" decoding="async" class="photo-zoomable" data-open-lightbox="${esc(o.id)}" data-photo-index="0" title="Clique para ampliar a foto">`
         :`<span class="preview-art" aria-hidden="true">${categoryIcon(o.category)}</span>`}
       <div class="preview-body">
-        <p class="preview-meta"><span class="badge">${esc(o.category)}</span>${hasGpsSeal(o)?` <span class="badge gps">${gpsSealShort(o)}</span>`:""}${o.status==="resolved"?` <span class="badge resolved">Resolvida</span>`:""}</p>
+        <p class="preview-meta"><span class="badge">${esc(o.category)}</span>${hasGpsSeal(o)?` <span class="badge gps">${gpsSealShort(o)}</span>`:""}${o.status==="resolved"?` <span class="badge resolved">Resolvida</span>`:""}${cityStatusBadgeHtml(o)}</p>
         <h3>${esc(o.title)}</h3>
         <p class="hint"><strong>${esc(o.neighborhood)}</strong> · ${counterLabel(o)} · 👁️ ${supportCountLabel(o)}</p>
         <button type="button" class="preview-open" data-open-occurrence="${esc(o.id)}">Ver demanda</button>
@@ -3384,7 +3398,7 @@ function renderAll(){
       <p><span class="badge">${esc(o.category)}</span>${gpsBadgeHtml(o)}
       ${o.example?`<span class="badge example">EXEMPLO</span>`:""}
       ${o.status==="open"&&prio.has(o.id)?`<span class="badge priority">⭐ Prioritária p/ lote</span>`:""}
-      ${o.status==="resolved"?`<span class="badge resolved">Resolvida</span>`:""}
+      ${o.status==="resolved"?`<span class="badge resolved">Resolvida</span>`:""}${cityStatusBadgeHtml(o)}
       ${editedLabel(o)?`<span class="badge edited">${editedLabel(o)}</span>`:""}</p>
       <h3>${esc(o.title)}</h3>
       ${demandLocationHtml(o)}
