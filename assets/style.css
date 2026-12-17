@@ -457,6 +457,20 @@ body{background:linear-gradient(165deg,#fdf1f6 0%,#f8f3f8 30%,#f2f9fd 62%,#e9f5f
 .share-btn:active{transform:scale(.99)}
 .share-whats{background:#25d366;border-color:#25d366;color:#08351a}
 @media(prefers-color-scheme:dark){.share-btn{background:#14304a}.share-whats{background:#25d366;color:#08351a}}
+/* Localização visível no card (Andre 17/12/2026): endereço/referência
+   ou "sem endereço escrito" + botão pro ponto exato, sem caçar nos
+   detalhes. Link leve — mapa só abre ao clicar. */
+.demand-location{margin:.35rem 0}
+.demand-location p{margin:.2rem 0}
+.location-note{color:var(--muted);font-size:.92rem}
+.location-actions{display:flex;gap:.5rem;flex-wrap:wrap;margin:.45rem 0 .15rem}
+.map-point-btn{flex:1 1 150px;display:inline-flex;align-items:center;justify-content:center;
+  min-height:48px;padding:.6rem .8rem;border-radius:14px;border:2px solid var(--celeste);
+  background:#eef6fb;color:var(--ink);font-weight:800;font-size:.98rem;line-height:1.25;
+  text-decoration:none;text-align:center}
+.map-point-btn.secondary{background:#fff;font-weight:700}
+.map-point-btn:active{transform:scale(.99)}
+@media(prefers-color-scheme:dark){.map-point-btn{background:#14304a}.map-point-btn.secondary{background:#102f47}}
 @media(prefers-color-scheme:dark){.support-btn{background:#14304a}.support-btn.is-supported{background:var(--rosa)}}
 /* Autonomia do autor (14/12/2026): indicação discreta no lugar do
    botão de apoio na própria demanda; excluir/cancelar sem gritar. */

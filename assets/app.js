@@ -2401,6 +2401,51 @@ function mapPointLink(o){
   if(!o.locExact||!Number.isFinite(lat)||!Number.isFinite(lng)) return "";
   return "https://www.google.com/maps?q="+lat+","+lng;
 }
+function mapDirectionsLink(o){
+  const lat=Number(o.lat), lng=Number(o.lng);
+  if(!o.locExact||!Number.isFinite(lat)||!Number.isFinite(lng)) return "";
+  return "https://www.google.com/maps/dir/?api=1&destination="+lat+","+lng;
+}
+// Localizacao visivel no card (CQ Andre 17/12/2026): sem endereco
+// escrito, quem se guia pelo De Olho nao achava o local — so bairro.
+// Agora o card mostra endereco/referencia quando ha e, sem endereco,
+// diz isso com honestidade e oferece o ponto exato no mapa (link leve,
+// mapa so abre ao clicar — fluidez). Sem ponto exato, nao inventa:
+// local aproximado pelo bairro/endereco escrito.
+function demandLocationHtml(o){
+  const nb=(o.neighborhood||"").trim()||"Bairro a confirmar";
+  const addr=(o.address||"").trim();
+  const point=o.example?"":mapPointLink(o);
+  const directions=o.example?"":mapDirectionsLink(o);
+  let main, note="";
+  if(addr){
+    main=`<strong>${esc(nb)}</strong> — ${esc(addr)}`;
+    if(!point&&!o.example) note="Local aproximado pelo endereço escrito.";
+  }else if(point){
+    main=`<strong>${esc(nb)}</strong> — sem endereço escrito`;
+    note="Ponto exato marcado no mapa — é só abrir e seguir até lá.";
+  }else{
+    main=`<strong>${esc(nb)}</strong> — sem endereço escrito`;
+    note=o.example?"":"Sem ponto exato marcado — localização aproximada pelo bairro.";
+  }
+  const searchLink=!point&&addr&&!o.example
+    ?"https://www.google.com/maps/search/?api=1&query="+
+      encodeURIComponent(addr+", "+nb+", Colatina - ES"):"";
+  const actions=point
+    ?`<span class="location-actions">
+        <a class="map-point-btn" href="${esc(point)}" target="_blank" rel="noopener">🗺️ Ver ponto no mapa</a>
+        <a class="map-point-btn secondary" href="${esc(directions)}" target="_blank" rel="noopener">🧭 Como chegar</a>
+      </span>`
+    :searchLink
+    ?`<span class="location-actions">
+        <a class="map-point-btn" href="${esc(searchLink)}" target="_blank" rel="noopener">🗺️ Buscar endereço no mapa</a>
+      </span>`:"";
+  return `<div class="demand-location">
+    <p>📍 ${main}</p>
+    ${note?`<p class="location-note">${esc(note)}</p>`:""}
+    ${actions}
+  </div>`;
+}
 function batchText(){
   const list=batchSelected();
   const today=new Date().toLocaleDateString("pt-BR");
@@ -3341,7 +3386,7 @@ function renderAll(){
       ${o.status==="resolved"?`<span class="badge resolved">Resolvida</span>`:""}
       ${editedLabel(o)?`<span class="badge edited">${editedLabel(o)}</span>`:""}</p>
       <h3>${esc(o.title)}</h3>
-      <p><strong>${esc(o.neighborhood)}</strong>${o.address?" — "+esc(o.address):""}</p>
+      ${demandLocationHtml(o)}
       <p class="days">${counterLabel(o)}</p>
       ${o.status==="open"&&o.resolvedSignals?`<p class="signal-note">👀 ${o.resolvedSignals} morador(es) sinalizaram que viram resolvido — demanda ainda em aberto, aguardando confirmação do autor ou da moderação.</p>`:""}
       <div data-support-wrap="${esc(o.id)}">${supportBlockHtml(o)}</div>
