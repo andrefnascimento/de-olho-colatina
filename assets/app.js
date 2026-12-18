@@ -28,7 +28,7 @@ const now = Date.now();
 const CITY_STATUS = {
   deolho:      { label: "Só no De Olho", hint: "Ainda não encaminhada à prefeitura." },
   lote:        { label: "Encaminhada em lote", hint: "Enviada à Ouvidoria/órgão competente." },
-  protocolada: { label: "Protocolada na Ouvidoria pelo Fala.BR", hint: "Protocolo oficial feito pelo canal Fala.BR." },
+  protocolada: { label: "Protocolada · Fala.BR", hint: "Protocolada na Ouvidoria pelo canal oficial Fala.BR." },
   respondida:  { label: "Respondida pela Ouvidoria", hint: "Aguardando a solução." }
 };
 // Ícone de cada tipo de demanda: pino do mapa, card e legenda (lote CQ 14/12/2026).
@@ -2343,8 +2343,8 @@ async function removeAfterPhoto(id){
 // Resolvida já tem o selo verde próprio; exemplo fictício não ganha selo.
 const CITY_STATUS_BADGE = {
   lote:"📦 Encaminhada à prefeitura",
-  protocolada:"🏛️ Protocolada na Ouvidoria pelo Fala.BR",
-  respondida:"💬 Prefeitura respondeu"
+  protocolada:"🏛️ Protocolada · Fala.BR",
+  respondida:"💬 Ouvidoria respondeu"
 };
 function cityStatusBadgeHtml(o){
   if(!o||o.example||o.status==="resolved") return "";
