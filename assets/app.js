@@ -3770,7 +3770,7 @@ function renderModeration(){
   const note=document.getElementById("mod-role-note");
   if(note) note.textContent=userRole==="master"
     ? "Você é o master: modera demandas e define quem mais pode moderar. Toda ação fica registrada com quem fez, quando e o motivo."
-    : "Você é moderador: pode ocultar, remover com motivo, corrigir categoria/bairro e avançar a situação na prefeitura. Toda ação fica registrada.";
+    : "Você é moderador: pode ocultar, remover com motivo, corrigir categoria/bairro e avançar a situação oficial. Toda ação fica registrada.";
 
   // Equipe (só master)
   const usersBox=document.getElementById("mod-users");
@@ -3830,15 +3830,31 @@ function renderModeration(){
   // Demandas, incluindo ocultas (exemplos nunca entram)
   const filter=(document.getElementById("mod-filter")||{}).value||"todas";
   const real=occurrences.filter(o=>!o.example);
+  const nbSel=document.getElementById("mod-neighborhood");
+  let modNeighborhood=nbSel?nbSel.value:"";
+  if(nbSel){
+    const counts={};
+    real.forEach(o=>{ const nb=(o.neighborhood||"").trim()||"Sem bairro"; counts[nb]=(counts[nb]||0)+1; });
+    if(modNeighborhood&&!counts[modNeighborhood]) modNeighborhood="";
+    nbSel.innerHTML=`<option value="">Todos os bairros (${real.length})</option>`+
+      Object.keys(counts).sort((a,b)=>a.localeCompare(b,"pt-BR"))
+        .map(nb=>`<option value="${esc(nb)}"${nb===modNeighborhood?" selected":""}>${esc(nb)} (${counts[nb]})</option>`).join("");
+  }
   const list=real.filter(o=>
+    (!modNeighborhood||(((o.neighborhood||"").trim()||"Sem bairro")===modNeighborhood))&&(
     filter==="todas" ? true :
+    filter==="sem-protocolo" ? o.status==="open"&&!o.hidden&&(o.cityStatus==="deolho"||o.cityStatus==="lote") :
+    filter==="no-lote" ? o.status==="open"&&o.cityStatus==="lote" :
+    filter==="protocoladas" ? o.cityStatus==="protocolada" :
+    filter==="respondidas" ? o.cityStatus==="respondida" :
+    filter==="resolvidas" ? o.status==="resolved" :
     filter==="ocultas" ? o.hidden :
     filter==="visiveis" ? !o.hidden :
     filter==="abertas" ? o.status==="open" :
     filter==="antigas" ? o.status==="open"&&!o.hidden :
     filter==="com-apoio" ? o.status==="open"&&!o.hidden&&o.supports>0 :
-    filter==="sem-endereco" ? o.status==="open"&&!o.hidden&&!(o.address&&o.address.trim()) : true);
-  if(filter==="antigas") list.sort((a,b)=>a.createdAt-b.createdAt);
+    filter==="sem-endereco" ? o.status==="open"&&!o.hidden&&!(o.address&&o.address.trim()) : true));
+  if(filter==="antigas"||filter==="sem-protocolo"||filter==="no-lote") list.sort((a,b)=>a.createdAt-b.createdAt);
   if(filter==="com-apoio") list.sort((a,b)=>b.supports-a.supports||a.createdAt-b.createdAt);
   if(filter==="sem-endereco") list.sort((a,b)=>a.createdAt-b.createdAt);
   document.getElementById("mod-list").innerHTML=list.length?list.map(o=>`
@@ -3860,7 +3876,7 @@ function renderModeration(){
           </select>
         </label>
         <label>Bairro <input id="mod-bairro-${o.id}" value="${esc(o.neighborhood)}"></label>
-        <label>Situação na prefeitura
+        <label>Situação oficial
           <select id="mod-city-${o.id}">
             ${Object.entries(CITY_STATUS).map(([v,st])=>`<option value="${v}" ${v===o.cityStatus?"selected":""}>${st.label}</option>`).join("")}
           </select>
@@ -3892,6 +3908,8 @@ function renderModeration(){
 }
 const modFilter=document.getElementById("mod-filter");
 if(modFilter) modFilter.addEventListener("change",renderModeration);
+const modNeighborhoodFilter=document.getElementById("mod-neighborhood");
+if(modNeighborhoodFilter) modNeighborhoodFilter.addEventListener("change",renderModeration);
 
 ["filter-status","filter-category","filter-sort","filter-mine"].forEach(id=>$("#"+id).addEventListener("change",()=>{
   if(exclusiveDemandId) exitExclusiveDemand();
