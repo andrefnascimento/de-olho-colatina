@@ -28,8 +28,8 @@ const now = Date.now();
 const CITY_STATUS = {
   deolho:      { label: "Só no De Olho", hint: "Ainda não encaminhada à prefeitura." },
   lote:        { label: "Encaminhada em lote", hint: "Enviada à Ouvidoria/órgão competente." },
-  protocolada: { label: "Protocolada na prefeitura", hint: "Protocolo feito em canal oficial." },
-  respondida:  { label: "Respondida pela prefeitura", hint: "Aguardando a solução." }
+  protocolada: { label: "Protocolada na Ouvidoria pelo Fala.BR", hint: "Protocolo oficial feito pelo canal Fala.BR." },
+  respondida:  { label: "Respondida pela Ouvidoria", hint: "Aguardando a solução." }
 };
 // Ícone de cada tipo de demanda: pino do mapa, card e legenda (lote CQ 14/12/2026).
 const CATEGORY_ICONS = {"Buraco na via":"🕳️","Iluminação pública":"💡","Limpeza / lixo":"🧹",
@@ -2343,7 +2343,7 @@ async function removeAfterPhoto(id){
 // Resolvida já tem o selo verde próprio; exemplo fictício não ganha selo.
 const CITY_STATUS_BADGE = {
   lote:"📦 Encaminhada à prefeitura",
-  protocolada:"🏛️ Protocolada",
+  protocolada:"🏛️ Protocolada na Ouvidoria pelo Fala.BR",
   respondida:"💬 Prefeitura respondeu"
 };
 function cityStatusBadgeHtml(o){
@@ -2362,7 +2362,7 @@ function cityStatusHtml(o){
       :"Sem número de protocolo informado.")
     :o.cityStatus==="respondida"&&o.respondedAt?`Resposta em ${fmtDate(o.respondedAt)}; aguardando a solução.`
     :st.hint;
-  return `<p class="city-status"><span class="hint">Situação na prefeitura:</span>
+  return `<p class="city-status"><span class="hint">Situação oficial:</span>
     <span class="badge city-${o.cityStatus}">${st.label}</span>
     <span class="hint">${detail}</span></p>`;
 }
@@ -3694,7 +3694,7 @@ async function saveModerationEdit(id){
     if(cityStatus==="lote"){ patch.responded_at=null; patch.protocol=null; }
     if(cityStatus==="protocolada"){ patch.responded_at=null; }
     if(cityStatus==="protocolada"){
-      const protocol=prompt("Número do protocolo na prefeitura (opcional):",o.protocol||"");
+      const protocol=prompt("Número do protocolo no Fala.BR (opcional):",o.protocol||"");
       if(protocol!==null) patch.protocol=protocol.trim()||null;
     }
     changes.situacao_prefeitura={de:o.cityStatus,para:cityStatus};
