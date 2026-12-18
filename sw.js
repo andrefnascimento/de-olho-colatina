@@ -2,7 +2,7 @@
    Estratégia: network-first para tudo do próprio site (HTML/JS/CSS),
    para nunca prender versão velha; o cache é só reserva offline.
    Respostas de fora (Supabase, mapas, CDN) nunca são cacheadas. */
-const CACHE = "de-olho-v3-20261218-status-falabr2";
+const CACHE = "de-olho-v4-20261218-status-lote-ouvidoria";
 const SHELL = ["./", "./index.html", "./manifest.webmanifest", "./assets/icon.svg"];
 
 self.addEventListener("install", (event) => {

@@ -27,7 +27,7 @@ const now = Date.now();
 // Postar no De Olho NÃO é protocolar na prefeitura.
 const CITY_STATUS = {
   deolho:      { label: "Só no De Olho", hint: "Ainda não encaminhada à prefeitura." },
-  lote:        { label: "Encaminhada em lote", hint: "Enviada à Ouvidoria/órgão competente." },
+  lote:        { label: "No lote · Ouvidoria", hint: "Incluída em lote enviado à Ouvidoria, aguardando protocolo no Fala.BR." },
   protocolada: { label: "Protocolada · Fala.BR", hint: "Protocolada na Ouvidoria pelo canal oficial Fala.BR." },
   respondida:  { label: "Respondida pela Ouvidoria", hint: "Aguardando a solução." }
 };
@@ -2342,7 +2342,7 @@ async function removeAfterPhoto(id){
 // além de "Só no De Olho" — sem envio, silêncio honesto, sem selo vazio.
 // Resolvida já tem o selo verde próprio; exemplo fictício não ganha selo.
 const CITY_STATUS_BADGE = {
-  lote:"📦 Encaminhada à prefeitura",
+  lote:"📦 No lote · Ouvidoria",
   protocolada:"🏛️ Protocolada · Fala.BR",
   respondida:"💬 Ouvidoria respondeu"
 };
