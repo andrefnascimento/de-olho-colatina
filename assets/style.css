@@ -855,7 +855,7 @@ body.photo-lightbox-open{overflow:hidden}
 #login-dialog .page-mascot{float:none;display:block;margin:0 auto .4rem;width:56px;height:112px}
 footer .page-mascot{float:none;display:block;margin:0 auto .3rem;width:56px;height:112px}
 h2 .page-mascot{float:none;vertical-align:middle;width:36px;height:72px;margin:0 .3rem 0 0}
-#occurrences:empty::before,#ranking:empty::before{content:"";display:block;width:72px;height:144px;margin:1rem auto;background:url("mascote-selo.webp") center/contain no-repeat;opacity:.9}
+#occurrences:empty::before,#ranking:empty::before{content:"";display:block;width:72px;height:144px;margin:1rem auto;background:radial-gradient(circle,#ffe3ee,#e8f5fd);border-radius:50%;opacity:.9}
 @media(min-width:1024px){
   .hero,main{max-width:1280px}
   .topbar{padding-left:max(2rem,calc((100vw - 1280px)/2 + 1rem));padding-right:max(2rem,calc((100vw - 1280px)/2 + 1rem))}
