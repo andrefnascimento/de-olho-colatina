@@ -28,7 +28,7 @@
 <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css">
 <link rel="stylesheet" href="https://unpkg.com/leaflet.markercluster@1.5.3/dist/MarkerCluster.css">
 <link rel="stylesheet" href="https://unpkg.com/leaflet.markercluster@1.5.3/dist/MarkerCluster.Default.css">
-<link rel="stylesheet" href="assets/style.css?v=20261218-mod-filtros-protocolo">
+<link rel="stylesheet" href="assets/style.css?v=20261219-desktop-mascote">
 </head>
 <body>
 <div class="tricolor" aria-hidden="true"><span></span><span></span><span></span></div>
@@ -139,6 +139,7 @@
 
   <section class="panel" id="registrar" data-screen="registrar" hidden>
     <h2>Registrar uma demanda</h2>
+    <img class="page-mascot" src="assets/mascote-selo.webp" alt="" width="72" height="144" loading="lazy" decoding="async">
     <div id="register-login"></div>
     <p id="register-hint" class="hint"></p>
     <div id="draft-banner" class="draft-banner" hidden></div>
@@ -238,7 +239,7 @@
   <!-- Ideias pra cidade: vitrine "Em breve" com exemplos (decisão do Andre em 13/12/2026). Propor/votar abre em breve. -->
   <div id="tab-ideias" data-screen="ideias" hidden>
   <section class="panel">
-    <h2>Ideias pra cidade <span class="badge example">Em breve</span></h2>
+    <h2><img class="page-mascot" src="assets/mascote-selo.webp" alt="" width="72" height="144" loading="lazy" decoding="async"> Ideias pra cidade <span class="badge example">Em breve</span></h2>
     <p class="soon-banner">🚀 <strong>Em breve!</strong> Estamos preparando este espaço para a comunidade propor melhorias e votar nas favoritas. Por enquanto, veja os exemplos abaixo e já vai pensando na sua ideia!</p>
     <p>Quando abrir, a ideia é simples: você propõe uma melhoria, a comunidade vota e as mais votadas poderão ser encaminhadas à prefeitura para análise. O caminho de cada ideia será transparente: em votação → encaminhada → em análise → aprovada ou não viável.</p>
     <form id="idea-form"><fieldset disabled aria-disabled="true">
@@ -257,6 +258,7 @@
 
 
   <section class="panel how-work" data-screen="prefeitura" hidden>
+    <img class="page-mascot" src="assets/mascote-selo.webp" alt="" width="72" height="144" loading="lazy" decoding="async">
     <p class="objective-eyebrow">Como trabalhamos</p>
     <h2>Como o De Olho trabalha</h2>
     <p>As demandas registradas aqui são organizadas por bairro e categoria e <strong>encaminhadas em lotes</strong> à Prefeitura (Ouvidoria) ou ao órgão competente. É um projeto piloto, mantido por um cidadão de Colatina: organizamos e encaminhamos em lotes, <strong>sem dia fixo nem prazo garantido</strong> — e mostramos nesta página, com honestidade, o que já foi encaminhado.</p>
@@ -274,6 +276,7 @@
   </section>
 
   <section class="panel official" data-screen="prefeitura" hidden>
+    <img class="page-mascot" src="assets/mascote-selo.webp" alt="" width="72" height="144" loading="lazy" decoding="async">
     <p class="objective-eyebrow">Transparência</p>
     <h2>Transparência e canais oficiais</h2>
     <h3>Urgência? Vá direto ao canal certo</h3>
@@ -341,6 +344,7 @@
   </section>
 
   <section class="panel objective" id="objetivo" data-screen="objetivo" hidden>
+    <img class="page-mascot" src="assets/mascote-selo.webp" alt="" width="72" height="144" loading="lazy" decoding="async">
     <p class="objective-eyebrow">De Olho Colatina</p>
     <h2>Nosso objetivo</h2>
     <p class="objective-lead"><strong>Não somos um muro de lamentações.</strong> Somos um organizador de demandas da cidade, feito para a comunidade cuidar melhor de Colatina — com leveza, transparência e espírito de colaboração.</p>
@@ -420,6 +424,7 @@
 </main>
 
 <footer>
+  <img class="page-mascot" src="assets/mascote-selo.webp" alt="" width="72" height="144" loading="lazy" decoding="async">
   <p><strong>De Olho Colatina</strong> — A cidade cuidando da cidade.</p>
   <p class="footer-objective">Não somos um muro de lamentações: somos a cidade cuidando da cidade, com demandas organizadas.</p>
   <p><button type="button" class="footer-link" data-screen-nav="objetivo">Conhecer nosso objetivo</button> · <button type="button" class="footer-link" data-screen-nav="prefeitura">Transparência e canais oficiais</button></p>
@@ -459,6 +464,7 @@
 <dialog id="login-dialog">
   <form method="dialog" id="login-form">
     <h3>Faça seu login e ajude a ter uma cidade melhor</h3>
+    <img class="page-mascot" src="assets/mascote-selo.webp" alt="" width="72" height="144" loading="lazy" decoding="async">
     <p class="hint">Sem obrigação: você já pode ver todas as demandas. O login serve para registrar, apoiar e acompanhar as suas ocorrências.</p>
     <button type="button" id="google-login" class="google-btn"><svg class="g-logo" width="20" height="20" viewBox="0 0 48 48" aria-hidden="true"><path fill="#FFC107" d="M43.6 20.1H42V20H24v8h11.3C33.7 32.7 29.2 36 24 36c-6.6 0-12-5.4-12-12s5.4-12 12-12c3.1 0 5.8 1.2 8 3l5.7-5.7C34.3 6.1 29.3 4 24 4 13 4 4 13 4 24s9 20 20 20 20-9 20-20c0-1.3-.1-2.7-.4-3.9z"/><path fill="#FF3D00" d="m6.3 14.7 6.6 4.8C14.7 15.1 19 12 24 12c3.1 0 5.8 1.2 8 3l5.7-5.7C34.3 6.1 29.3 4 24 4 16.3 4 9.7 8.3 6.3 14.7z"/><path fill="#4CAF50" d="M24 44c5.2 0 9.9-2 13.4-5.2l-6.2-5.2C29.2 35.1 26.7 36 24 36c-5.2 0-9.6-3.3-11.3-8l-6.5 5C9.5 39.6 16.2 44 24 44z"/><path fill="#1976D2" d="M43.6 20.1H42V20H24v8h11.3c-.8 2.2-2.2 4.2-4.1 5.6l6.2 5.2C36.9 39.2 44 34 44 24c0-1.3-.1-2.7-.4-3.9z"/></svg><span>Continuar com o Google</span></button>
     <p class="login-divider"><span>ou com e-mail e senha</span></p>

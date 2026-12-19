@@ -847,3 +847,33 @@ body.photo-lightbox-open{overflow:hidden}
   .photo-lightbox-prev{left:.35rem}.photo-lightbox-next{right:.35rem}
   .photo-lightbox-img{max-height:calc(100dvh - 8.4rem)}
 }
+
+/* Desktop + mascote nas páginas internas (19/12/2026, pedido do Andre:
+   no PC ficava junto/estreito; mascote só na principal). Só visual:
+   nenhuma regra de dados/status/protocolo muda. Mobile intacto. */
+.page-mascot{float:right;width:64px;height:128px;object-fit:contain;margin:0 0 .4rem .8rem;pointer-events:none}
+#login-dialog .page-mascot{float:none;display:block;margin:0 auto .4rem;width:56px;height:112px}
+footer .page-mascot{float:none;display:block;margin:0 auto .3rem;width:56px;height:112px}
+h2 .page-mascot{float:none;vertical-align:middle;width:36px;height:72px;margin:0 .3rem 0 0}
+#occurrences:empty::before,#ranking:empty::before{content:"";display:block;width:72px;height:144px;margin:1rem auto;background:url("mascote-selo.webp") center/contain no-repeat;opacity:.9}
+@media(min-width:1024px){
+  .hero,main{max-width:1280px}
+  .topbar{padding-left:max(2rem,calc((100vw - 1280px)/2 + 1rem));padding-right:max(2rem,calc((100vw - 1280px)/2 + 1rem))}
+  .hero{padding-left:1rem;padding-right:1rem}
+  .hero-cover img{height:420px}
+  .hero-intro{font-size:1.18rem;max-width:62ch}
+  .city-stats{max-width:760px}
+  .how{max-width:860px}
+  .cards{grid-template-columns:repeat(auto-fill,minmax(300px,1fr));gap:1rem}
+  .card img{height:150px}
+  .preview-list{grid-template-columns:1fr 1fr}
+  #map{height:min(68vh,620px)}
+  .official-grid{grid-template-columns:repeat(3,1fr)}
+  .objective p,.official p,.how-work p{max-width:78ch}
+  #registrar,#moderacao{max-width:920px;width:100%;margin-inline:auto}
+  #occurrences .card:only-child{max-width:900px}
+  .page-mascot{width:84px;height:168px}
+  footer .page-mascot,#login-dialog .page-mascot{width:64px;height:128px}
+  h2 .page-mascot{width:40px;height:80px}
+}
+@media(max-width:560px){.page-mascot{width:48px;height:96px}}
