@@ -32,7 +32,7 @@ footer{text-align:center;padding:2rem 1rem;color:var(--muted);font-size:.92rem}
 <main>
 <article class="panel">
 <h1>Política de Privacidade</h1>
-<p class="hint">Vigente desde 14 de dezembro de 2026.</p>
+<p class="hint">Atualizada em 20 de dezembro de 2026.</p>
 
 <p>O <strong>De Olho Colatina</strong> é um projeto cidadão, gratuito e independente, criado e mantido por <strong>André Nascimento</strong>, morador de Colatina/ES. Não somos um órgão público e não substituímos os canais oficiais da Prefeitura. Esta política explica, em linguagem simples, quais dados pessoais tratamos, para quê, e quais são os seus direitos, conforme a Lei Geral de Proteção de Dados (LGPD — Lei nº 13.709/2018).</p>
 
@@ -41,7 +41,7 @@ footer{text-align:center;padding:2rem 1rem;color:var(--muted);font-size:.92rem}
 
 <h2>Quais dados coletamos</h2>
 <ul>
-  <li><strong>Dados da conta:</strong> nome e e-mail informados no cadastro. Se você entrar com o Google, recebemos apenas o seu nome, e-mail e foto de perfil da conta Google — nada além disso.</li>
+  <li><strong>Dados da conta:</strong> nome de exibição e e-mail informados no cadastro. O nome de exibição aparece publicamente nas suas demandas; ele nunca é criado a partir do seu e-mail. Se você entrar com o Google, recebemos apenas o seu nome, e-mail e foto de perfil da conta Google — nada além disso.</li>
   <li><strong>Dados da demanda que você registra:</strong> título, descrição, categoria, bairro, endereço ou ponto de referência, foto do problema e, se você usar o botão de localização, as coordenadas do local do problema.</li>
   <li><strong>Apoios:</strong> quando você toca em “eu também vi”, registramos esse apoio ligado à sua conta, para contar quantas pessoas confirmam a demanda.</li>
   <li><strong>Dados técnicos mínimos:</strong> registros básicos de acesso e segurança gerados pela infraestrutura (por exemplo, data e hora de acesso), usados só para manter o serviço funcionando e seguro.</li>
@@ -62,13 +62,24 @@ footer{text-align:center;padding:2rem 1rem;color:var(--muted);font-size:.92rem}
 <p><strong>Seu e-mail nunca é exibido publicamente.</strong> Ele serve apenas para login, recuperação de acesso e contato sobre o serviço.</p>
 
 <h2>Localização (GPS)</h2>
-<p>A localização só é capturada se você tocar no botão “Usar minha localização” ao registrar uma demanda, e o celular pede a sua permissão antes. A localização registrada é a <strong>do problema</strong> (onde está o buraco, a lâmpada queimada etc.), para o ponto cair no lugar certo do mapa. Não rastreamos você em segundo plano nem acompanhamos seus deslocamentos. Se preferir, você pode marcar o ponto tocando no mapa ou informar só bairro e endereço.</p>
+<p>A localização só é capturada se você tocar no botão “Usar minha localização” ao registrar uma demanda, e o celular pede a sua permissão antes. O ponto público guardado é o <strong>do problema</strong> (onde está o buraco, a lâmpada queimada etc.), para cair no lugar certo do mapa. O GPS bruto do seu aparelho é comparado no próprio celular para o selo de presença e <strong>não é guardado no banco</strong> nos novos registros; guardamos só a origem do ponto (GPS ou mapa) e a precisão aproximada. Não rastreamos você em segundo plano nem acompanhamos seus deslocamentos. Se preferir, você pode marcar o ponto tocando no mapa ou informar só bairro e endereço.</p>
+<p>As fotos são recomprimidas no seu aparelho antes do envio, o que remove metadados como localização e dados do aparelho (EXIF). Se não der para preparar a foto assim, ela não é enviada no formato original.</p>
 
 <h2>Onde os dados ficam guardados</h2>
-<p>Os dados ficam armazenados na infraestrutura do <strong>Supabase</strong> (banco de dados e arquivos), nosso fornecedor de tecnologia, com acesso protegido por autenticação e regras de segurança. O site é hospedado no GitHub Pages. Esses fornecedores tratam os dados apenas para viabilizar o funcionamento do serviço.</p>
+<p>Os dados ficam armazenados na infraestrutura do <strong>Supabase</strong> (banco de dados e arquivos), nosso fornecedor de tecnologia, com acesso protegido por autenticação e regras de segurança. O site é hospedado no <strong>GitHub Pages</strong>. Esses fornecedores tratam os dados apenas para viabilizar o funcionamento do serviço.</p>
+<h2>Serviços externos usados pelo site</h2>
+<p>Para o mapa e a busca de endereço funcionarem, o seu navegador pode se conectar a serviços de terceiros, que recebem dados técnicos como endereço IP e, quando você usa essas funções, o texto de endereço buscado ou as coordenadas do ponto marcado:</p>
+<ul>
+  <li><strong>OpenStreetMap</strong> (mapa), <strong>Nominatim</strong> (busca e identificação de endereço/rua) e <strong>Overpass API</strong> (rua nomeada próxima ao ponto);</li>
+  <li><strong>Esri</strong> (imagem de satélite, quando você ativa essa camada);</li>
+  <li><strong>unpkg/CDNs</strong> que entregam bibliotecas do mapa e do Supabase ao navegador;</li>
+  <li><strong>Google</strong>, se você entrar com a conta Google ou tocar em links de “como chegar” no Google Maps;</li>
+  <li><strong>WhatsApp/Meta</strong>, apenas se você tocar em compartilhar ou em um canal oficial pelo WhatsApp — o conteúdo compartilhado é o que você confirmar no aplicativo.</li>
+</ul>
+<p>Esses serviços têm políticas próprias. Não enviamos seu e-mail ou sua conta do De Olho para eles.</p>
 
 <h2>Compartilhamento</h2>
-<p>Além da exibição pública das demandas, descrita acima, não compartilhamos seus dados pessoais com terceiros, exceto: (a) com os fornecedores de infraestrutura citados; (b) quando houver obrigação legal ou ordem de autoridade competente; (c) resumos organizados de demandas (sem e-mails) apresentados à comunidade, à Prefeitura ou a vereadores, que é justamente a finalidade do projeto.</p>
+<p>Além da exibição pública das demandas, descrita acima, não compartilhamos seus dados pessoais com terceiros, exceto: (a) com os fornecedores e serviços externos citados acima, na medida necessária para o site funcionar; (b) quando houver obrigação legal ou ordem de autoridade competente; (c) resumos organizados de demandas (sem e-mails) apresentados à comunidade, à Prefeitura ou a vereadores, que é justamente a finalidade do projeto.</p>
 
 <h2>Moderação</h2>
 <p>Para proteger as pessoas e a credibilidade do projeto, a moderação pode ocultar ou remover demandas que violem os <a href="termos.html">Termos de Uso</a> — por exemplo, acusações contra pessoas, rostos ou placas de veículos em fotos, conteúdo ofensivo ou ilegal. As ações de moderação ficam registradas internamente (quem moderou, quando e o motivo).</p>

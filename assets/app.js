@@ -172,8 +172,9 @@ function editedLabel(o){
 }
 // Selo de presença GPS (CQ Andre 15/12/2026): valida que a pessoa
 // ESTEVE no local (GPS capturado no registro), não só pino intocado.
-// O ponto capturado fica guardado (gps_latitude/gps_longitude): se o
-// pino final foi corrigido perto dele (até GPS_PRESENCE_RADIUS_M), o
+// O ponto capturado NÃO fica guardado no banco (LGPD): ele só é
+// comparado no aparelho durante o registro. Se o pino final foi
+// corrigido perto dele (até GPS_PRESENCE_RADIUS_M), o
 // selo continua com texto honesto de "ponto ajustado"; arrastado pra
 // longe, sem selo — presença falsa não se valida. Pino só de mapa e
 // demanda antiga sem origem gravada NÃO ganham selo.
@@ -223,6 +224,12 @@ function visibleOccurrences(){ return occurrences.filter(o=>!o.hidden); }
 function photoUrl(path){
   return path ? sb.storage.from("occurrence-photos").getPublicUrl(path).data.publicUrl : null;
 }
+// LGPD/segurança (20/12/2026): nunca select("*") em demanda. O ponto
+// público do problema (latitude/longitude) continua; o GPS bruto da
+// pessoa (gps_latitude/gps_longitude) NÃO é lido pelo cliente.
+const OCCURRENCE_PUBLIC_COLUMNS="id,author_id,category,title,description,neighborhood,address,latitude,longitude,city_status,protocol,forwarded_at,responded_at,status,resolved_at,last_confirmed_at,created_at,existing_for,edited_at,location_source,gps_accuracy,is_hidden,hidden_reason,profiles!occurrences_author_id_fkey(display_name)";
+const PHOTO_PUBLIC_COLUMNS="id,occurrence_id,storage_path,is_after_photo,sort_order,created_at";
+const IDEA_PUBLIC_COLUMNS="id,author_id,title,description,neighborhood,photo_path,status,forwarded_at,created_at,profiles!ideas_author_id_fkey(display_name)";
 function mapRemoteOccurrence(o,supData,photosData,signalsData){
     const mySup = supData.filter(x=>x.occurrence_id===o.id);
     const mine = photosData.filter(x=>x.occurrence_id===o.id)
@@ -257,8 +264,7 @@ function mapRemoteOccurrence(o,supData,photosData,signalsData){
       lat:o.latitude, lng:o.longitude,
       locationSource:o.location_source||"",
       gpsAccuracy:o.gps_accuracy!=null?Number(o.gps_accuracy):null,
-      gpsLat:o.gps_latitude!=null?Number(o.gps_latitude):null,
-      gpsLng:o.gps_longitude!=null?Number(o.gps_longitude):null,
+      gpsLat:null,gpsLng:null, // GPS bruto não vem do banco (LGPD)
       locExact:o.latitude!=null&&o.longitude!=null,
       hidden:!!o.is_hidden, hiddenReason:o.hidden_reason||"", photoPaths };
 }
@@ -271,9 +277,9 @@ async function fetchExclusiveDemandFirst(){
   const id=exclusiveDemandId;
   try{
     const [occ,sup,photos,signals]=await Promise.all([
-      sb.from("occurrences").select("*, profiles!occurrences_author_id_fkey(display_name)").eq("id",id).maybeSingle(),
+      sb.from("occurrences").select(OCCURRENCE_PUBLIC_COLUMNS).eq("id",id).maybeSingle(),
       sb.from("supports").select("occurrence_id,user_id,still_there").eq("occurrence_id",id),
-      sb.from("occurrence_photos").select("*").eq("occurrence_id",id).order("created_at",{ascending:true}),
+      sb.from("occurrence_photos").select(PHOTO_PUBLIC_COLUMNS).eq("occurrence_id",id).order("created_at",{ascending:true}),
       sb.from("resolved_signals").select("occurrence_id,user_id,created_at").eq("occurrence_id",id)
     ]);
     if(exclusiveDemandId!==id) return; // pessoa ja saiu da visao exclusiva
@@ -287,11 +293,11 @@ async function fetchExclusiveDemandFirst(){
 async function fetchRemote(){
   let occ, sup, photos, id, votes, signals;
   try{ [occ, sup, photos, id, votes, signals] = await Promise.all([
-    sb.from("occurrences").select("*, profiles!occurrences_author_id_fkey(display_name)").order("created_at",{ascending:false}),
+    sb.from("occurrences").select(OCCURRENCE_PUBLIC_COLUMNS).order("created_at",{ascending:false}),
     sb.from("supports").select("occurrence_id,user_id,still_there"),
-    sb.from("occurrence_photos").select("*")
+    sb.from("occurrence_photos").select(PHOTO_PUBLIC_COLUMNS)
       .order("created_at",{ascending:true}),
-    sb.from("ideas").select("*, profiles!ideas_author_id_fkey(display_name)").order("created_at",{ascending:false}),
+    sb.from("ideas").select(IDEA_PUBLIC_COLUMNS).order("created_at",{ascending:false}),
     sb.from("idea_votes").select("idea_id,user_id"),
     // Opcional até rodar supabase/contador-honesto.sql: erro aqui
     // não derruba o carregamento, só esconde as sinalizações.
@@ -322,11 +328,24 @@ async function fetchRemote(){
   renderAll();
 }
 async function ensureProfile(u, name){
-  const display = name || u.user_metadata?.full_name || u.user_metadata?.name ||
-    (u.email||"Morador").split("@")[0];
-  try{ await sb.from("profiles").upsert({id:u.id, display_name:display}); }
-  catch(e){ /* perfil é cosmético: nunca derrubar o login por ele */ }
-  return display;
+  // LGPD: nome público nunca nasce do e-mail e não é sobrescrito a
+  // cada login. Perfil existente manda; novo usa nome informado ou
+  // nome da conta Google, senão um rótulo genérico.
+  const fallback = String(name || u.user_metadata?.full_name ||
+    u.user_metadata?.name || "Morador").trim().slice(0,60) || "Morador";
+  try{
+    const {data:existing} = await sb.from("profiles")
+      .select("display_name").eq("id",u.id).maybeSingle();
+    if(existing?.display_name) return existing.display_name;
+    const {error} = await sb.from("profiles")
+      .insert({id:u.id, display_name:fallback});
+    if(error){
+      const {data:again} = await sb.from("profiles")
+        .select("display_name").eq("id",u.id).maybeSingle();
+      if(again?.display_name) return again.display_name;
+    }
+  }catch(e){ /* perfil é cosmético: nunca derrubar o login por ele */ }
+  return fallback;
 }
 // Retorno do OAuth no iPhone: getSession e onAuthStateChange disparam
 // quase juntos e um "sem sessão" atrasado não pode apagar um login que
@@ -370,10 +389,18 @@ async function setRemoteUser(session, name){
 }
 async function uploadPhoto(file, folder, quiet){
   if(!file || !file.size) return null;
-  const ext = ((file.name||"foto.jpg").split(".").pop()||"jpg").toLowerCase();
+  // Só sobe imagem já preparada/recomprimida (sem EXIF): tipo e
+  // tamanho validados aqui e também no SQL do bucket.
+  const type=(file.type||"").toLowerCase();
+  const extByType={"image/jpeg":"jpg","image/png":"png","image/webp":"webp"};
+  if(!extByType[type] || file.size>2*1024*1024){
+    if(!quiet) alert("Essa foto não foi enviada: formato ou tamanho fora do permitido.");
+    return null;
+  }
+  const ext = extByType[type];
   // Sufixo aleatório: até 3 fotos no mesmo milissegundo não colidem.
   const path = `${folder}/${user.id}/${Date.now()}-${Math.random().toString(36).slice(2,8)}.${ext}`;
-  const {error} = await sb.storage.from("occurrence-photos").upload(path, file);
+  const {error} = await sb.storage.from("occurrence-photos").upload(path, file, {contentType:type, upsert:false});
   if(error){ if(!quiet) alert("A foto não subiu ("+error.message+"), mas o registro continua sem foto."); return null; }
   return path;
 }
@@ -927,8 +954,7 @@ async function nearestNamedStreet(lat,lng){
   // Um servidor pode estar fora do ar: tenta o espelho antes de desistir.
   // Tudo em segundo plano, com prazo por tentativa — nunca trava o cadastro.
   let data=null;
-  for(const endpoint of ["https://overpass-api.de/api/interpreter",
-                         "https://maps.mail.ru/osm/tools/overpass/api/interpreter"]){
+  for(const endpoint of ["https://overpass-api.de/api/interpreter"]){
     const ctrl=typeof AbortController!=="undefined"?new AbortController():null;
     const timer=ctrl?setTimeout(()=>ctrl.abort(),12000):null;
     try{
@@ -1322,7 +1348,7 @@ async function compressPhoto(file){
   // Foto da galeria (relato 17/12/2026: "fica tudo preto", depois branco):
   // respeitar a orientação EXIF, pintar fundo branco antes e CONFERIR os
   // pixels depois. Se um caminho de decodificação entregar canvas vazio,
-  // tenta o próximo; se todos falharem, preparePhoto sobe o original.
+  // tenta o próximo; se todos falharem, preparePhoto recusa a foto (nunca sobe o original com EXIF).
   const attempts=[
     async()=>createImageBitmap(file,{imageOrientation:"from-image"}),
     async()=>createImageBitmap(file),
@@ -1376,32 +1402,13 @@ async function compressPhoto(file){
 // o navegador não decodifica (ex.: HEIC fora do Safari), NÃO empurra
 // preview quebrado/preto: avisa em linguagem simples pra tentar outra.
 async function preparePhoto(file){
-  try{ return await compressPhoto(file); }
-  catch(e){
-    const okType=/^image\/(jpeg|png|webp|gif)$/i.test(file.type||"");
-    if(okType&&file.size<=12*1024*1024){
-      const dataUrl=await new Promise(r=>{ const fr=new FileReader();
-        fr.onload=()=>r(fr.result); fr.onerror=()=>r(null);
-        fr.readAsDataURL(file); });
-      // Só sobe o original se ele realmente aparece neste aparelho —
-      // foto vazia/branca nunca entra (relato 17/12/2026).
-      const loads=dataUrl&&await new Promise(r=>{ const img=new Image();
-        img.onload=()=>{
-          if(!img.naturalWidth) return r(false);
-          const c=document.createElement("canvas");
-          c.width=Math.min(96,img.naturalWidth);
-          c.height=Math.max(1,Math.round(c.width*img.naturalHeight/img.naturalWidth));
-          const ctx=c.getContext("2d",{willReadFrequently:true});
-          ctx.fillStyle="#ffffff"; ctx.fillRect(0,0,c.width,c.height);
-          ctx.drawImage(img,0,0,c.width,c.height);
-          r(!canvasLooksBlank(c));
-        };
-        img.onerror=()=>r(false);
-        img.src=dataUrl; });
-      if(loads) return {blob:file,dataUrl};
-    }
-    throw new Error("formato não legível neste aparelho");
-  }
+  // LGPD: nunca subir o arquivo original (pode ter EXIF com GPS,
+  // aparelho e horário). Só vale a versão recomprimida no canvas,
+  // que nasce sem metadados. Se não der para recomprimir, a pessoa
+  // tenta outra foto/captura — sem fallback para o original.
+  if(!file || !/^image\//i.test(file.type||"") || file.size>15*1024*1024)
+    throw new Error("formato ou tamanho não permitido");
+  return compressPhoto(file);
 }
 const PHOTO_FAIL_MSG="Não consegui abrir essa foto aqui (formato do aparelho). Tente outra da galeria — ou abra a foto, tire uma captura de tela dela e escolha a captura.";
 async function handlePhotoFiles(files){
@@ -1582,10 +1589,18 @@ $("#occurrence-form").addEventListener("submit",(ev)=>{
     return;
   }
   const reported=f.get("reported")==="on";
-  const base={category:f.get("category"),title,description:f.get("description")||"",
+  const informedProtocol=String(f.get("protocol")||"").trim().slice(0,40);
+  // Situação oficial é só da moderação: "já comuniquei" entra como
+  // autodeclaração no texto, aguardando conferência — nunca nasce
+  // protocolada nem grava protocolo oficial pelo morador.
+  const selfDeclared=reported||informedProtocol
+    ? `\n[Autodeclaração do morador: ${reported?"já comunicou a prefeitura":""}${reported&&informedProtocol?"; ":""}${informedProtocol?"protocolo informado: "+informedProtocol:""} — aguardando conferência da moderação.]`
+    : "";
+  const base={category:f.get("category"),title,
+    description:(String(f.get("description")||"").slice(0,600-selfDeclared.length)+selfDeclared).trim(),
     existingFor:f.get("existingFor")||"",
     neighborhood,address:f.get("address")||"",reported,
-    protocol:f.get("protocol")||"",
+    protocol:"",
     lat:pickedLocation?pickedLocation.lat:null,lng:pickedLocation?pickedLocation.lng:null,
     locationSource:pickedLocation?pickedLocation.source:null,
     gpsAccuracy:pickedLocation&&pickedLocation.source==="gps"&&pickedLocation.accuracy!=null
@@ -1603,16 +1618,16 @@ $("#occurrence-form").addEventListener("submit",(ev)=>{
         author_id:user.id, category:base.category, title:base.title,
         description:base.description, neighborhood:base.neighborhood,
         address:base.address,
-        city_status:reported?"protocolada":"deolho",
-        reported_to_city_hall:reported, protocol:base.protocol||null,
+        city_status:"deolho",
+        reported_to_city_hall:false, protocol:null,
         latitude:base.lat, longitude:base.lng,
         existing_for:base.existingFor||null,
         location_source:base.locationSource,
         gps_accuracy:base.gpsAccuracy,
-        gps_latitude:base.gpsLat,
-        gps_longitude:base.gpsLng
+        gps_latitude:null, // GPS bruto da pessoa não é guardado
+        gps_longitude:null
       };
-      let {data,error}=await sb.from("occurrences").insert(insertRow).select().single();
+      let {data,error}=await sb.from("occurrences").insert(insertRow).select("id,created_at").single();
       // SQL pendente (contador honesto / selo GPS): tira só a coluna
       // que falta e registra mesmo assim — sem selo, nunca travado.
       // Sem as colunas do ponto GPS, pino ajustado NÃO pode ir como
@@ -1626,7 +1641,7 @@ $("#occurrence-form").addEventListener("submit",(ev)=>{
             insertRow.location_source="mapa"; insertRow.gps_accuracy=null;
             delete insertRow.gps_latitude; delete insertRow.gps_longitude;
           }
-          ({data,error}=await sb.from("occurrences").insert(insertRow).select().single());
+          ({data,error}=await sb.from("occurrences").insert(insertRow).select("id,created_at").single());
         }
       }
       if(error){ done();
@@ -1664,12 +1679,12 @@ $("#occurrence-form").addEventListener("submit",(ev)=>{
     existingFor:base.existingFor,afterPhoto:null,afterPhotoPath:null,
     resolvedSignals:0,resolvedSignalBy:[],
     createdAt:Date.now(),supports:0,supportedBy:[],
-    cityStatus:reported?"protocolada":"deolho",protocol:base.protocol,
+    cityStatus:"deolho",protocol:"",
     forwardedAt:null,respondedAt:null,status:"open",resolvedAt:null,
     author:user.name,authorEmail:user.email,
     lastConfirmedAt:Date.now(),lat:base.lat,lng:base.lng,locExact:base.lat!=null,
     locationSource:base.locationSource||"",gpsAccuracy:base.gpsAccuracy,
-    gpsLat:base.gpsLat,gpsLng:base.gpsLng});
+    gpsLat:null,gpsLng:null});
   save(); clearDraft(); duplicateAcknowledged=false; renderAll(); done();
   showRegisterSuccess(base);
 });
@@ -1760,6 +1775,7 @@ async function support(id,stillChoice,fromCard){
 }
 async function resolveOcc(id){
   if(!requireLogin()) return;
+  if(!isModerator()){ alert("Marcar como resolvida é confirmação da moderação. Viu resolvido? Use a sinalização no card."); return; }
   const o=occurrences.find(x=>x.id===id); if(!o) return;
   if(o.example){ alert("Este é um exemplo fictício para mostrar como funciona. Registre uma demanda real para participar!"); return; }
   if(!confirm("Marcar esta demanda como resolvida?")) return;
@@ -1791,6 +1807,7 @@ function fillAdvanceChannels(){
 }
 function advanceCityStatus(id){
   if(!requireLogin()) return;
+  if(!isModerator()){ alert("A situação oficial só é atualizada pela moderação, depois de conferir."); return; }
   const o=occurrences.find(x=>x.id===id); if(!o) return;
   if(o.example){ alert("Este é um exemplo fictício para mostrar como funciona. Registre uma demanda real para participar!"); return; }
   const order=["deolho","lote","protocolada","respondida"];
@@ -1842,6 +1859,7 @@ async function confirmAdvanceCityStatus(){
 // forwarded_at, para o histórico público de lotes não inventar lote.
 async function revertCityStatus(id){
   if(!requireLogin()) return;
+  if(!isModerator()){ alert("A situação oficial só é corrigida pela moderação."); return; }
   const o=occurrences.find(x=>x.id===id); if(!o||o.example) return;
   const order=["deolho","lote","protocolada","respondida"];
   const prev=order[order.indexOf(o.cityStatus)-1]; if(!prev) return;
@@ -2053,7 +2071,7 @@ async function saveEditOccurrence(ev){
     ...(editState.locationTouched
       ?(keepPresence
         ?{location_source:"gps",gps_accuracy:editState.gpsAccuracy,
-          gps_latitude:editState.gpsLat,gps_longitude:editState.gpsLng}
+          gps_latitude:null,gps_longitude:null}
         :{location_source:editState.lat!=null?"mapa":null,gps_accuracy:null,
           gps_latitude:null,gps_longitude:null})
       :{})};
@@ -2373,7 +2391,12 @@ $("#idea-form").addEventListener("submit",(ev)=>{
   const f=new FormData(ev.target); const file=f.get("photo");
   if(REMOTE){
     (async()=>{
-      const path=await uploadPhoto(file,"ideas");
+      let path=null;
+      if(file&&file.size){
+        try{ const prepared=await preparePhoto(file);
+          path=await uploadPhoto(prepared.blob,"ideas");
+        }catch(e){ alert(PHOTO_FAIL_MSG); return; }
+      }
       const {error}=await sb.from("ideas").insert({
         author_id:user.id,title:f.get("title"),description:f.get("description"),
         neighborhood:f.get("neighborhood"),photo_path:path});
@@ -2410,6 +2433,7 @@ async function voteIdea(id){
 }
 async function setIdeaStatus(id,status){
   if(!requireLogin()) return;
+  if(!isModerator()){ alert("O status da ideia é definido pela curadoria/moderação."); return; }
   const idea=ideas.find(x=>x.id===id); if(!idea) return;
   if(REMOTE){
     const patch={status};
@@ -2434,7 +2458,7 @@ function renderIdeas(){
       <p><strong>${esc(idea.neighborhood)}</strong></p>
       <p class="hint">Proposta por ${esc(idea.author)} · ${ago(idea.createdAt)}</p>
       <button type="button" disabled title="Votação em breve">💡 Votar — em breve (${idea.votes})</button>
-      ${(isModerator()||(user&&idea.authorId===user.id))?`<label class="hint">Status (curadoria)
+      ${isModerator()?`<label class="hint">Status (curadoria)
         <select data-idea-status="${idea.id}">
           ${Object.entries(IDEA_STATUS).map(([v,l])=>`<option value="${v}" ${v===idea.status?"selected":""}>${l}</option>`).join("")}
         </select>
@@ -3512,9 +3536,9 @@ function renderAll(){
       ${cityStatusHtml(o)}
       ${o.status==="open"&&o.lastConfirmedAt&&o.lastConfirmedAt>o.createdAt+60000?`<p class="hint">Última confirmação de que ainda está assim: ${fmtDate(o.lastConfirmedAt)} (${ago(o.lastConfirmedAt)}).</p>`:""}
       </details>
-      ${(user&&(o.authorId===user.id||o.authorEmail===user.email||isModerator()))&&o.status==="open"?`<button data-resolve="${o.id}">Marcar resolvida</button>`:""}
-      ${(user&&(o.authorId===user.id||o.authorEmail===user.email||isModerator()))&&o.status==="open"&&o.cityStatus!=="respondida"?`<button data-advance="${o.id}">Avançar situação: ${(CITY_STATUS[o.cityStatus]||CITY_STATUS.deolho).label} → ${CITY_STATUS[["deolho","lote","protocolada","respondida"][["deolho","lote","protocolada","respondida"].indexOf(o.cityStatus)+1]].label}</button>`:""}
-      ${(user&&(o.authorId===user.id||o.authorEmail===user.email||isModerator()))&&o.status==="open"&&o.cityStatus!=="deolho"?`<button class="report-btn" data-revert-status="${o.id}">↩️ Corrigir situação: ${(CITY_STATUS[o.cityStatus]||CITY_STATUS.deolho).label} → ${CITY_STATUS[["deolho","lote","protocolada","respondida"][["deolho","lote","protocolada","respondida"].indexOf(o.cityStatus)-1]].label} (marquei por engano/teste)</button>`:""}
+      ${isModerator()&&o.status==="open"?`<button data-resolve="${o.id}">Marcar resolvida</button>`:""}
+      ${isModerator()&&o.status==="open"&&o.cityStatus!=="respondida"?`<button data-advance="${o.id}">Avançar situação: ${(CITY_STATUS[o.cityStatus]||CITY_STATUS.deolho).label} → ${CITY_STATUS[["deolho","lote","protocolada","respondida"][["deolho","lote","protocolada","respondida"].indexOf(o.cityStatus)+1]].label}</button>`:""}
+      ${isModerator()&&o.status==="open"&&o.cityStatus!=="deolho"?`<button class="report-btn" data-revert-status="${o.id}">↩️ Corrigir situação: ${(CITY_STATUS[o.cityStatus]||CITY_STATUS.deolho).label} → ${CITY_STATUS[["deolho","lote","protocolada","respondida"][["deolho","lote","protocolada","respondida"].indexOf(o.cityStatus)-1]].label} (marquei por engano/teste)</button>`:""}
       ${isOwnOccurrence(o)?`<button data-edit-own="${o.id}">✏️ Editar minha demanda</button>`:""}
       ${canDeleteOwn(o)?`<button class="danger-btn" data-delete-own="${o.id}">🗑️ Excluir minha demanda</button>`:""}
       ${isOwnOccurrence(o)&&!canDeleteOwn(o)?`<p class="hint own-delete-note">Depois dos apoios e do contador andando, a demanda não some pela mão de uma pessoa só: para corrigir, use Editar; para tirar do ar, peça à moderação.</p>
@@ -3614,11 +3638,11 @@ async function fetchModerationData(){
   modLoading = true;
   try{
     const {data:log, error:logErr} = await sb.from("moderation_log")
-      .select("*, profiles!moderation_log_actor_id_fkey(display_name)")
+      .select("id,actor_id,action,occurrence_id,occurrence_title,target_user_id,reason,details,created_at,profiles!moderation_log_actor_id_fkey(display_name)")
       .order("created_at",{ascending:false}).limit(50);
     if(!logErr && log) modLog = log;
     const {data:reports, error:repErr} = await sb.from("reports")
-      .select("*, profiles!reports_reporter_id_fkey(display_name)")
+      .select("id,occurrence_id,reporter_id,reason,status,created_at,profiles!reports_reporter_id_fkey(display_name)")
       .order("created_at",{ascending:false}).limit(100);
     if(repErr){ modReportsUnavailable=true; modReports=[]; }
     else { modReportsUnavailable=false; modReports=reports||[]; }
@@ -3717,13 +3741,13 @@ async function setUserRole(targetId, makeModerator){
                updated_at:new Date().toISOString()});
     if(remoteError(error,"Não consegui promover")) return;
     await logModeration("promover_moderador",null,null,
-      {nome:target.display_name,email:target.email},targetId);
+      {nome:target.display_name},targetId);
   } else {
     if(!confirm(`Rebaixar ${target.display_name} (${target.email}) a morador comum?`)) return;
     const {error}=await sb.from("user_roles").delete().eq("user_id",targetId);
     if(remoteError(error,"Não consegui rebaixar")) return;
     await logModeration("rebaixar_moderador",null,null,
-      {nome:target.display_name,email:target.email},targetId);
+      {nome:target.display_name},targetId);
   }
   await fetchModerationData();
 }

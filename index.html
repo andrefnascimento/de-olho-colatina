@@ -220,8 +220,8 @@
               <option value="months">Há alguns meses</option>
               <option value="long">Há mais de 6 meses</option>
             </select></label>
-          <label class="check"><input type="checkbox" name="reported"> Já comuniquei a prefeitura</label>
-          <label>Número do protocolo (opcional) <input name="protocol" placeholder="Se tiver"></label>
+          <label class="check"><input type="checkbox" name="reported"> Já comuniquei a prefeitura (autodeclaração — a moderação confere antes de marcar protocolada)</label>
+          <label>Número do protocolo informado (opcional) <input name="protocol" maxlength="40" placeholder="Se tiver — entra como autodeclaração"></label>
         </details>
         <p class="hint protocol-line">Aqui a comunidade acompanha — registrar não protocola na Prefeitura. <button type="button" class="link-btn" data-screen-nav="prefeitura">Canais oficiais</button> Já tem protocolo? Anote o número nos detalhes.</p>
         <div class="step-nav">
@@ -592,7 +592,7 @@
 <script defer src="https://unpkg.com/leaflet.heat@0.2.0/dist/leaflet-heat.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
 <script src="assets/config.js?v=20261214-balao-manutencao"></script>
-<script src="assets/app.js?v=20261218-mod-filtros-protocolo"></script>
+<script src="assets/app.js?v=20261220-lgpd-seguranca"></script>
 <script>
 (function(){
   // Instalar como aplicativo (PWA) + service worker — 14/12/2026
