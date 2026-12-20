@@ -186,6 +186,7 @@
           <button type="button" id="location-continue" class="primary location-continue" data-next-step="3" hidden>✅ Local marcado — Continuar →</button>
         </div>
         <div id="pick-map" aria-label="Mapa para marcar o local exato do problema" hidden></div>
+        <p id="location-summary" class="location-summary" hidden></p>
         <p id="location-status" class="location-status" role="status" aria-live="polite" hidden></p>
         <div id="location-help" class="location-help" hidden></div>
         <label>Bairro <input name="neighborhood" autocomplete="off" placeholder="Digite um pedaço do bairro — ou escreva livre"></label>
@@ -593,7 +594,7 @@
 <script defer src="https://unpkg.com/leaflet.heat@0.2.0/dist/leaflet-heat.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
 <script src="assets/config.js?v=20261214-balao-manutencao"></script>
-<script src="assets/app.js?v=20261220-remarcar-local-continuar"></script>
+<script src="assets/app.js?v=20261220-perto-rua-resumo"></script>
 <script>
 (function(){
   // Instalar como aplicativo (PWA) + service worker — 14/12/2026

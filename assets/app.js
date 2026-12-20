@@ -906,6 +906,7 @@ function setLocationStatus(msg,kind="info"){
   el.textContent=msg||""; el.hidden=!msg;
   el.className="location-status is-"+kind;
 }
+function setLocationSummary(txt){ const el=$("#location-summary"); if(!el) return; el.textContent=txt||""; el.hidden=!txt; }
 function setLocationHelp(html){
   const el=$("#location-help"); if(!el) return;
   el.innerHTML=html||""; el.hidden=!html;
@@ -929,7 +930,7 @@ function clearPickedLocation(){
   const clear=$("#clear-location"); if(clear) clear.hidden=true;
   const cont=$("#location-continue"); if(cont) cont.hidden=true;
   const gps=$("#use-gps"); if(gps&&!gpsBusy) gps.textContent="📡 Estou no local — usar GPS";
-  setLocationStatus(""); setLocationHelp("");
+  setLocationStatus(""); setLocationHelp(""); setLocationSummary("");
   saveDraft();
 }
 function ensurePickMap(center){
@@ -1034,12 +1035,12 @@ async function fillAddressFromCoords(lat,lng,overwrite=false){
     const acc=pickedLocation&&pickedLocation.accuracy;
     const precisao=acc?` (precisão ~${Math.round(acc)} m)`:"";
     const accWarn=acc&&acc>50?" A precisão está baixa, então a rua sugerida pode estar deslocada.":"";
-    if(rua){
+    if(rua){ setLocationSummary(`📍 ${rua}${bairro?" — "+bairro:""}`);
       setLocationStatus(`✅ Pino marcado${precisao}. O mapa sugere: ${[rua,bairro].filter(Boolean).join(" — ")} — pode ser a rua vizinha, confira.${accWarn} Arraste o pino para corrigir (o endereço acompanha) ou edite os campos se souber o nome certo. O pino guarda o ponto exato.`,"success");
       return;
     }
     if(!canReplace("address")){
-      if(bairro) setLocationStatus(`✅ Pino marcado${precisao}: ${bairro}. Confira o bairro e arraste o pino se precisar corrigir — o pino guarda o ponto exato.`,"success");
+      if(bairro){ setLocationSummary(`📍 ${bairro}`); setLocationStatus(`✅ Pino marcado${precisao}: ${bairro}. Confira o bairro e arraste o pino se precisar corrigir — o pino guarda o ponto exato.`,"success"); }
       return;
     }
     setLocationStatus(`✅ Pino marcado${precisao}${bairro?`: ${bairro}`:""}. A rua do ponto está sem nome no mapa — procurando uma rua nomeada próxima como referência aproximada…`,"success");
@@ -1050,7 +1051,7 @@ async function fillAddressFromCoords(lat,lng,overwrite=false){
     if(!canReplace("address")) return;
     if(perto&&perto.name){
       const dist=Math.max(10,Math.round(perto.distance/10)*10);
-      setAuto("address",`Perto de ${perto.name} (referência aproximada)`);
+      setAuto("address",`Perto de ${perto.name} (referência aproximada)`); setLocationSummary(`📍 Perto de ${perto.name}${bairro?" — "+bairro:""}`);
       duplicateAcknowledged=false; checkDuplicates(); saveDraft();
       setLocationStatus(`✅ Pino marcado${precisao}${bairro?`: ${bairro}`:""}. A rua do ponto está sem nome no mapa; referência aproximada: perto de ${perto.name} (~${dist} m) — não é a rua exata. Confira, arraste o pino se precisar e edite o endereço se souber o nome certo.`,"success");
     }else{

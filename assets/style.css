@@ -880,3 +880,5 @@ h2 .page-mascot{float:none;vertical-align:middle;width:36px;height:72px;margin:0
 
 .location-actions .location-continue{grid-column:1/-1;min-height:58px;font-size:1.05rem;font-weight:900;background:#16a34a;color:#fff}
 .location-actions .location-remake{min-height:42px;font-weight:700;border:1px dashed #94a3b8;background:transparent;color:#475569;font-size:.92rem}
+
+.location-summary{font-weight:800;font-size:1.02rem;background:#ecfdf5;border:1px solid #86efac;border-radius:14px;padding:.7rem .9rem;margin:.6rem 0}
