@@ -80,10 +80,10 @@ const EXAMPLES = [
   lat:e[8],lng:e[9],locExact:true}));
 
 const IDEA_EXAMPLES = [
+  ["Abrigo no ponto de ônibus do Vista do Sol","Cobertura com sombra e banco para quem espera o ônibus no sol e na chuva.","Vista do Sol",72,"votacao",12],
   ["Praça com iluminação e bancos no bairro","Transformar o terreno vazio em praça com iluminação, bancos e lixeiras.","Vila Nova",42,"votacao",20],
-  ["Ciclovia ligando o Centro a São Silvano","Faixa segura para bicicleta no trajeto mais usado por quem vai ao trabalho.","São Silvano",67,"encaminhada",35],
   ["Mutirão mensal de limpeza do rio","Calendário fixo de limpeza das margens com voluntários e apoio da prefeitura.","Centro",28,"votacao",12],
-  ["Ponto de ônibus coberto na avenida","Cobertura e banco no ponto mais usado pelos estudantes.","Maria das Graças",15,"analise",50]
+  ["Ciclovia ligando o Centro a São Silvano","Faixa segura para bicicleta no trajeto mais usado por quem vai ao trabalho.","São Silvano",18,"analise",35]
 ].map((e,i)=>({id:"idea-ex"+i,example:true,title:e[0],description:e[1],neighborhood:e[2],
   photo:null,votes:e[3],votedBy:[],status:e[4],createdAt:now-e[5]*DAY,
   author:"Equipe De Olho (exemplo)",authorEmail:""}));
