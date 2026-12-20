@@ -927,6 +927,7 @@ function clearPickedLocation(){
   if(pickMarker&&pickMap){ pickMap.removeLayer(pickMarker); pickMarker=null; }
   const box=$("#pick-map"); if(box) box.hidden=true;
   const clear=$("#clear-location"); if(clear) clear.hidden=true;
+  const cont=$("#location-continue"); if(cont) cont.hidden=true;
   const gps=$("#use-gps"); if(gps&&!gpsBusy) gps.textContent="📡 Estou no local — usar GPS";
   setLocationStatus(""); setLocationHelp("");
   saveDraft();
@@ -1090,6 +1091,7 @@ function setPickedLocation(lat,lng,source,accuracy,fillAddress=true,gpsPoint=nul
     } else pickMarker.setLatLng([lat,lng]);
   }
   const clear=$("#clear-location"); if(clear) clear.hidden=false;
+  const cont=$("#location-continue"); if(cont){ cont.hidden=false; setTimeout(()=>cont.scrollIntoView({behavior:"smooth",block:"center"}),350); }
   setLocationHelp("");
   if(presence&&adjust>10){
     setLocationStatus(`✅ Você esteve no local (GPS${gpsAcc?`, precisão ~${Math.round(gpsAcc)} m`:""}); pino ajustado a ~${Math.round(adjust)} m do ponto capturado — o selo de presença continua valendo.`,"success");
@@ -1185,7 +1187,7 @@ $("#use-gps").onclick=()=>{
 $("#gps-activate").onclick=()=>{ closeGpsSheet(); requestGps(); };
 $("#gps-later").onclick=()=>{
   closeGpsSheet();
-  setLocationStatus("Sem problema — o GPS é opcional. Toque em “Marcar no mapa” ou preencha bairro e endereço para registrar.","info");
+  setLocationStatus("Sem problema — o GPS é opcional. Toque em “Escolher no mapa” ou preencha bairro e endereço para registrar.","info");
 };
 $("#pick-on-map").onclick=()=>{
   const center=pickedLocation?[pickedLocation.lat,pickedLocation.lng]:[-19.529,-40.636];
